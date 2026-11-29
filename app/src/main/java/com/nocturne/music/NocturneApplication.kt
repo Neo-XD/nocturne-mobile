@@ -26,6 +26,7 @@ import com.nocturne.music.data.canvas.CanvasCache
 import com.nocturne.music.data.smb.SmbCoverFetcher
 import com.nocturne.music.data.webdav.WebDavCoilAuth
 import com.nocturne.music.data.canvas.SpotifyToken
+import com.nocturne.music.data.spotify.SpotifyAuth
 import com.nocturne.music.data.spotify.SpotifyLibrary
 import com.nocturne.music.playback.AudioCache
 import com.nocturne.music.playback.LastPlayed
@@ -103,6 +104,7 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
         // PlaybackService shares this process, so seeding the cookie here means
         // stream resolution is authenticated from the first play onwards.
         authStore = AuthStore(this)
+        SpotifyAuth.init(authStore)
         // Opened off the main thread, alongside everything below: none of these
         // reads a setting or the session, and between them they are the slowest
         // opens at startup — SourceRegistry's encrypted store most of all.
