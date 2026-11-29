@@ -189,12 +189,7 @@ fun ListenTogetherScreen(
 
     /** The invite URL for a code, pointing at whichever server holds the party. */
     val inviteLinkFor: (String) -> String = { partyCode ->
-        val host = ListenTogether.activePartyServerBase()
-        if (host == null || host == ListenTogether.defaultServer) {
-            JamInviteLink.url(partyCode, null)
-        } else {
-            JamInviteLink.url(partyCode, host)
-        }
+        JamInviteLink.url(partyCode, ListenTogether.partyServerBase())
     }
 
     /** The system chooser, with the link and the spoken-aloud code together. */
@@ -218,24 +213,18 @@ fun ListenTogetherScreen(
     /**
      * Looks a party up and puts its faces on screen, rather than joining it.
      *
-     * Both doors in — a tapped link and six characters typed — come through
+     * Both doors in — a tapped link and eight characters typed — come through
      * here, so what the listener agrees to is the same picture either way.
      */
     val openPartyPreview: (String, String?) -> Unit = { previewCode, previewServer ->
         busy = true
         failure = null
-        scope.launch {
-            ListenTogether.previewParty(previewCode, previewServer)
-                .onSuccess { sheet = PartySheet.Confirm(it, previewServer) }
-                .onFailure { failure = it.message }
-            busy = false
-        }
+        ListenTogether.previewParty(previewCode)
+            .onSuccess { sheet = PartySheet.Confirm(it, previewServer) }
+            .onFailure { failure = it.message }
+        busy = false
     }
 
-    // A membership outlives the process; the socket does not. Opening it when
-    // the screen is looked at — rather than on every cold start — is what keeps
-    // a feature nobody is currently using off the radio.
-    LaunchedEffect(Unit) { ListenTogether.ensureConnected() }
     DisposableEffect(Unit) {
         ListenTogether.setScreenActive(true)
         onDispose {
@@ -249,7 +238,7 @@ fun ListenTogetherScreen(
         val code = inviteCode ?: return@LaunchedEffect
         if (!signedIn || busy) return@LaunchedEffect
 
-        val activeServer = (ListenTogether.activePartyServerBase() ?: ListenTogether.effectiveIdleServerBase()).trim().trimEnd('/')
+        val activeServer = (ListenTogether.partyServerBase() ?: ListenTogether.defaultServer).trim().trimEnd('/')
         val targetServer = inviteServer?.trim()?.trimEnd('/')
 
         if (!targetServer.isNullOrBlank()) {
@@ -365,13 +354,13 @@ fun ListenTogetherScreen(
                     maxMembers = maxMembers,
                     onMaxMembersChange = { maxMembers = it.coerceIn(2, 10) },
                     busy = busy,
-                    enabled = signedIn && ListenTogether.hasServer,
+                    enabled = signedIn,
                     error = failure,
                     onCreate = {
                         busy = true
                         failure = null
                         scope.launch {
-                            failure = ListenTogether.createParty(nickname, maxMembers)
+                            failure = ListenTogether.createParty(nickname)
                                 .exceptionOrNull()?.message
                             busy = false
                             if (failure == null) showInviteAfterCreate()
@@ -391,7 +380,7 @@ fun ListenTogetherScreen(
                         failure = null
                     },
                     busy = busy,
-                    enabled = signedIn && ListenTogether.hasServer,
+                    enabled = signedIn,
                     error = failure,
                     onSubmit = { openPartyPreview(codeInput, null) },
                 )
@@ -414,32 +403,10 @@ fun ListenTogetherScreen(
                         busy = true
                         failure = null
                         scope.launch {
-                            // A server named on the invite itself always wins,
-                            // whether this device is idle or already live: it
-                            // is the one place the target the preview came
-                            // from is actually known. Otherwise, already being
-                            // in a party means a switch, which keeps this
-                            // device where it is if the new party turns it
-                            // away.
-                            val problem = if (open.server != null || state.inParty) {
-                                val target = ListenTogether.resolveSwitchTarget(open.server, customServer)
-                                when (
-                                    val switched = ListenTogether.switchPartyWithRecovery(
-                                        target,
-                                        open.preview.code,
-                                        nickname,
-                                    )
-                                ) {
-                                    is ListenTogether.SwitchPartyResult.Success -> null
-                                    is ListenTogether.SwitchPartyResult.TargetFailedRecovered ->
-                                        switched.targetError
-                                    is ListenTogether.SwitchPartyResult.TargetFailedNoParty ->
-                                        switched.targetError
-                                }
-                            } else {
-                                ListenTogether.joinParty(open.preview.code, nickname)
-                                    .exceptionOrNull()?.message
-                            }
+                            // A server named on the invite itself is the one
+                            // tried; joining from inside a room leaves it first.
+                            val problem = ListenTogether.joinParty(open.preview.code, nickname, open.server)
+                                .exceptionOrNull()?.message
                             failure = problem
                             busy = false
                             if (problem == null) {
@@ -492,7 +459,7 @@ fun ListenTogetherScreen(
         if (!state.inParty) {
             PartyLanding(
                 avatarUrl = ListenTogether.myAvatarUrl(),
-                enabled = signedIn && ListenTogether.hasServer && !busy,
+                enabled = signedIn && !busy,
                 // The last attempt's message does not belong on the next one.
                 onCreate = {
                     failure = null
@@ -510,8 +477,9 @@ fun ListenTogetherScreen(
                 onShare = { sheet = PartySheet.Invite },
                 onShareLink = shareInvite,
                 onLeave = { scope.launch { ListenTogether.leaveParty() } },
-                onSetCapacity = ListenTogether::setMaxMembers,
-                onSetHostOnlyControl = ListenTogether::setHostOnlyControl,
+                // The relay has no capacity or control-mode setting: rooms are always host-led.
+                onSetCapacity = {},
+                onSetHostOnlyControl = {},
                 onKick = ListenTogether::kick,
             )
             // Inside the party branch on purpose. A log of who skipped what is
@@ -584,51 +552,6 @@ fun ListenTogetherScreen(
 }
 
 /**
- * Whether the party server is answering, before anything else on the screen.
- *
- * Every other failure in this feature looks the same from the outside — a code
- * that will not create, a join that sits there — and most of the time the
- * answer is simply that the server is asleep or unreachable. Saying so up front
- * is the difference between a feature that looks broken and one that is waiting.
- *
- * Deliberately says nothing about *where* the server is. The address this build
- * uses is not shown here, on the row below, or in any log — see
- * [ListenTogether.customServerUrl].
- */
-@Composable
-private fun ServerHealthRow(
-    status: ListenTogether.ServerStatus,
-    onRecheck: () -> Unit,
-) {
-    SettingsGroup {
-        SettingsRow(
-            icon = when (status.health) {
-                ListenTogether.Health.ONLINE -> SfIcons.CloudDone
-                ListenTogether.Health.OFFLINE -> SfIcons.CloudOff
-                else -> SfIcons.Cloud
-            },
-            title = stringResource(R.string.listen_together_server),
-            subtitle = when (status.health) {
-                ListenTogether.Health.ONLINE ->
-                    if (status.isFallback) {
-                        stringResource(R.string.listen_together_server_online_fallback, status.latencyMs)
-                    } else {
-                        stringResource(R.string.listen_together_server_online, status.latencyMs)
-                    }
-                ListenTogether.Health.OFFLINE ->
-                    stringResource(R.string.listen_together_server_offline)
-                ListenTogether.Health.CHECKING ->
-                    stringResource(R.string.listen_together_server_checking)
-                ListenTogether.Health.UNKNOWN ->
-                    stringResource(R.string.listen_together_server_unknown)
-            },
-            trailing = if (status.health == ListenTogether.Health.CHECKING) ({ Spinner() }) else null,
-            onClick = onRecheck,
-        )
-    }
-}
-
-/**
  * Whether the address that was typed is actually answering.
  *
  * Under the address rather than in a toast, because the interesting case is the
@@ -649,11 +572,6 @@ private fun ServerConnectionLine(connection: ServerConnectionState) {
             SfIcons.CloudDone,
             MaterialTheme.colorScheme.primary,
             stringResource(R.string.listen_together_status_custom_online, connection.latencyMs),
-        )
-        is ServerConnectionState.CustomFallback -> Triple(
-            SfIcons.CloudOff,
-            MaterialTheme.colorScheme.error,
-            stringResource(R.string.listen_together_status_custom_fallback, connection.latencyMs),
         )
         ServerConnectionState.Offline -> Triple(
             SfIcons.CloudOff,

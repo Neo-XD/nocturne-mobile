@@ -702,12 +702,9 @@
     <string name="listen_together_subtitle">แชร์รหัสแล้วเล่นเพลงเดียวกันพร้อมกัน</string>
     <string name="listen_together_in_party">อยู่ในปาร์ตี้ · %1$s</string>
     <string name="listen_together_sign_in_footer">การฟังด้วยกันต้องมีบัญชี เพื่อให้ทุกคนในปาร์ตี้เห็นว่ามีใครอยู่ด้วย</string>
-    <string name="listen_together_server">เซิร์ฟเวอร์ปาร์ตี้</string>
     <string name="listen_together_server_online">ออนไลน์ · %1$d มิลลิวินาที</string>
-    <string name="listen_together_server_online_fallback">ออนไลน์ (สำรองเริ่มต้น) · %1$d มิลลิวินาที</string>
     <string name="listen_together_server_offline">ติดต่อไม่ได้ในตอนนี้</string>
     <string name="listen_together_server_checking">กำลังตรวจสอบ…</string>
-    <string name="listen_together_server_unknown">แตะเพื่อตรวจสอบ</string>
     <string name="listen_together_custom_server">ใช้เซิร์ฟเวอร์ของคุณเอง</string>
     <string name="listen_together_custom_server_footer">เว้นว่างไว้เพื่อใช้เซิร์ฟเวอร์ที่มีมาให้ ถ้าคุณรันสำเนาของตัวเอง ทุกคนในปาร์ตี้ต้องชี้ไปที่เซิร์ฟเวอร์เดียวกัน</string>
     <string name="listen_together_using_default">กำลังใช้เซิร์ฟเวอร์ที่มีมาให้</string>
@@ -793,11 +790,8 @@
     <string name="listen_together_err_no_fragment">URL ของเซิร์ฟเวอร์ต้องไม่มีแฟรกเมนต์</string>
     <string name="listen_together_err_invalid_port">พอร์ตของเซิร์ฟเวอร์ต้องอยู่ระหว่าง 1 ถึง 65535</string>
     <string name="listen_together_custom_server_connected">เชื่อมต่อกับเซิร์ฟเวอร์ที่กำหนดเองแล้ว</string>
-    <string name="listen_together_custom_server_unreachable_fallback">เชื่อมต่อเซิร์ฟเวอร์ที่กำหนดเองไม่ได้ กำลังใช้เซิร์ฟเวอร์สำรองเริ่มต้น</string>
     <string name="listen_together_status_custom_online">เชื่อมต่อกับเซิร์ฟเวอร์ที่กำหนดเอง · %1$d มิลลิวินาที</string>
-    <string name="listen_together_status_custom_fallback">เชื่อมต่อเซิร์ฟเวอร์ที่กำหนดเองไม่ได้ · ใช้สำรองเริ่มต้น (%1$d มิลลิวินาที)</string>
     <string name="listen_together_status_all_offline">ทั้งเซิร์ฟเวอร์ที่กำหนดเองและเซิร์ฟเวอร์เริ่มต้นออฟไลน์อยู่</string>
-    <string name="listen_together_top_bar_fallback">สำรอง · %1$s</string>
 
     <string name="lyrics_offset">Lyrics offset</string>
 

@@ -421,7 +421,7 @@ private fun PartySheetAvatar(url: String?, size: Dp = 40.dp) {
 }
 
 /**
- * Six characters, and the button that looks them up.
+ * Eight characters, and the button that looks them up.
  *
  * Looking up rather than joining: what this sheet hands back is a party to
  * *consider*, and [JoinConfirmSheet] is where the slot is actually taken.
@@ -656,7 +656,7 @@ internal fun JoinConfirmSheet(
  * No tap-to-join over NFC, which the obvious reference for this sheet has.
  * Android's side of that is a foreground-dispatch dance that needs both phones
  * awake, unlocked, and in the app, which is a lot of explaining for something
- * slower than reading six characters aloud.
+ * slower than reading eight characters aloud.
  */
 @Composable
 internal fun InviteSheet(

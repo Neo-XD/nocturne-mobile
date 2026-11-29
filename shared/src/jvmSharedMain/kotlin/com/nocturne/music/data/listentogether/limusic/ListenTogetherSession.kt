@@ -350,6 +350,13 @@ class ListenTogetherSession(
                 }
             }
 
+            MessageTypes.RECONNECTED -> {
+                val p = payload as? ReconnectedPayload ?: return
+                // The room may have moved on while the socket was down; a guest asks where it is now.
+                if (!p.isHost) launch { client.send(MessageTypes.REQUEST_SYNC, null) }
+                _state.update { it.resumed(p) }
+            }
+
             MessageTypes.JOIN_REJECTED ->
                 _state.update {
                     it.copy(
@@ -478,7 +485,10 @@ class ListenTogetherSession(
                 val p = payload as? ErrorPayload ?: return
                 // `rate_limited` is about one message, not the session, and showing it would put an
                 // alarming banner up for something the user cannot act on.
-                if (p.code != "rate_limited") {
+                if (p.code == "session_expired") {
+                    // The seat was given away while we were gone, so there is no room to show any more.
+                    _state.value = ListenTogetherState(connection = _state.value.connection, error = p.message.ifBlank { p.code })
+                } else if (p.code != "rate_limited") {
                     log("Server error ${p.code}: ${p.message}")
                     // An error while waiting to be let in ends that wait — most often a bad code.
                     _state.update {
@@ -520,6 +530,20 @@ internal fun toAdmit(
     state: ListenTogetherState,
     on: Boolean,
 ): List<String> = if (on && state.isHost) state.joinRequests.map { it.userId } else emptyList()
+
+/** The room as the server handed it back on `reconnected`; the pending lists survive the gap. */
+internal fun ListenTogetherState.resumed(p: ReconnectedPayload): ListenTogetherState =
+    copy(
+        roomCode = p.roomCode.ifBlank { roomCode },
+        selfUserId = p.userId.ifBlank { selfUserId },
+        isHost = p.isHost,
+        members = p.state?.users?.map { it.toMember() } ?: members,
+        currentTrack = p.state?.currentTrack ?: currentTrack,
+        isPlaying = p.state?.isPlaying ?: isPlaying,
+        position = p.state?.position ?: position,
+        queue = p.state?.queue?.ifEmpty { null } ?: queue,
+        lastActionServerTime = p.state?.lastUpdate ?: lastActionServerTime,
+    )
 
 private fun UserInfo.toMember() =
     RoomMember(

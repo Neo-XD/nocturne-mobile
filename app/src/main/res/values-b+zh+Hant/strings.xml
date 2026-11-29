@@ -655,12 +655,9 @@
     <string name="listen_together_subtitle">分享一個程式碼，同步播放同一首音樂</string>
     <string name="listen_together_in_party">派對中 · %1$s</string>
     <string name="listen_together_sign_in_footer">一起聽需要賬號，這樣派對裡的每個人都能看到還有誰在。</string>
-    <string name="listen_together_server">派對伺服器</string>
     <string name="listen_together_server_online">線上 · %1$d 毫秒</string>
-    <string name="listen_together_server_online_fallback">線上（預設備用）· %1$d 毫秒</string>
     <string name="listen_together_server_offline">目前無法連線</string>
     <string name="listen_together_server_checking">正在檢查…</string>
-    <string name="listen_together_server_unknown">點按以檢查</string>
     <string name="listen_together_custom_server">使用自己的伺服器</string>
     <string name="listen_together_custom_server_footer">留空則使用內建伺服器。如果你執行自己的副本，派對中的所有人都必須指向同一個。</string>
     <string name="listen_together_using_default">正在使用內建伺服器</string>
@@ -746,11 +743,8 @@
     <string name="listen_together_err_no_fragment">伺服器 URL 不能包含片段</string>
     <string name="listen_together_err_invalid_port">伺服器埠必須在 1 到 65535 之間</string>
     <string name="listen_together_custom_server_connected">已連線到自定義伺服器</string>
-    <string name="listen_together_custom_server_unreachable_fallback">無法連線自定義伺服器。正在使用預設備用伺服器。</string>
     <string name="listen_together_status_custom_online">已連線到自定義伺服器 · %1$d 毫秒</string>
-    <string name="listen_together_status_custom_fallback">無法連線自定義伺服器 · 正在使用預設備用（%1$d 毫秒）</string>
     <string name="listen_together_status_all_offline">自定義伺服器和預設伺服器均已離線</string>
-    <string name="listen_together_top_bar_fallback">備用 · %1$s</string>
 
     <string name="vietnamese">越南語</string>
 

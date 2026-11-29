@@ -66,8 +66,6 @@ fun PartyServerEditor(hazeState: HazeState, onDismiss: () -> Unit) {
                     val messageRes = when (resolved) {
                         is ServerConnectionState.CustomOnline ->
                             R.string.listen_together_custom_server_connected
-                        is ServerConnectionState.CustomFallback ->
-                            R.string.listen_together_custom_server_unreachable_fallback
                         is ServerConnectionState.DefaultOnline ->
                             R.string.listen_together_switched_to_default
                         is ServerConnectionState.Offline ->
@@ -131,7 +129,7 @@ fun PartyServerEditor(hazeState: HazeState, onDismiss: () -> Unit) {
                     busy = true
                     status = null
                     scope.launch {
-                        val probe = ListenTogether.probeHealthWithLatency(
+                        val probe = ListenTogether.probeServer(
                             validation.normalizedUrl,
                             SERVER_PROBE_TIMEOUT_MS,
                         )

@@ -706,12 +706,9 @@
     <string name="listen_together_subtitle">Comparte un código para escuchar la misma música al mismo tiempo</string>
     <string name="listen_together_in_party">En una fiesta · %1$s</string>
     <string name="listen_together_sign_in_footer">Escuchar juntos requiere una cuenta, para que todos en la fiesta vean quién más está.</string>
-    <string name="listen_together_server">Servidor de la fiesta</string>
     <string name="listen_together_server_online">En línea · %1$d ms</string>
-    <string name="listen_together_server_online_fallback">En línea (respaldo predeterminado) · %1$d ms</string>
     <string name="listen_together_server_offline">Ahora mismo no responde</string>
     <string name="listen_together_server_checking">Comprobando…</string>
-    <string name="listen_together_server_unknown">Toca para comprobar</string>
     <string name="listen_together_custom_server">Usar tu propio servidor</string>
     <string name="listen_together_custom_server_footer">Déjalo vacío para usar el servidor integrado. Si tienes tu propia copia, todos en la fiesta deben apuntar al mismo.</string>
     <string name="listen_together_using_default">Usando el servidor integrado</string>
@@ -797,11 +794,8 @@
     <string name="listen_together_err_no_fragment">La URL del servidor no debe incluir fragmentos</string>
     <string name="listen_together_err_invalid_port">El puerto del servidor debe estar entre 1 y 65535</string>
     <string name="listen_together_custom_server_connected">Conectado al servidor personalizado</string>
-    <string name="listen_together_custom_server_unreachable_fallback">Servidor personalizado inaccesible. Usando el servidor predeterminado de respaldo.</string>
     <string name="listen_together_status_custom_online">Conectado al servidor personalizado · %1$d ms</string>
-    <string name="listen_together_status_custom_fallback">Servidor personalizado inaccesible · Usando respaldo predeterminado (%1$d ms)</string>
     <string name="listen_together_status_all_offline">El servidor personalizado y el predeterminado están desconectados</string>
-    <string name="listen_together_top_bar_fallback">Respaldo · %1$s</string>
 
     <string name="vietnamese">Vietnamita</string>
 

@@ -12,7 +12,7 @@ object JamInvite {
     const val ORIGIN = "https://bitchord.kushagrasingh.in"
 
     /** How many characters a party code carries. */
-    const val CODE_LENGTH = 6
+    const val CODE_LENGTH = 8
 
     /** The normalized party code, for the public invite URL shape only. */
     fun parse(value: String?): String? {

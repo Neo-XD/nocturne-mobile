@@ -656,12 +656,9 @@
     <string name="listen_together_subtitle">分享一个代码，同步播放同一首音乐</string>
     <string name="listen_together_in_party">派对中 · %1$s</string>
     <string name="listen_together_sign_in_footer">一起听需要账号，这样派对里的每个人都能看到还有谁在。</string>
-    <string name="listen_together_server">派对服务器</string>
     <string name="listen_together_server_online">在线 · %1$d 毫秒</string>
-    <string name="listen_together_server_online_fallback">在线（默认备用）· %1$d 毫秒</string>
     <string name="listen_together_server_offline">目前无法连接</string>
     <string name="listen_together_server_checking">正在检查…</string>
-    <string name="listen_together_server_unknown">点按以检查</string>
     <string name="listen_together_custom_server">使用自己的服务器</string>
     <string name="listen_together_custom_server_footer">留空则使用内置服务器。如果你运行自己的副本，派对中的所有人都必须指向同一个。</string>
     <string name="listen_together_using_default">正在使用内置服务器</string>
@@ -747,11 +744,8 @@
     <string name="listen_together_err_no_fragment">服务器 URL 不能包含片段</string>
     <string name="listen_together_err_invalid_port">服务器端口必须在 1 到 65535 之间</string>
     <string name="listen_together_custom_server_connected">已连接到自定义服务器</string>
-    <string name="listen_together_custom_server_unreachable_fallback">无法连接自定义服务器。正在使用默认备用服务器。</string>
     <string name="listen_together_status_custom_online">已连接到自定义服务器 · %1$d 毫秒</string>
-    <string name="listen_together_status_custom_fallback">无法连接自定义服务器 · 正在使用默认备用（%1$d 毫秒）</string>
     <string name="listen_together_status_all_offline">自定义服务器和默认服务器均已离线</string>
-    <string name="listen_together_top_bar_fallback">备用 · %1$s</string>
 
     <string name="vietnamese">越南语</string>
 

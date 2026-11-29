@@ -677,12 +677,9 @@
     <string name="listen_together_subtitle">Partagez un code et écoutez la même musique, en même temps</string>
     <string name="listen_together_in_party">Dans une session · %1$s</string>
     <string name="listen_together_sign_in_footer">L\'écoute commune nécessite un compte, pour que chacun puisse voir qui d\'autre participe.</string>
-    <string name="listen_together_server">Serveur de session</string>
     <string name="listen_together_server_online">En ligne · %1$d ms</string>
-    <string name="listen_together_server_online_fallback">En ligne (secours par défaut) · %1$d ms</string>
     <string name="listen_together_server_offline">Injoignable pour le moment</string>
     <string name="listen_together_server_checking">Vérification…</string>
-    <string name="listen_together_server_unknown">Appuyez pour vérifier</string>
     <string name="listen_together_custom_server">Utiliser votre propre serveur</string>
     <string name="listen_together_custom_server_footer">Laissez ce champ vide pour utiliser le serveur intégré. Si vous hébergez votre propre copie, tout le monde dans la session doit pointer vers le même.</string>
     <string name="listen_together_using_default">Serveur intégré utilisé</string>
@@ -768,11 +765,8 @@
     <string name="listen_together_err_no_fragment">L\'URL du serveur ne doit pas contenir de fragment</string>
     <string name="listen_together_err_invalid_port">Le port du serveur doit être compris entre 1 et 65535</string>
     <string name="listen_together_custom_server_connected">Connecté au serveur personnalisé</string>
-    <string name="listen_together_custom_server_unreachable_fallback">Serveur personnalisé injoignable. Utilisation du serveur par défaut.</string>
     <string name="listen_together_status_custom_online">Connecté au serveur personnalisé · %1$d ms</string>
-    <string name="listen_together_status_custom_fallback">Serveur personnalisé injoignable · Secours par défaut (%1$d ms)</string>
     <string name="listen_together_status_all_offline">Le serveur personnalisé et le serveur par défaut sont tous deux hors ligne</string>
-    <string name="listen_together_top_bar_fallback">Secours · %1$s</string>
 
     <string name="vietnamese">Vietnamien</string>
 

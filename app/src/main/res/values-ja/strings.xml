@@ -656,12 +656,9 @@
     <string name="listen_together_subtitle">コードを共有して、同じ音楽を同時に再生</string>
     <string name="listen_together_in_party">パーティー中 · %1$s</string>
     <string name="listen_together_sign_in_footer">一緒に聴くにはアカウントが必要です。パーティーの全員が、ほかに誰がいるかを見られるようにするためです。</string>
-    <string name="listen_together_server">パーティーサーバー</string>
     <string name="listen_together_server_online">オンライン · %1$d ms</string>
-    <string name="listen_together_server_online_fallback">オンライン（既定のフォールバック） · %1$d ms</string>
     <string name="listen_together_server_offline">今は接続できません</string>
     <string name="listen_together_server_checking">確認中…</string>
-    <string name="listen_together_server_unknown">タップして確認</string>
     <string name="listen_together_custom_server">自分のサーバーを使う</string>
     <string name="listen_together_custom_server_footer">空のままにすると内蔵サーバーを使います。自分でコピーを動かしている場合は、パーティーの全員が同じサーバーを指している必要があります。</string>
     <string name="listen_together_using_default">内蔵サーバーを使用中</string>
@@ -747,11 +744,8 @@
     <string name="listen_together_err_no_fragment">サーバーURLにフラグメントを含めないでください</string>
     <string name="listen_together_err_invalid_port">サーバーのポートは1〜65535の範囲で指定してください</string>
     <string name="listen_together_custom_server_connected">カスタムサーバーに接続しました</string>
-    <string name="listen_together_custom_server_unreachable_fallback">カスタムサーバーに接続できません。既定のサーバーを使用します。</string>
     <string name="listen_together_status_custom_online">カスタムサーバーに接続中 · %1$d ms</string>
-    <string name="listen_together_status_custom_fallback">カスタムサーバーに接続できません · 既定のフォールバックを使用中（%1$d ms）</string>
     <string name="listen_together_status_all_offline">カスタムサーバーと既定のサーバーの両方がオフラインです</string>
-    <string name="listen_together_top_bar_fallback">フォールバック · %1$s</string>
 
     <string name="vietnamese">ベトナム語</string>
 

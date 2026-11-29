@@ -681,12 +681,9 @@
     <string name="listen_together_subtitle">שתפו קוד ונגנו את אותה מוזיקה, יחד</string>
     <string name="listen_together_in_party">במסיבה · %1$s</string>
     <string name="listen_together_sign_in_footer">האזנה משותפת דורשת חשבון, כדי שכל מי שבמסיבה יראה מי עוד נמצא בה.</string>
-    <string name="listen_together_server">שרת המסיבה</string>
     <string name="listen_together_server_online">מחובר · %1$d מ״ש</string>
-    <string name="listen_together_server_online_fallback">מחובר (גיבוי ברירת מחדל) · %1$d מ״ש</string>
     <string name="listen_together_server_offline">לא ניתן להגיע אליו כרגע</string>
     <string name="listen_together_server_checking">בבדיקה…</string>
-    <string name="listen_together_server_unknown">הקישו לבדיקה</string>
     <string name="listen_together_custom_server">שימוש בשרת שלכם</string>
     <string name="listen_together_custom_server_footer">השאירו ריק כדי להשתמש בשרת המובנה. אם אתם מריצים עותק משלכם, כל מי שבמסיבה צריך להפנות לאותו שרת.</string>
     <string name="listen_together_using_default">נעשה שימוש בשרת המובנה</string>
@@ -772,11 +769,8 @@
     <string name="listen_together_err_no_fragment">כתובת השרת לא יכולה לכלול מקטעים</string>
     <string name="listen_together_err_invalid_port">פורט השרת חייב להיות בין 1 ל-65535</string>
     <string name="listen_together_custom_server_connected">מחובר לשרת המותאם אישית</string>
-    <string name="listen_together_custom_server_unreachable_fallback">אין גישה לשרת המותאם אישית. נעשה שימוש בשרת הגיבוי המוגדר כברירת מחדל.</string>
     <string name="listen_together_status_custom_online">מחובר לשרת המותאם אישית · %1$d מ״ש</string>
-    <string name="listen_together_status_custom_fallback">אין גישה לשרת המותאם אישית · שימוש בגיבוי ברירת המחדל (%1$d מ״ש)</string>
     <string name="listen_together_status_all_offline">גם השרת המותאם אישית וגם שרת ברירת המחדל לא מחוברים</string>
-    <string name="listen_together_top_bar_fallback">גיבוי · %1$s</string>
 
     <string name="vietnamese">וייטנאמית</string>
 

@@ -95,7 +95,9 @@ class ListenTogetherClientTest {
             assertEquals("ABCD1234", state.roomCode)
             assertTrue(state.isHost)
             assertEquals("Nyx", state.members.single().username)
-            assertEquals("""{"type":"create_room","username":"Nyx"}""", received.poll(5, TimeUnit.SECONDS))
+            // The keepalive can go out before the create, so pings are skipped.
+            val sent = generateSequence { received.poll(5, TimeUnit.SECONDS) }.first { !it.contains("\"ping\"") }
+            assertEquals("""{"type":"create_room","username":"Nyx"}""", sent)
             session.release()
         }
 }

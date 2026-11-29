@@ -656,12 +656,9 @@
     <string name="listen_together_subtitle">Bagikan kode dan putar musik yang sama, serempak</string>
     <string name="listen_together_in_party">Dalam pesta · %1$s</string>
     <string name="listen_together_sign_in_footer">Mendengar bersama butuh akun, supaya semua orang di pesta bisa lihat siapa saja yang ikut.</string>
-    <string name="listen_together_server">Server pesta</string>
     <string name="listen_together_server_online">Online · %1$d ms</string>
-    <string name="listen_together_server_online_fallback">Online (cadangan bawaan) · %1$d ms</string>
     <string name="listen_together_server_offline">Sedang tidak bisa dihubungi</string>
     <string name="listen_together_server_checking">Memeriksa…</string>
-    <string name="listen_together_server_unknown">Ketuk untuk memeriksa</string>
     <string name="listen_together_custom_server">Pakai server sendiri</string>
     <string name="listen_together_custom_server_footer">Biarkan kosong untuk memakai server bawaan. Kalau kamu menjalankan salinan sendiri, semua orang di pesta harus diarahkan ke server yang sama.</string>
     <string name="listen_together_using_default">Memakai server bawaan</string>
@@ -747,11 +744,8 @@
     <string name="listen_together_err_no_fragment">URL server tidak boleh menyertakan fragmen</string>
     <string name="listen_together_err_invalid_port">Port server harus antara 1 dan 65535</string>
     <string name="listen_together_custom_server_connected">Terhubung ke server kustom</string>
-    <string name="listen_together_custom_server_unreachable_fallback">Server kustom tidak terjangkau. Memakai server cadangan bawaan.</string>
     <string name="listen_together_status_custom_online">Terhubung ke server kustom · %1$d ms</string>
-    <string name="listen_together_status_custom_fallback">Server kustom tidak terjangkau · Memakai cadangan bawaan (%1$d ms)</string>
     <string name="listen_together_status_all_offline">Server kustom dan server bawaan sama-sama offline</string>
-    <string name="listen_together_top_bar_fallback">Cadangan · %1$s</string>
 
     <string name="vietnamese">Vietnam</string>
 

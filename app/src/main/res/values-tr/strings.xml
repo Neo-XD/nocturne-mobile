@@ -723,12 +723,9 @@
     <string name="listen_together_subtitle">Bir kod paylaş, aynı müziği aynı anda dinleyin</string>
     <string name="listen_together_in_party">Partide · %1$s</string>
     <string name="listen_together_sign_in_footer">Birlikte dinlemek için hesap gerekir; böylece partideki herkes kimlerin olduğunu görür.</string>
-    <string name="listen_together_server">Parti sunucusu</string>
     <string name="listen_together_server_online">Çevrimiçi · %1$d ms</string>
-    <string name="listen_together_server_online_fallback">Çevrimiçi (varsayılan yedek) · %1$d ms</string>
     <string name="listen_together_server_offline">Şu anda erişilemiyor</string>
     <string name="listen_together_server_checking">Kontrol ediliyor…</string>
-    <string name="listen_together_server_unknown">Kontrol etmek için dokun</string>
     <string name="listen_together_custom_server">Kendi sunucunu kullan</string>
     <string name="listen_together_custom_server_footer">Yerleşik sunucuyu kullanmak için boş bırak. Kendi kopyanı çalıştırıyorsan partideki herkesin aynı adresi göstermesi gerekir.</string>
     <string name="listen_together_using_default">Yerleşik sunucu kullanılıyor</string>
@@ -814,11 +811,8 @@
     <string name="listen_together_err_no_fragment">Sunucu URL\'si parça (fragment) içermemeli</string>
     <string name="listen_together_err_invalid_port">Sunucu portu 1 ile 65535 arasında olmalı</string>
     <string name="listen_together_custom_server_connected">Özel sunucuya bağlanıldı</string>
-    <string name="listen_together_custom_server_unreachable_fallback">Özel sunucuya ulaşılamıyor. Varsayılan yedek sunucu kullanılıyor.</string>
     <string name="listen_together_status_custom_online">Özel sunucuya bağlı · %1$d ms</string>
-    <string name="listen_together_status_custom_fallback">Özel sunucuya ulaşılamıyor · Varsayılan yedek kullanılıyor (%1$d ms)</string>
     <string name="listen_together_status_all_offline">Hem özel sunucu hem varsayılan sunucu çevrimdışı</string>
-    <string name="listen_together_top_bar_fallback">Yedek · %1$s</string>
 
     <string name="vietnamese">Vietnamca</string>
 

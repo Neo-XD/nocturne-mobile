@@ -978,12 +978,9 @@
     <string name="listen_together_subtitle">Share a code and play the same music, in time</string>
     <string name="listen_together_in_party">In a party · %1$s</string>
     <string name="listen_together_sign_in_footer">Listening together needs an account, so everyone in the party can see who else is in it.</string>
-    <string name="listen_together_server">Party server</string>
     <string name="listen_together_server_online">Online · %1$d ms</string>
-    <string name="listen_together_server_online_fallback">Online (default fallback) · %1$d ms</string>
     <string name="listen_together_server_offline">Can’t be reached right now</string>
     <string name="listen_together_server_checking">Checking…</string>
-    <string name="listen_together_server_unknown">Tap to check</string>
     <string name="listen_together_custom_server">Use your own server</string>
     <string name="listen_together_custom_server_footer">Leave this empty to use the default server. If you run your own copy, everyone in the party has to be pointed at the same one.</string>
     <string name="listen_together_using_default">Using default server</string>
@@ -992,7 +989,7 @@
     <string name="listen_together_custom_server_saved">Custom server saved</string>
     <string name="listen_together_create">Create a party</string>
     <string name="listen_together_create_subtitle">Get a code to share with friends</string>
-    <string name="listen_together_create_footer">You get a six-character code. Anyone who has it can join, up to %1$d devices including yours.</string>
+    <string name="listen_together_create_footer">You get an eight-character code. Anyone who has it can join, up to %1$d devices including yours.</string>
     <string name="listen_together_profile">Your party profile</string>
     <string name="listen_together_nickname_hint">Nickname for this party</string>
     <string name="listen_together_party_size">Party size</string>
@@ -1015,7 +1012,7 @@
     <string name="listen_together_activity_updated">Updated the party</string>
     <string name="listen_together_join">Join a party</string>
     <string name="listen_together_join_action">Join</string>
-    <string name="listen_together_code_hint">Six letters or digits</string>
+    <string name="listen_together_code_hint">Eight letters or digits</string>
     <string name="listen_together_code">Party code</string>
     <string name="listen_together_code_footer">Read it out or send it. O and I aren’t used, so an “oh” is always a zero.</string>
     <string name="copy_code">Copy code</string>
@@ -1069,11 +1066,8 @@
     <string name="listen_together_err_no_fragment">Server URL must not include fragments</string>
     <string name="listen_together_err_invalid_port">Server port must be between 1 and 65535</string>
     <string name="listen_together_custom_server_connected">Connected to custom server</string>
-    <string name="listen_together_custom_server_unreachable_fallback">Custom server unreachable. Using default server fallback.</string>
     <string name="listen_together_status_custom_online">Connected to custom server · %1$d ms</string>
-    <string name="listen_together_status_custom_fallback">Custom server unreachable · Using default fallback (%1$d ms)</string>
     <string name="listen_together_status_all_offline">Both custom server and default server are offline</string>
-    <string name="listen_together_top_bar_fallback">Fallback · %1$s</string>
 
     <string name="vietnamese">Vietnamese</string>
 

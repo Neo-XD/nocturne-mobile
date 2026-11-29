@@ -681,12 +681,9 @@
     <string name="listen_together_subtitle">Compartilhe um código e ouçam a mesma música, em sincronia</string>
     <string name="listen_together_in_party">Em uma festa · %1$s</string>
     <string name="listen_together_sign_in_footer">Ouvir junto precisa de uma conta, para que todos na festa vejam quem mais está ouvindo.</string>
-    <string name="listen_together_server">Servidor da festa</string>
     <string name="listen_together_server_online">Online · %1$d ms</string>
-    <string name="listen_together_server_online_fallback">Online (reserva padrão) · %1$d ms</string>
     <string name="listen_together_server_offline">Não está acessível agora</string>
     <string name="listen_together_server_checking">Verificando…</string>
-    <string name="listen_together_server_unknown">Toque para verificar</string>
     <string name="listen_together_custom_server">Usar seu próprio servidor</string>
     <string name="listen_together_custom_server_footer">Deixe vazio para usar o servidor integrado. Se você roda sua própria cópia, todos na festa precisam apontar para a mesma.</string>
     <string name="listen_together_using_default">Usando o servidor integrado</string>
@@ -772,11 +769,8 @@
     <string name="listen_together_err_no_fragment">A URL do servidor não deve incluir fragmentos</string>
     <string name="listen_together_err_invalid_port">A porta do servidor deve estar entre 1 e 65535</string>
     <string name="listen_together_custom_server_connected">Conectado ao servidor personalizado</string>
-    <string name="listen_together_custom_server_unreachable_fallback">Servidor personalizado inacessível. Usando o servidor padrão de reserva.</string>
     <string name="listen_together_status_custom_online">Conectado ao servidor personalizado · %1$d ms</string>
-    <string name="listen_together_status_custom_fallback">Servidor personalizado inacessível · Usando reserva padrão (%1$d ms)</string>
     <string name="listen_together_status_all_offline">O servidor personalizado e o padrão estão ambos offline</string>
-    <string name="listen_together_top_bar_fallback">Reserva · %1$s</string>
 
     <string name="vietnamese">Vietnamita</string>
 

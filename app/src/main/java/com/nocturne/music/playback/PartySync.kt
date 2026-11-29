@@ -70,19 +70,16 @@ import kotlin.math.abs
  * party's position translated into this device's own clock. Three details carry
  * most of the weight:
  *
- *  - **Resuming waits for the scheduled start.** The server anchors a resume a
- *    few hundred milliseconds into the future so every device has one instant to
- *    aim at. Calling `play()` as soon as the frame lands would start this device
- *    early by exactly that lead — and being *consistently* early is worse than
- *    being occasionally late, because it is below the drift limit and would
- *    never be corrected. So a resume waits out [ListenTogether.msUntilStart].
+ *  - **Resuming waits for any scheduled start.** A resume anchored in the
+ *    future waits out [ListenTogether.msUntilStart] rather than starting early;
+ *    Limusic's relay anchors at the moment it relays, so in practice that is 0.
  *  - **Drift is corrected by seeking, and only when it is real.** A seek is
  *    audible, so [DRIFT_LIMIT_MS] is set well above the jitter of two decoders
  *    running independently and at the level of an actual desync — a buffering
  *    stall, a doze, a device that came back from a tunnel.
- *  - **Position is only trusted once the clock is.** Before the first
- *    ping/pong there is no measured offset, so track and play/pause are applied
- *    and the playhead is left alone rather than seeked to a guess.
+ *  - **Position is only trusted once the clock is.** Before the socket opens
+ *    there is no server time to read positions against, so track and play/pause
+ *    are applied and the playhead is left alone rather than seeked to a guess.
  */
 class PartySync(
     private val scope: CoroutineScope,
@@ -222,13 +219,6 @@ class PartySync(
         jobs += scope.launch {
             while (true) {
                 delay(TICK_MS)
-                // The screen is the only thing that opens this socket otherwise,
-                // and a party outlives the screen. A process restarted by the
-                // system into a party it is still a member of has the membership
-                // but no connection, and would sit silently out of step; this is
-                // what puts it back. Idempotent — it returns immediately when a
-                // socket is already up, or when there is no party.
-                if (ListenTogether.state.value.inParty) ListenTogether.ensureConnected()
                 reconcile()
             }
         }
