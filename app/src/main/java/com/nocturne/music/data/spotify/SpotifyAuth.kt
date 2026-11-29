@@ -48,6 +48,8 @@ enum class SpotifyAuthFailure {
 object SpotifyAuth {
     private const val TAG = "SpotifyAuth"
     private const val CALLBACK_TIMEOUT_MS = 5 * 60 * 1000
+    // Room for a browser preconnect queued beside the real redirect.
+    private const val LOOPBACK_BACKLOG = 4
     private const val TOKEN_URL = "https://accounts.spotify.com/api/token"
     private const val API_BASE_URL = "https://api.spotify.com/"
 
@@ -172,7 +174,7 @@ object SpotifyAuth {
 
     private suspend fun bindLoopbackSocket(): ServerSocket? =
         try {
-            ServerSocket(SPOTIFY_LOOPBACK_PORT, 1, InetAddress.getByName("127.0.0.1"))
+            ServerSocket(SPOTIFY_LOOPBACK_PORT, LOOPBACK_BACKLOG, InetAddress.getByName("127.0.0.1"))
         } catch (_: BindException) {
             if (currentCoroutineContext().isActive) fail(SpotifyAuthFailure.PORT_IN_USE)
             null
