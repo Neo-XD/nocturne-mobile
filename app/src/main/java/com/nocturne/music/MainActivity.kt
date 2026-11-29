@@ -218,6 +218,7 @@ import com.nocturne.music.playback.fromAutoplay
 import com.nocturne.music.playback.hasYouTubeOriginal
 import com.nocturne.music.playback.loadAutoplayTracks
 import com.nocturne.music.playback.playSongs
+import com.nocturne.music.playback.suggestToHost
 import com.nocturne.music.playback.BoundedQueuePlanner
 import com.nocturne.music.playback.playBoundedContext
 import com.nocturne.music.playback.contextEntryKey
@@ -1273,6 +1274,14 @@ private fun BitChordApp(
         if (locked) showHostOnlyNotice()
         locked
     }
+    val suggestedMessage = stringResource(R.string.listen_together_suggested)
+
+    /** A guest's queue add goes to the host as suggestions instead. True when it was handled so. */
+    val suggestedToHost: (List<Song>) -> Boolean = { songs ->
+        val guest = ListenTogether.state.value.controlsLocked
+        if (guest) showQueueNotice(if (suggestToHost(songs) > 0) suggestedMessage else hostOnlyMessage)
+        guest
+    }
 
     /**
      * The one play/pause every surface presses.
@@ -1937,7 +1946,7 @@ private fun BitChordApp(
     }
     val addToQueue: (Song) -> Unit = { song ->
         scope.launch {
-            if (refusedByHost()) return@launch
+            if (suggestedToHost(listOf(song))) return@launch
             // The end of what the user queued, not the end of the queue: a song
             // asked for by name outranks whatever AutoPlay lined up behind it.
             controller?.let {
@@ -1969,7 +1978,7 @@ private fun BitChordApp(
     }
     val playNext: (Song) -> Unit = { song ->
         scope.launch {
-            if (refusedByHost()) return@launch
+            if (suggestedToHost(listOf(song))) return@launch
             controller?.let {
                 if (ListenTogether.state.value.inParty) {
                     val upcoming = (it.mediaItemCount - (it.currentMediaItemIndex + 1)).coerceAtLeast(0)
@@ -2077,7 +2086,7 @@ private fun BitChordApp(
     val queueSongs: (List<Song>, Boolean) -> Unit = { songs, next ->
         if (songs.isNotEmpty()) {
             scope.launch {
-                if (refusedByHost()) return@launch
+                if (suggestedToHost(songs)) return@launch
                 val c = controller
                 if (c == null || c.mediaItemCount == 0) {
                     // Nothing to queue behind. "Add to queue" on a silent

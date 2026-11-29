@@ -695,9 +695,6 @@
     <string name="listen_together_create_footer">תקבלו קוד של שישה תווים. כל מי שיש לו אותו יכול להצטרף, עד %1$d מכשירים כולל שלכם.</string>
     <string name="listen_together_profile">פרופיל המסיבה שלכם</string>
     <string name="listen_together_nickname_hint">כינוי למסיבה הזו</string>
-    <string name="listen_together_party_size">גודל המסיבה</string>
-    <string name="listen_together_party_size_subtitle">בחרו 2–10 מאזינים</string>
-    <string name="listen_together_host_controls">רק אתם יכולים לשנות את הקיבולת או להסיר מאזינים</string>
     <string name="listen_together_remove">הסרה</string>
     <string name="listen_together_activity">פעילות אחרונה</string>
     <string name="listen_together_activity_footer">הסשן הזה בלבד · החדש ביותר קודם · עד 100 פעולות</string>
@@ -744,9 +741,15 @@
     <string name="listen_together_scan_qr">סריקת קוד QR</string>
     <string name="listen_together_scan_qr_subtitle">חברים יכולים לסרוק את זה כדי להצטרף.</string>
     <string name="listen_together_invite">הזמנה</string>
-    <string name="listen_together_host_only">רק אני שולט/ת במוזיקה</string>
-    <string name="listen_together_host_only_subtitle">כל השאר מאזינים יחד ויכולים להשהות במכשיר שלהם</string>
     <string name="listen_together_host_only_notice">רק המארח/ת יכול/ה לשלוט במוזיקה</string>
+    <string name="listen_together_suggested">הוצע למארח/ת</string>
+    <string name="listen_together_join_requests">ממתינים להצטרפות</string>
+    <string name="listen_together_wants_to_join">רוצה להצטרף</string>
+    <string name="listen_together_let_in">אישור כניסה</string>
+    <string name="listen_together_suggestions">הצעות</string>
+    <string name="listen_together_suggested_by">%1$s · מאת %2$s</string>
+    <string name="listen_together_add">הוספה</string>
+    <string name="listen_together_decline">דחייה</string>
     <string name="listen_together_leave">יציאה מהמסיבה</string>
     <string name="listen_together_leave_subtitle">האחרים ממשיכים להאזין</string>
     <string name="listen_together_reconnecting">מתחבר מחדש…</string>

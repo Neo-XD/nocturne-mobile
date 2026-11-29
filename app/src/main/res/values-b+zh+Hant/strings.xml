@@ -669,9 +669,6 @@
     <string name="listen_together_create_footer">你會得到一個六位程式碼。拿到程式碼的人都能加入，包括你自己最多 %1$d 臺裝置。</string>
     <string name="listen_together_profile">你的派對資料</string>
     <string name="listen_together_nickname_hint">此派對中的暱稱</string>
-    <string name="listen_together_party_size">派對人數</string>
-    <string name="listen_together_party_size_subtitle">選擇 2–10 位聽眾</string>
-    <string name="listen_together_host_controls">只有你可以更改人數上限或移除聽眾</string>
     <string name="listen_together_remove">移除</string>
     <string name="listen_together_activity">最近活動</string>
     <string name="listen_together_activity_footer">僅本次會話 · 最新在前 · 最多 100 條</string>
@@ -718,9 +715,15 @@
     <string name="listen_together_scan_qr">掃描二維碼</string>
     <string name="listen_together_scan_qr_subtitle">讓朋友掃描此碼即可加入。</string>
     <string name="listen_together_invite">邀請</string>
-    <string name="listen_together_host_only">只有我能控制音樂</string>
-    <string name="listen_together_host_only_subtitle">其他人一起收聽，並可在自己的裝置上暫停</string>
     <string name="listen_together_host_only_notice">只有主持人可以控制音樂</string>
+    <string name="listen_together_suggested">已推薦給主持人</string>
+    <string name="listen_together_join_requests">等待加入</string>
+    <string name="listen_together_wants_to_join">想要加入</string>
+    <string name="listen_together_let_in">允許加入</string>
+    <string name="listen_together_suggestions">推薦</string>
+    <string name="listen_together_suggested_by">%1$s · 來自 %2$s</string>
+    <string name="listen_together_add">新增</string>
+    <string name="listen_together_decline">拒絕</string>
     <string name="listen_together_leave">離開派對</string>
     <string name="listen_together_leave_subtitle">其他人繼續收聽</string>
     <string name="listen_together_reconnecting">正在重新連線…</string>

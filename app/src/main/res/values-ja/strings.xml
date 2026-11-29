@@ -670,9 +670,6 @@
     <string name="listen_together_create_footer">6文字のコードが発行されます。コードを知っている人は誰でも参加でき、自分を含めて%1$d台までです。</string>
     <string name="listen_together_profile">パーティーでのプロフィール</string>
     <string name="listen_together_nickname_hint">このパーティーでのニックネーム</string>
-    <string name="listen_together_party_size">パーティーの人数</string>
-    <string name="listen_together_party_size_subtitle">2〜10人から選択</string>
-    <string name="listen_together_host_controls">人数の変更やリスナーの削除はあなただけが行えます</string>
     <string name="listen_together_remove">削除</string>
     <string name="listen_together_activity">最近のアクティビティ</string>
     <string name="listen_together_activity_footer">このセッションのみ · 新しい順 · 最大100件</string>
@@ -719,9 +716,15 @@
     <string name="listen_together_scan_qr">QRコードをスキャン</string>
     <string name="listen_together_scan_qr_subtitle">友だちにスキャンしてもらうと参加できます。</string>
     <string name="listen_together_invite">招待</string>
-    <string name="listen_together_host_only">音楽の操作は自分だけ</string>
-    <string name="listen_together_host_only_subtitle">ほかの人は一緒に聴けて、自分のデバイスで一時停止できます</string>
     <string name="listen_together_host_only_notice">音楽を操作できるのはホストだけです</string>
+    <string name="listen_together_suggested">ホストに提案しました</string>
+    <string name="listen_together_join_requests">参加待ち</string>
+    <string name="listen_together_wants_to_join">参加を希望しています</string>
+    <string name="listen_together_let_in">参加を許可</string>
+    <string name="listen_together_suggestions">提案</string>
+    <string name="listen_together_suggested_by">%1$s · %2$sから</string>
+    <string name="listen_together_add">追加</string>
+    <string name="listen_together_decline">拒否</string>
     <string name="listen_together_leave">パーティーを出る</string>
     <string name="listen_together_leave_subtitle">ほかの人はそのまま聴き続けます</string>
     <string name="listen_together_reconnecting">再接続中…</string>

@@ -930,9 +930,6 @@
     <string name="listen_together_create_footer">6자리 코드를 받습니다. 코드가 있는 사람은 누구나 참여할 수 있고, 자신을 포함해 최대 %1$d개 기기를 연결할 수 있습니다.</string>
     <string name="listen_together_profile">내 파티 프로필</string>
     <string name="listen_together_nickname_hint">이 파티를 위한 별명</string>
-    <string name="listen_together_party_size">파티 크기</string>
-    <string name="listen_together_party_size_subtitle">감상자 2–10명 선택</string>
-    <string name="listen_together_host_controls">나만 파티 크기를 변경하거나 감상자를 제거할 수 있습니다</string>
     <string name="listen_together_remove">제거</string>
     <string name="listen_together_activity">최근 활동</string>
     <string name="listen_together_activity_footer">이 세션만 · 최신순 · 최대 100개 동작</string>
@@ -979,9 +976,15 @@
     <string name="listen_together_scan_qr">QR 코드 스캔</string>
     <string name="listen_together_scan_qr_subtitle">친구가 이걸 스캔해 참여하도록 하세요.</string>
     <string name="listen_together_invite">초대</string>
-    <string name="listen_together_host_only">나만 음악 제어</string>
-    <string name="listen_together_host_only_subtitle">다른 이들은 음악을 함께 감상하며 스스로의 기기에서만 일시정지할 수 있습니다</string>
     <string name="listen_together_host_only_notice">호스트만 음악을 제어할 수 있습니다</string>
+    <string name="listen_together_suggested">호스트에게 추천했습니다</string>
+    <string name="listen_together_join_requests">참여 대기 중</string>
+    <string name="listen_together_wants_to_join">참여를 원합니다</string>
+    <string name="listen_together_let_in">입장 허용</string>
+    <string name="listen_together_suggestions">추천</string>
+    <string name="listen_together_suggested_by">%1$s · %2$s 님</string>
+    <string name="listen_together_add">추가</string>
+    <string name="listen_together_decline">거절</string>
     <string name="listen_together_leave">파티 나가기</string>
     <string name="listen_together_leave_subtitle">다른 이들은 계속해서 듣습니다</string>
     <string name="listen_together_reconnecting">다시 연결 중…</string>

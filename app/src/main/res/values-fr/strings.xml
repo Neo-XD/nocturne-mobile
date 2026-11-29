@@ -691,9 +691,6 @@
     <string name="listen_together_create_footer">Vous recevez un code de six caractères. Quiconque l\'a peut rejoindre, jusqu\'à %1$d appareils, le vôtre compris.</string>
     <string name="listen_together_profile">Votre profil de session</string>
     <string name="listen_together_nickname_hint">Pseudo pour cette session</string>
-    <string name="listen_together_party_size">Taille de la session</string>
-    <string name="listen_together_party_size_subtitle">Choisissez de 2 à 10 auditeurs</string>
-    <string name="listen_together_host_controls">Vous seul pouvez modifier la capacité ou retirer des auditeurs</string>
     <string name="listen_together_remove">Retirer</string>
     <string name="listen_together_activity">Activité récente</string>
     <string name="listen_together_activity_footer">Cette session uniquement · plus récentes d\'abord · jusqu\'à 100 actions</string>
@@ -740,9 +737,15 @@
     <string name="listen_together_scan_qr">Scanner le code QR</string>
     <string name="listen_together_scan_qr_subtitle">Vos amis peuvent le scanner pour rejoindre.</string>
     <string name="listen_together_invite">Inviter</string>
-    <string name="listen_together_host_only">Vous seul contrôlez la musique</string>
-    <string name="listen_together_host_only_subtitle">Les autres écoutent avec vous et peuvent mettre en pause sur leur propre appareil</string>
     <string name="listen_together_host_only_notice">Seul l\'hôte peut contrôler la musique</string>
+    <string name="listen_together_suggested">Suggéré à l\'hôte</string>
+    <string name="listen_together_join_requests">En attente d\'entrer</string>
+    <string name="listen_together_wants_to_join">Veut rejoindre</string>
+    <string name="listen_together_let_in">Faire entrer</string>
+    <string name="listen_together_suggestions">Suggestions</string>
+    <string name="listen_together_suggested_by">%1$s · de %2$s</string>
+    <string name="listen_together_add">Ajouter</string>
+    <string name="listen_together_decline">Refuser</string>
     <string name="listen_together_leave">Quitter la session</string>
     <string name="listen_together_leave_subtitle">Les autres continuent d\'écouter</string>
     <string name="listen_together_reconnecting">Reconnexion…</string>

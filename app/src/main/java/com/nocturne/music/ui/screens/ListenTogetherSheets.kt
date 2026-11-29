@@ -295,20 +295,13 @@ private fun SheetError(message: String?) {
 }
 
 /**
- * Name and size, asked once, before a party exists.
- *
- * Both are changeable afterwards from the party's own page — this is not the
- * only chance to set them — but they are the two things somebody starting a
- * party tends to have an opinion about, and asking here costs one sheet rather
- * than a trip into settings after the fact.
+ * The name this device shows up as, asked once, before a room exists.
  */
 @Composable
 internal fun CreatePartySheet(
     avatarUrl: String?,
     nickname: String,
     onNicknameChange: (String) -> Unit,
-    maxMembers: Int,
-    onMaxMembersChange: (Int) -> Unit,
     busy: Boolean,
     enabled: Boolean,
     error: String?,
@@ -335,37 +328,6 @@ internal fun CreatePartySheet(
                 keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
             )
         }
-        Spacer(Modifier.height(18.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.listen_together_party_size),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    stringResource(R.string.listen_together_party_size_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            StepperButton("−", enabled = enabled && maxMembers > 2) {
-                onMaxMembersChange(maxMembers - 1)
-            }
-            Text(
-                "$maxMembers",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.width(32.dp),
-                textAlign = TextAlign.Center,
-            )
-            StepperButton("+", enabled = enabled && maxMembers < 10) {
-                onMaxMembersChange(maxMembers + 1)
-            }
-        }
         Spacer(Modifier.height(24.dp))
         Button(
             onClick = onCreate,
@@ -383,13 +345,6 @@ internal fun CreatePartySheet(
         }
         SheetError(error)
         Spacer(Modifier.height(12.dp))
-    }
-}
-
-@Composable
-private fun StepperButton(label: String, enabled: Boolean, onClick: () -> Unit) {
-    TextButton(onClick = onClick, enabled = enabled) {
-        Text(label, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 

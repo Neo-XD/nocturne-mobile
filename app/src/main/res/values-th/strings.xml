@@ -716,9 +716,6 @@
     <string name="listen_together_create_footer">คุณจะได้รหัสหกตัวอักษร ใครที่มีรหัสก็เข้าร่วมได้ สูงสุด %1$d เครื่องรวมเครื่องของคุณ</string>
     <string name="listen_together_profile">โปรไฟล์ปาร์ตี้ของคุณ</string>
     <string name="listen_together_nickname_hint">ชื่อเล่นสำหรับปาร์ตี้นี้</string>
-    <string name="listen_together_party_size">ขนาดปาร์ตี้</string>
-    <string name="listen_together_party_size_subtitle">เลือกผู้ฟัง 2–10 คน</string>
-    <string name="listen_together_host_controls">มีเพียงคุณที่เปลี่ยนจำนวนหรือนำผู้ฟังออกได้</string>
     <string name="listen_together_remove">นำออก</string>
     <string name="listen_together_activity">กิจกรรมล่าสุด</string>
     <string name="listen_together_activity_footer">เฉพาะเซสชันนี้ · ล่าสุดก่อน · สูงสุด 100 รายการ</string>
@@ -765,9 +762,15 @@
     <string name="listen_together_scan_qr">สแกนคิวอาร์โค้ด</string>
     <string name="listen_together_scan_qr_subtitle">ให้เพื่อนสแกนเพื่อเข้าร่วม</string>
     <string name="listen_together_invite">เชิญ</string>
-    <string name="listen_together_host_only">ฉันควบคุมเพลงเพียงผู้เดียว</string>
-    <string name="listen_together_host_only_subtitle">คนอื่นฟังไปด้วยกันและหยุดชั่วคราวบนอุปกรณ์ของตัวเองได้</string>
     <string name="listen_together_host_only_notice">เฉพาะโฮสต์เท่านั้นที่ควบคุมเพลงได้</string>
+    <string name="listen_together_suggested">แนะนำให้โฮสต์แล้ว</string>
+    <string name="listen_together_join_requests">รอเข้าร่วม</string>
+    <string name="listen_together_wants_to_join">ต้องการเข้าร่วม</string>
+    <string name="listen_together_let_in">ให้เข้าร่วม</string>
+    <string name="listen_together_suggestions">คำแนะนำ</string>
+    <string name="listen_together_suggested_by">%1$s · จาก %2$s</string>
+    <string name="listen_together_add">เพิ่ม</string>
+    <string name="listen_together_decline">ปฏิเสธ</string>
     <string name="listen_together_leave">ออกจากปาร์ตี้</string>
     <string name="listen_together_leave_subtitle">คนอื่นยังฟังต่อไป</string>
     <string name="listen_together_reconnecting">กำลังเชื่อมต่ออีกครั้ง…</string>

@@ -690,9 +690,6 @@
     <string name="listen_together_create_footer">आपको छह अक्षरों का कोड मिलेगा। जिसके पास यह है वह जुड़ सकता है — आपके साथ मिलाकर %1$d डिवाइस तक।</string>
     <string name="listen_together_profile">आपकी पार्टी प्रोफ़ाइल</string>
     <string name="listen_together_nickname_hint">इस पार्टी के लिए उपनाम</string>
-    <string name="listen_together_party_size">पार्टी का आकार</string>
-    <string name="listen_together_party_size_subtitle">2–10 श्रोता चुनें</string>
-    <string name="listen_together_host_controls">सिर्फ़ आप क्षमता बदल सकते हैं या श्रोताओं को हटा सकते हैं</string>
     <string name="listen_together_remove">हटाएँ</string>
     <string name="listen_together_activity">हाल की गतिविधि</string>
     <string name="listen_together_activity_footer">सिर्फ़ यह सेशन · नया पहले · अधिकतम 100 गतिविधियाँ</string>
@@ -739,9 +736,15 @@
     <string name="listen_together_scan_qr">QR कोड स्कैन करें</string>
     <string name="listen_together_scan_qr_subtitle">शामिल होने के लिए दोस्त इसे स्कैन करें।</string>
     <string name="listen_together_invite">आमंत्रित करें</string>
-    <string name="listen_together_host_only">संगीत सिर्फ़ मैं कंट्रोल करूँ</string>
-    <string name="listen_together_host_only_subtitle">बाकी सब साथ सुनते हैं और अपने डिवाइस पर रोक सकते हैं</string>
     <string name="listen_together_host_only_notice">सिर्फ़ होस्ट संगीत कंट्रोल कर सकता है</string>
+    <string name="listen_together_suggested">होस्ट को सुझाया गया</string>
+    <string name="listen_together_join_requests">जुड़ने का इंतज़ार</string>
+    <string name="listen_together_wants_to_join">जुड़ना चाहते हैं</string>
+    <string name="listen_together_let_in">अंदर आने दें</string>
+    <string name="listen_together_suggestions">सुझाव</string>
+    <string name="listen_together_suggested_by">%1$s · %2$s से</string>
+    <string name="listen_together_add">जोड़ें</string>
+    <string name="listen_together_decline">मना करें</string>
     <string name="listen_together_leave">पार्टी छोड़ें</string>
     <string name="listen_together_leave_subtitle">बाकी लोग सुनते रहेंगे</string>
     <string name="listen_together_reconnecting">दोबारा जुड़ रहे हैं…</string>

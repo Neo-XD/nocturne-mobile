@@ -716,9 +716,6 @@
     <string name="listen_together_create_footer">Вы получите код из шести символов. Присоединиться может любой, у кого он есть, — до %1$d устройств, включая ваше.</string>
     <string name="listen_together_profile">Ваш профиль на вечеринке</string>
     <string name="listen_together_nickname_hint">Никнейм для этой вечеринки</string>
-    <string name="listen_together_party_size">Размер вечеринки</string>
-    <string name="listen_together_party_size_subtitle">Выберите от 2 до 10 слушателей</string>
-    <string name="listen_together_host_controls">Только вы можете менять вместимость или удалять слушателей</string>
     <string name="listen_together_remove">Удалить</string>
     <string name="listen_together_activity">Недавние действия</string>
     <string name="listen_together_activity_footer">Только этот сеанс · сначала новые · до 100 действий</string>
@@ -765,9 +762,15 @@
     <string name="listen_together_scan_qr">Сканировать QR-код</string>
     <string name="listen_together_scan_qr_subtitle">Друзья могут отсканировать его, чтобы присоединиться.</string>
     <string name="listen_together_invite">Пригласить</string>
-    <string name="listen_together_host_only">Только я управляю музыкой</string>
-    <string name="listen_together_host_only_subtitle">Остальные слушают вместе и могут ставить паузу на своём устройстве</string>
     <string name="listen_together_host_only_notice">Только хозяин может управлять музыкой</string>
+    <string name="listen_together_suggested">Предложено хосту</string>
+    <string name="listen_together_join_requests">Ждут входа</string>
+    <string name="listen_together_wants_to_join">Хочет присоединиться</string>
+    <string name="listen_together_let_in">Впустить</string>
+    <string name="listen_together_suggestions">Предложения</string>
+    <string name="listen_together_suggested_by">%1$s · от %2$s</string>
+    <string name="listen_together_add">Добавить</string>
+    <string name="listen_together_decline">Отклонить</string>
     <string name="listen_together_leave">Покинуть вечеринку</string>
     <string name="listen_together_leave_subtitle">Остальные продолжат слушать</string>
     <string name="listen_together_reconnecting">Переподключение…</string>

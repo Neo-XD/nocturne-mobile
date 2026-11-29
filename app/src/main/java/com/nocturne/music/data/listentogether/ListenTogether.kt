@@ -516,8 +516,10 @@ object ListenTogether {
         session.state.collect { room ->
             // A host handing over keeps playing what it sent until the relay says where the room is.
             if (previous.isHost && !room.isHost && previous.inRoom && room.inRoom) session.requestSync()
-            if (room.isConnected && !previous.isConnected) {
+            // Only a connect this app started is timed; a reconnect's start was minutes earlier.
+            if (room.isConnected && !previous.isConnected && connectStartedAt > 0L) {
                 openLatencyMs = (SystemClock.elapsedRealtime() - connectStartedAt).coerceAtLeast(0L)
+                connectStartedAt = 0L
             }
             room.roomCode?.let { lastRoomCode = it }
             val autoplay = runCatching { AppSettings.autoplay.value }.getOrDefault(false)
@@ -949,7 +951,7 @@ object ListenTogether {
         if (out.isEmpty()) return out
         (listOfNotNull(defaultServer, _customServer.value, inviteServer) + RELAY_URLS)
             .filter { it.isNotBlank() }
-            .flatMap { listOf(it, it.substringAfter("://")) }
+            .flatMap { listOf(it, it.substringAfter("://"), it.substringAfter("://").substringBefore('/').substringBefore(':')) }
             .sortedByDescending(String::length)
             .forEach { out = out.replace(it, SERVER_PLACEHOLDER, ignoreCase = true) }
         return out.replace(ABSOLUTE_URL, SERVER_PLACEHOLDER)

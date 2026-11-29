@@ -1091,6 +1091,13 @@ class PartySync(
 private fun Song.isDeviceFile(): Boolean =
     videoId.startsWith("content://") || videoId.startsWith("file://")
 
+/** A guest's "add to queue": each catalogue song goes to the host as a suggestion. Returns how many went. */
+fun suggestToHost(songs: List<Song>): Int {
+    val tracks = songs.filterNot(Song::isDeviceFile).map { it.toPartyTrack(0L) }
+    ListenTogether.queueAdd(tracks)
+    return tracks.size
+}
+
 internal fun Song.toPartyTrack(playerDurationMs: Long): PartyTrack = PartyTrack(
     videoId = videoId,
     title = title,

@@ -720,9 +720,6 @@
     <string name="listen_together_create_footer">Recibes un código de seis caracteres. Cualquiera que lo tenga puede unirse, hasta %1$d dispositivos incluido el tuyo.</string>
     <string name="listen_together_profile">Tu perfil en la fiesta</string>
     <string name="listen_together_nickname_hint">Apodo para esta fiesta</string>
-    <string name="listen_together_party_size">Tamaño de la fiesta</string>
-    <string name="listen_together_party_size_subtitle">Elige de 2 a 10 oyentes</string>
-    <string name="listen_together_host_controls">Solo tú puedes cambiar la capacidad o quitar oyentes</string>
     <string name="listen_together_remove">Quitar</string>
     <string name="listen_together_activity">Actividad reciente</string>
     <string name="listen_together_activity_footer">Solo esta sesión · lo más reciente primero · hasta 100 acciones</string>
@@ -769,9 +766,15 @@
     <string name="listen_together_scan_qr">Escanear código QR</string>
     <string name="listen_together_scan_qr_subtitle">Deja que tus amigos lo escaneen para unirse.</string>
     <string name="listen_together_invite">Invitar</string>
-    <string name="listen_together_host_only">Solo yo controlo la música</string>
-    <string name="listen_together_host_only_subtitle">Los demás escuchan contigo y pueden pausar en su propio dispositivo</string>
     <string name="listen_together_host_only_notice">Solo el anfitrión puede controlar la música</string>
+    <string name="listen_together_suggested">Sugerida al anfitrión</string>
+    <string name="listen_together_join_requests">Esperando para unirse</string>
+    <string name="listen_together_wants_to_join">Quiere unirse</string>
+    <string name="listen_together_let_in">Dejar entrar</string>
+    <string name="listen_together_suggestions">Sugerencias</string>
+    <string name="listen_together_suggested_by">%1$s · de %2$s</string>
+    <string name="listen_together_add">Añadir</string>
+    <string name="listen_together_decline">Rechazar</string>
     <string name="listen_together_leave">Salir de la fiesta</string>
     <string name="listen_together_leave_subtitle">Los demás siguen escuchando</string>
     <string name="listen_together_reconnecting">Reconectando…</string>

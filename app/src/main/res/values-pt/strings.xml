@@ -695,9 +695,6 @@
     <string name="listen_together_create_footer">Você recebe um código de seis caracteres. Qualquer pessoa com ele pode entrar, até %1$d dispositivos incluindo o seu.</string>
     <string name="listen_together_profile">Seu perfil na festa</string>
     <string name="listen_together_nickname_hint">Apelido para esta festa</string>
-    <string name="listen_together_party_size">Tamanho da festa</string>
-    <string name="listen_together_party_size_subtitle">Escolha de 2 a 10 ouvintes</string>
-    <string name="listen_together_host_controls">Só você pode mudar a capacidade ou remover ouvintes</string>
     <string name="listen_together_remove">Remover</string>
     <string name="listen_together_activity">Atividade recente</string>
     <string name="listen_together_activity_footer">Só esta sessão · mais recentes primeiro · até 100 ações</string>
@@ -744,9 +741,15 @@
     <string name="listen_together_scan_qr">Escanear código QR</string>
     <string name="listen_together_scan_qr_subtitle">Deixe os amigos escanearem para entrar.</string>
     <string name="listen_together_invite">Convidar</string>
-    <string name="listen_together_host_only">Só eu controlo a música</string>
-    <string name="listen_together_host_only_subtitle">Os outros ouvem junto e podem pausar no próprio dispositivo</string>
     <string name="listen_together_host_only_notice">Só o anfitrião pode controlar a música</string>
+    <string name="listen_together_suggested">Sugerida ao anfitrião</string>
+    <string name="listen_together_join_requests">Aguardando para entrar</string>
+    <string name="listen_together_wants_to_join">Quer entrar</string>
+    <string name="listen_together_let_in">Deixar entrar</string>
+    <string name="listen_together_suggestions">Sugestões</string>
+    <string name="listen_together_suggested_by">%1$s · de %2$s</string>
+    <string name="listen_together_add">Adicionar</string>
+    <string name="listen_together_decline">Recusar</string>
     <string name="listen_together_leave">Sair da festa</string>
     <string name="listen_together_leave_subtitle">Os outros continuam ouvindo</string>
     <string name="listen_together_reconnecting">Reconectando…</string>

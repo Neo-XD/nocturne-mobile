@@ -670,9 +670,6 @@
     <string name="listen_together_create_footer">Kamu dapat kode enam karakter. Siapa pun yang punya kodenya bisa ikut, sampai %1$d perangkat termasuk milikmu.</string>
     <string name="listen_together_profile">Profil pestamu</string>
     <string name="listen_together_nickname_hint">Nama panggilan untuk pesta ini</string>
-    <string name="listen_together_party_size">Ukuran pesta</string>
-    <string name="listen_together_party_size_subtitle">Pilih 2–10 pendengar</string>
-    <string name="listen_together_host_controls">Hanya kamu yang bisa mengubah kapasitas atau mengeluarkan pendengar</string>
     <string name="listen_together_remove">Keluarkan</string>
     <string name="listen_together_activity">Aktivitas terbaru</string>
     <string name="listen_together_activity_footer">Hanya sesi ini · terbaru dulu · hingga 100 aksi</string>
@@ -719,9 +716,15 @@
     <string name="listen_together_scan_qr">Pindai kode QR</string>
     <string name="listen_together_scan_qr_subtitle">Biarkan teman memindai ini untuk ikut.</string>
     <string name="listen_together_invite">Undang</string>
-    <string name="listen_together_host_only">Hanya aku yang mengatur musik</string>
-    <string name="listen_together_host_only_subtitle">Yang lain ikut mendengarkan dan bisa menjeda di perangkat masing-masing</string>
     <string name="listen_together_host_only_notice">Hanya host yang bisa mengatur musik</string>
+    <string name="listen_together_suggested">Disarankan ke host</string>
+    <string name="listen_together_join_requests">Menunggu bergabung</string>
+    <string name="listen_together_wants_to_join">Ingin bergabung</string>
+    <string name="listen_together_let_in">Izinkan masuk</string>
+    <string name="listen_together_suggestions">Saran</string>
+    <string name="listen_together_suggested_by">%1$s · dari %2$s</string>
+    <string name="listen_together_add">Tambah</string>
+    <string name="listen_together_decline">Tolak</string>
     <string name="listen_together_leave">Keluar dari pesta</string>
     <string name="listen_together_leave_subtitle">Yang lain tetap mendengarkan</string>
     <string name="listen_together_reconnecting">Menyambung ulang…</string>

@@ -1103,9 +1103,15 @@
     <string name="listen_together_scan_qr">Quét mã QR</string>
     <string name="listen_together_scan_qr_subtitle">Để bạn bè quét mã này và tham gia.</string>
     <string name="listen_together_share_link">Chia sẻ liên kết</string>
-    <string name="listen_together_host_only">Chỉ tôi điều khiển nhạc</string>
-    <string name="listen_together_host_only_subtitle">Những người khác cùng nghe và có thể tạm dừng trên thiết bị của họ</string>
     <string name="listen_together_host_only_notice">Chỉ chủ phòng mới có thể điều khiển nhạc</string>
+    <string name="listen_together_suggested">Đã đề xuất cho chủ phòng</string>
+    <string name="listen_together_join_requests">Đang chờ tham gia</string>
+    <string name="listen_together_wants_to_join">Muốn tham gia</string>
+    <string name="listen_together_let_in">Cho vào</string>
+    <string name="listen_together_suggestions">Đề xuất</string>
+    <string name="listen_together_suggested_by">%1$s · từ %2$s</string>
+    <string name="listen_together_add">Thêm</string>
+    <string name="listen_together_decline">Từ chối</string>
 
     <string name="listen_together_leave">Leave the party</string>
 
@@ -1123,9 +1129,6 @@
     <string name="party_queue_full">Queue is full (maximum %d songs in party)</string>
     <string name="listen_together_profile">Your party profile</string>
     <string name="listen_together_nickname_hint">Nickname for this party</string>
-    <string name="listen_together_party_size">Party size</string>
-    <string name="listen_together_party_size_subtitle">Choose 2–10 listeners</string>
-    <string name="listen_together_host_controls">Only you can change capacity or remove listeners</string>
     <string name="listen_together_remove">Remove</string>
     <string name="listen_together_activity">Recent activity</string>
     <string name="listen_together_activity_footer">This session only · latest first · up to 100 actions</string>

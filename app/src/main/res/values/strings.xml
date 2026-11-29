@@ -992,9 +992,6 @@
     <string name="listen_together_create_footer">You get an eight-character code. Anyone who has it can join, up to %1$d devices including yours.</string>
     <string name="listen_together_profile">Your party profile</string>
     <string name="listen_together_nickname_hint">Nickname for this party</string>
-    <string name="listen_together_party_size">Party size</string>
-    <string name="listen_together_party_size_subtitle">Choose 2–10 listeners</string>
-    <string name="listen_together_host_controls">Only you can change capacity or remove listeners</string>
     <string name="listen_together_remove">Remove</string>
     <string name="listen_together_activity">Recent activity</string>
     <string name="listen_together_activity_footer">This session only · latest first · up to 100 actions</string>
@@ -1020,7 +1017,7 @@
     <string name="listen_together_now_playing">Now playing</string>
     <string name="listen_together_nothing_playing">Nothing playing yet</string>
     <string name="listen_together_listening">Listening · %1$d of %2$d</string>
-    <string name="listen_together_members_footer">A party holds %1$d devices. Anyone in it can control the music.</string>
+    <string name="listen_together_members_footer">A party holds up to %1$d devices. The host controls the music; everyone else can suggest songs.</string>
     <string name="listen_together_you">You</string>
     <string name="listen_together_host">Host</string>
     <string name="listen_together_away">Away — their slot is held</string>
@@ -1028,7 +1025,7 @@
     <string name="listen_together_landing_subtitle">Because music sounds better together. Invite friends to listen and add songs in real time, wherever they are.</string>
     <string name="listen_together_create_action">Create a party</string>
     <string name="listen_together_join_existing">Join existing</string>
-    <string name="listen_together_create_sheet_subtitle">Pick how you’ll show up, and how many can join.</string>
+    <string name="listen_together_create_sheet_subtitle">Pick how you’ll show up.</string>
     <string name="listen_together_creating">Creating…</string>
     <string name="listen_together_joining">Joining…</string>
     <string name="listen_together_full">This party is full</string>
@@ -1041,9 +1038,15 @@
     <string name="listen_together_scan_qr">Scan QR code</string>
     <string name="listen_together_scan_qr_subtitle">Let friends scan this to join.</string>
     <string name="listen_together_invite">Invite</string>
-    <string name="listen_together_host_only">Only I control the music</string>
-    <string name="listen_together_host_only_subtitle">Everyone else listens along and can pause on their own device</string>
     <string name="listen_together_host_only_notice">Only the host can control the music</string>
+    <string name="listen_together_suggested">Suggested to the host</string>
+    <string name="listen_together_join_requests">Waiting to join</string>
+    <string name="listen_together_wants_to_join">Wants to join</string>
+    <string name="listen_together_let_in">Let in</string>
+    <string name="listen_together_suggestions">Suggestions</string>
+    <string name="listen_together_suggested_by">%1$s · from %2$s</string>
+    <string name="listen_together_add">Add</string>
+    <string name="listen_together_decline">Decline</string>
     <string name="listen_together_leave">Leave the party</string>
     <string name="listen_together_leave_subtitle">The others carry on listening</string>
     <string name="listen_together_reconnecting">Reconnecting…</string>

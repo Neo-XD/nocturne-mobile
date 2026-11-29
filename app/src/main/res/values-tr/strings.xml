@@ -737,9 +737,6 @@
     <string name="listen_together_create_footer">Altı karakterlik bir kod alırsın. Koda sahip olan herkes katılabilir; seninle birlikte en fazla %1$d cihaz.</string>
     <string name="listen_together_profile">Parti profilin</string>
     <string name="listen_together_nickname_hint">Bu parti için takma ad</string>
-    <string name="listen_together_party_size">Parti boyutu</string>
-    <string name="listen_together_party_size_subtitle">2–10 dinleyici seç</string>
-    <string name="listen_together_host_controls">Kapasiteyi değiştirmek veya dinleyici çıkarmak yalnızca sende</string>
     <string name="listen_together_remove">Çıkar</string>
     <string name="listen_together_activity">Son etkinlikler</string>
     <string name="listen_together_activity_footer">Yalnızca bu oturum · en yeni önce · en fazla 100 işlem</string>
@@ -786,9 +783,15 @@
     <string name="listen_together_scan_qr">QR kodu tara</string>
     <string name="listen_together_scan_qr_subtitle">Arkadaşların katılmak için bunu tarasın.</string>
     <string name="listen_together_invite">Davet et</string>
-    <string name="listen_together_host_only">Müziği yalnızca ben kontrol ederim</string>
-    <string name="listen_together_host_only_subtitle">Diğerleri birlikte dinler ve kendi cihazlarında duraklatabilir</string>
     <string name="listen_together_host_only_notice">Müziği yalnızca kurucu kontrol edebilir</string>
+    <string name="listen_together_suggested">Kurucuya önerildi</string>
+    <string name="listen_together_join_requests">Katılmayı bekleyenler</string>
+    <string name="listen_together_wants_to_join">Katılmak istiyor</string>
+    <string name="listen_together_let_in">İçeri al</string>
+    <string name="listen_together_suggestions">Öneriler</string>
+    <string name="listen_together_suggested_by">%1$s · %2$s önerdi</string>
+    <string name="listen_together_add">Ekle</string>
+    <string name="listen_together_decline">Reddet</string>
     <string name="listen_together_leave">Partiden ayrıl</string>
     <string name="listen_together_leave_subtitle">Diğerleri dinlemeye devam eder</string>
     <string name="listen_together_reconnecting">Yeniden bağlanılıyor…</string>
