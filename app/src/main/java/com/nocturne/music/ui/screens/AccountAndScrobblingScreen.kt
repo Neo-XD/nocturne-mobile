@@ -139,6 +139,8 @@ fun AccountAndScrobblingScreen(
             }
         }
 
+        SpotifyWebApiGroup()
+
         SettingsGroup(
             header = stringResource(R.string.rich_presence),
             footer = stringResource(R.string.rich_presence_footer),

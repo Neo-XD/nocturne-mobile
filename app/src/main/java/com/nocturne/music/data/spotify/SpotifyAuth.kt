@@ -59,6 +59,9 @@ object SpotifyAuth {
     private val _state = MutableStateFlow<SpotifyAuthState>(SpotifyAuthState.SignedOut)
     val state: StateFlow<SpotifyAuthState> = _state.asStateFlow()
 
+    val savedClientId: String
+        get() = authStore?.spotifyClientId.orEmpty()
+
     @Volatile
     private var authStore: AuthStore? = null
 
