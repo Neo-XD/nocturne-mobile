@@ -734,7 +734,7 @@
     <string name="listen_together_custom_server_saved">Özel sunucu kaydedildi</string>
     <string name="listen_together_create">Parti oluştur</string>
     <string name="listen_together_create_subtitle">Arkadaşlarınla paylaşacak bir kod al</string>
-    <string name="listen_together_create_footer">Altı karakterlik bir kod alırsın. Koda sahip olan herkes katılabilir; seninle birlikte en fazla %1$d cihaz.</string>
+    <string name="listen_together_create_footer">Sekiz karakterlik bir kod alırsın. Koda sahip olan herkes katılabilir; seninle birlikte en fazla %1$d cihaz.</string>
     <string name="listen_together_profile">Parti profilin</string>
     <string name="listen_together_nickname_hint">Bu parti için takma ad</string>
     <string name="listen_together_remove">Çıkar</string>
@@ -754,7 +754,7 @@
     <string name="listen_together_activity_updated">Partiyi güncelledi</string>
     <string name="listen_together_join">Partiye katıl</string>
     <string name="listen_together_join_action">Katıl</string>
-    <string name="listen_together_code_hint">Altı harf veya rakam</string>
+    <string name="listen_together_code_hint">Sekiz harf veya rakam</string>
     <string name="listen_together_code">Parti kodu</string>
     <string name="listen_together_code_footer">Yüksek sesle oku ya da gönder. O ve I harfleri kullanılmaz, yani bir “o” her zaman sıfırdır.</string>
     <string name="copy_code">Kodu kopyala</string>
@@ -784,6 +784,10 @@
     <string name="listen_together_scan_qr_subtitle">Arkadaşların katılmak için bunu tarasın.</string>
     <string name="listen_together_invite">Davet et</string>
     <string name="listen_together_host_only_notice">Müziği yalnızca kurucu kontrol edebilir</string>
+    <string name="listen_together_make_host">Kurucu yap</string>
+    <string name="listen_together_paste_invite">Daveti yapıştır</string>
+    <string name="listen_together_paste_invalid">Panoda davet yok</string>
+    <string name="listen_together_waiting_for_host">Kurucu bekleniyor…</string>
     <string name="listen_together_suggested">Kurucuya önerildi</string>
     <string name="listen_together_join_requests">Katılmayı bekleyenler</string>
     <string name="listen_together_wants_to_join">Katılmak istiyor</string>
@@ -797,11 +801,9 @@
     <string name="listen_together_reconnecting">Yeniden bağlanılıyor…</string>
     <string name="listen_together_syncing_clock">Saat ölçülüyor…</string>
     <string name="listen_together_in_sync">Eşzamanlı · %1$d ms gidiş dönüş</string>
-    <string name="listen_together_custom_server_dialog_title">Özel sunucudaki partiye katılınsın mı?</string>
-    <string name="listen_together_custom_server_dialog_message">Bu parti harici bir sunucuda barındırılıyor:\n\n%1$s\n\nParti sunucunu değiştirip %2$s partisine katılmak istiyor musun?</string>
-    <string name="listen_together_custom_server_switch_and_join">Değiştir ve katıl</string>
-    <string name="listen_together_official_server_dialog_title">Resmi sunucuya geçilsin mi?</string>
-    <string name="listen_together_official_server_dialog_message">Bu parti resmi Nocturne sunucusunda barındırılıyor.\n\nResmi sunucuya geri dönüp %1$s partisine katılmak istiyor musun?</string>
+    <string name="listen_together_custom_server_dialog_title">Başka bir sunucudaki odaya katılınsın mı?</string>
+    <string name="listen_together_custom_server_dialog_message">Bu oda başka bir sunucuda:\n\n%1$s\n\n%2$s odasına katılınsın mı?</string>
+    <string name="listen_together_custom_server_switch_and_join">Katıl</string>
     <string name="listen_together_switch_failed_stayed_in_party">Partiye katılınamadı: %1$s. %2$s partisinde kalmaya devam ediyorsun.</string>
     <string name="listen_together_switch_failed">Partiye katılınamadı: %1$s.</string>
     <string name="listen_together_ping">%1$d ms</string>

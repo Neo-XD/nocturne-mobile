@@ -692,7 +692,7 @@
     <string name="listen_together_custom_server_saved">השרת המותאם אישית נשמר</string>
     <string name="listen_together_create">יצירת מסיבה</string>
     <string name="listen_together_create_subtitle">קבלו קוד לשיתוף עם חברים</string>
-    <string name="listen_together_create_footer">תקבלו קוד של שישה תווים. כל מי שיש לו אותו יכול להצטרף, עד %1$d מכשירים כולל שלכם.</string>
+    <string name="listen_together_create_footer">תקבלו קוד של שמונה תווים. כל מי שיש לו אותו יכול להצטרף, עד %1$d מכשירים כולל שלכם.</string>
     <string name="listen_together_profile">פרופיל המסיבה שלכם</string>
     <string name="listen_together_nickname_hint">כינוי למסיבה הזו</string>
     <string name="listen_together_remove">הסרה</string>
@@ -712,7 +712,7 @@
     <string name="listen_together_activity_updated">עדכן/ה את המסיבה</string>
     <string name="listen_together_join">הצטרפות למסיבה</string>
     <string name="listen_together_join_action">הצטרפות</string>
-    <string name="listen_together_code_hint">שש אותיות או ספרות</string>
+    <string name="listen_together_code_hint">שמונה אותיות או ספרות</string>
     <string name="listen_together_code">קוד המסיבה</string>
     <string name="listen_together_code_footer">הקריאו אותו או שלחו אותו. האותיות O ו-I אינן בשימוש, ולכן O היא תמיד אפס.</string>
     <string name="copy_code">העתקת הקוד</string>
@@ -742,6 +742,10 @@
     <string name="listen_together_scan_qr_subtitle">חברים יכולים לסרוק את זה כדי להצטרף.</string>
     <string name="listen_together_invite">הזמנה</string>
     <string name="listen_together_host_only_notice">רק המארח/ת יכול/ה לשלוט במוזיקה</string>
+    <string name="listen_together_make_host">הפיכה למארח/ת</string>
+    <string name="listen_together_paste_invite">הדבקת הזמנה</string>
+    <string name="listen_together_paste_invalid">אין הזמנה בלוח</string>
+    <string name="listen_together_waiting_for_host">ממתינים למארח/ת…</string>
     <string name="listen_together_suggested">הוצע למארח/ת</string>
     <string name="listen_together_join_requests">ממתינים להצטרפות</string>
     <string name="listen_together_wants_to_join">רוצה להצטרף</string>
@@ -755,11 +759,9 @@
     <string name="listen_together_reconnecting">מתחבר מחדש…</string>
     <string name="listen_together_syncing_clock">מודד את השעון…</string>
     <string name="listen_together_in_sync">מסונכרן · %1$d מ״ש הלוך ושוב</string>
-    <string name="listen_together_custom_server_dialog_title">להצטרף למסיבה בשרת מותאם אישית?</string>
-    <string name="listen_together_custom_server_dialog_message">המסיבה הזו מתארחת בשרת חיצוני:\n\n%1$s\n\nלהחליף את שרת המסיבות ולהצטרף למסיבה %2$s?</string>
-    <string name="listen_together_custom_server_switch_and_join">החלפה והצטרפות</string>
-    <string name="listen_together_official_server_dialog_title">לעבור לשרת הרשמי?</string>
-    <string name="listen_together_official_server_dialog_message">המסיבה הזו מתארחת בשרת הרשמי של Nocturne.\n\nלחזור לשרת הרשמי ולהצטרף למסיבה %1$s?</string>
+    <string name="listen_together_custom_server_dialog_title">להצטרף לחדר בשרת אחר?</string>
+    <string name="listen_together_custom_server_dialog_message">החדר הזה נמצא בשרת אחר:\n\n%1$s\n\nלהצטרף לחדר %2$s שם?</string>
+    <string name="listen_together_custom_server_switch_and_join">הצטרפות</string>
     <string name="listen_together_switch_failed_stayed_in_party">לא ניתן להצטרף למסיבה: %1$s. נשארתם במסיבה %2$s.</string>
     <string name="listen_together_switch_failed">לא ניתן להצטרף למסיבה: %1$s.</string>
     <string name="listen_together_ping">%1$d ms</string>

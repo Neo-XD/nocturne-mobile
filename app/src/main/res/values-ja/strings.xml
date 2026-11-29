@@ -667,7 +667,7 @@
     <string name="listen_together_custom_server_saved">カスタムサーバーを保存しました</string>
     <string name="listen_together_create">パーティーを作る</string>
     <string name="listen_together_create_subtitle">友だちに共有するコードを取得</string>
-    <string name="listen_together_create_footer">6文字のコードが発行されます。コードを知っている人は誰でも参加でき、自分を含めて%1$d台までです。</string>
+    <string name="listen_together_create_footer">8文字のコードが発行されます。コードを知っている人は誰でも参加でき、自分を含めて%1$d台までです。</string>
     <string name="listen_together_profile">パーティーでのプロフィール</string>
     <string name="listen_together_nickname_hint">このパーティーでのニックネーム</string>
     <string name="listen_together_remove">削除</string>
@@ -687,7 +687,7 @@
     <string name="listen_together_activity_updated">パーティーを更新</string>
     <string name="listen_together_join">パーティーに参加</string>
     <string name="listen_together_join_action">参加</string>
-    <string name="listen_together_code_hint">英字か数字6文字</string>
+    <string name="listen_together_code_hint">英字か数字8文字</string>
     <string name="listen_together_code">パーティーコード</string>
     <string name="listen_together_code_footer">読み上げるか送ってください。O と I は使われないので、「オー」は必ずゼロです。</string>
     <string name="copy_code">コードをコピー</string>
@@ -717,6 +717,10 @@
     <string name="listen_together_scan_qr_subtitle">友だちにスキャンしてもらうと参加できます。</string>
     <string name="listen_together_invite">招待</string>
     <string name="listen_together_host_only_notice">音楽を操作できるのはホストだけです</string>
+    <string name="listen_together_make_host">ホストにする</string>
+    <string name="listen_together_paste_invite">招待を貼り付け</string>
+    <string name="listen_together_paste_invalid">クリップボードに招待がありません</string>
+    <string name="listen_together_waiting_for_host">ホストの承認待ち…</string>
     <string name="listen_together_suggested">ホストに提案しました</string>
     <string name="listen_together_join_requests">参加待ち</string>
     <string name="listen_together_wants_to_join">参加を希望しています</string>
@@ -730,11 +734,9 @@
     <string name="listen_together_reconnecting">再接続中…</string>
     <string name="listen_together_syncing_clock">時刻を計測中…</string>
     <string name="listen_together_in_sync">同期中 · 往復 %1$d ms</string>
-    <string name="listen_together_custom_server_dialog_title">カスタムサーバーのパーティーに参加しますか？</string>
-    <string name="listen_together_custom_server_dialog_message">このパーティーは外部サーバーでホストされています:\n\n%1$s\n\nパーティーサーバーを切り替えて、パーティー %2$s に参加しますか？</string>
-    <string name="listen_together_custom_server_switch_and_join">切り替えて参加</string>
-    <string name="listen_together_official_server_dialog_title">公式サーバーに切り替えますか？</string>
-    <string name="listen_together_official_server_dialog_message">このパーティーはNocturne公式サーバーでホストされています。\n\n公式サーバーに戻して、パーティー %1$s に参加しますか？</string>
+    <string name="listen_together_custom_server_dialog_title">別のサーバーのルームに参加しますか？</string>
+    <string name="listen_together_custom_server_dialog_message">このルームは別のサーバーにあります:\n\n%1$s\n\nルーム %2$s に参加しますか？</string>
+    <string name="listen_together_custom_server_switch_and_join">参加</string>
     <string name="listen_together_switch_failed_stayed_in_party">パーティーに参加できませんでした: %1$s。パーティー %2$s に残ります。</string>
     <string name="listen_together_switch_failed">パーティーに参加できませんでした: %1$s。</string>
     <string name="listen_together_ping">%1$d ms</string>

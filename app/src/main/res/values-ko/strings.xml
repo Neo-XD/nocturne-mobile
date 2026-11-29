@@ -927,7 +927,7 @@
     <string name="listen_together_custom_server_saved">맞춤 서버 저장함</string>
     <string name="listen_together_create">파티 생성</string>
     <string name="listen_together_create_subtitle">친구들과 공유할 수 있는 코드를 받습니다</string>
-    <string name="listen_together_create_footer">6자리 코드를 받습니다. 코드가 있는 사람은 누구나 참여할 수 있고, 자신을 포함해 최대 %1$d개 기기를 연결할 수 있습니다.</string>
+    <string name="listen_together_create_footer">8자리 코드를 받습니다. 코드가 있는 사람은 누구나 참여할 수 있고, 자신을 포함해 최대 %1$d개 기기를 연결할 수 있습니다.</string>
     <string name="listen_together_profile">내 파티 프로필</string>
     <string name="listen_together_nickname_hint">이 파티를 위한 별명</string>
     <string name="listen_together_remove">제거</string>
@@ -947,7 +947,7 @@
     <string name="listen_together_activity_updated">파티 업데이트함</string>
     <string name="listen_together_join">파티 참여</string>
     <string name="listen_together_join_action">참여</string>
-    <string name="listen_together_code_hint">영문 또는 숫자 6자</string>
+    <string name="listen_together_code_hint">영문 또는 숫자 8자</string>
     <string name="listen_together_code">파티 코드</string>
     <string name="listen_together_code_footer">읽거나 보내세요. O와 I는 쓰이지 않았으므로, 영문 "오"로 보이는 건 항상 숫자 영입니다.</string>
     <string name="copy_code">코드 복사</string>
@@ -977,6 +977,10 @@
     <string name="listen_together_scan_qr_subtitle">친구가 이걸 스캔해 참여하도록 하세요.</string>
     <string name="listen_together_invite">초대</string>
     <string name="listen_together_host_only_notice">호스트만 음악을 제어할 수 있습니다</string>
+    <string name="listen_together_make_host">호스트로 지정</string>
+    <string name="listen_together_paste_invite">초대 붙여넣기</string>
+    <string name="listen_together_paste_invalid">클립보드에 초대가 없습니다</string>
+    <string name="listen_together_waiting_for_host">호스트를 기다리는 중…</string>
     <string name="listen_together_suggested">호스트에게 추천했습니다</string>
     <string name="listen_together_join_requests">참여 대기 중</string>
     <string name="listen_together_wants_to_join">참여를 원합니다</string>
@@ -990,11 +994,9 @@
     <string name="listen_together_reconnecting">다시 연결 중…</string>
     <string name="listen_together_syncing_clock">시간 재는 중…</string>
     <string name="listen_together_in_sync">동기화됨 · 왕복 %1$d ms 소요</string>
-    <string name="listen_together_custom_server_dialog_title">맞춤 서버의 파티에 참여하시겠습니까?</string>
-    <string name="listen_together_custom_server_dialog_message">이 파티는 외부 서버에서 호스팅합니다.\n\n%1$s\n\n파티 서버를 전환하고 %2$s 파티에 참여하시겠습니까?</string>
-    <string name="listen_together_custom_server_switch_and_join">전환 및 참여</string>
-    <string name="listen_together_official_server_dialog_title">공식 서버로 전환하시겠습니까?</string>
-    <string name="listen_together_official_server_dialog_message">이 파티는 공식 Nocturne 서버에서 호스팅합니다.\n\n공식 서버로 되돌아가고 %1$s 파티에 참여하시겠습니까?</string>
+    <string name="listen_together_custom_server_dialog_title">다른 서버의 방에 참여할까요?</string>
+    <string name="listen_together_custom_server_dialog_message">이 방은 다른 서버에 있습니다:\n\n%1$s\n\n방 %2$s에 참여할까요?</string>
+    <string name="listen_together_custom_server_switch_and_join">참여</string>
     <string name="listen_together_switch_failed_stayed_in_party">파티 참여 불가: %1$s. 파티 %2$s에 남습니다.</string>
     <string name="listen_together_switch_failed">파티 참여 불가: %1$s.</string>
     <string name="listen_together_ping">%1$d ms</string>

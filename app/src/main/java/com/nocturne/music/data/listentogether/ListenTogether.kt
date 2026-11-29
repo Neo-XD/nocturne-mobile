@@ -22,6 +22,7 @@ import com.nocturne.music.data.listentogether.limusic.PendingJoin
 import com.nocturne.music.data.listentogether.limusic.PendingSuggestion
 import com.nocturne.music.data.listentogether.limusic.PlaybackActionPayload
 import com.nocturne.music.data.listentogether.limusic.PlaybackActions
+import com.nocturne.music.data.listentogether.limusic.RoomInvite
 import com.nocturne.music.data.listentogether.limusic.SuggestionReceivedPayload
 import com.nocturne.music.data.listentogether.limusic.UserJoinedPayload
 import com.nocturne.music.data.listentogether.limusic.UserLeftPayload
@@ -291,12 +292,24 @@ object ListenTogether {
         is ServerUrlValidationResult.Invalid -> error("Invalid BuildConfig.LISTEN_TOGETHER_SERVER: ${BuildConfig.LISTEN_TOGETHER_SERVER}")
     }
 
-    /** The server a `CODE@host` invite named, for the room joined from it only. */
+    /** The relays a `CODE@host` invite points at, for the room joined from it only. */
     @Volatile
-    private var inviteServer: String? = null
+    private var inviteUrls: List<String>? = null
 
-    /** The server an invite to this room has to name, or null when it is on this build's own relays. */
-    fun partyServerBase(): String? = (inviteServer ?: _customServer.value).ifBlank { null }
+    /** Whether [server] (any form an invite or the settings hold) is one of this build's own relays. */
+    fun isOwnRelay(server: String): Boolean = webSocketUrl(server) in relayUrls("", defaultServer)
+
+    /** What a guest is sent: `CODE@host` of the relay this room is on, which Limusic reads too. */
+    fun roomInvite(): String? {
+        val code = _state.value.code ?: return null
+        return RoomInvite.makeInvite(client.activeServerUrl.orEmpty(), code)
+    }
+
+    /** The room's `limusic://listen` link, for the QR code and the share message. */
+    fun roomLink(): String? {
+        val code = _state.value.code ?: return null
+        return RoomInvite.makeLink(client.activeServerUrl.orEmpty(), code)
+    }
 
     private val visible = MutableStateFlow(false)
     private val online = MutableStateFlow(true)
@@ -304,7 +317,7 @@ object ListenTogether {
 
     private val client = ListenTogetherClient(
         http = http,
-        serverUrls = { relayUrls(inviteServer ?: _customServer.value, defaultServer) },
+        serverUrls = { inviteUrls ?: relayUrls(_customServer.value, defaultServer) },
         elapsedRealtime = SystemClock::elapsedRealtime,
         appVisible = visible,
         hasNetwork = online,
@@ -534,7 +547,7 @@ object ListenTogether {
     private fun onConnection(connection: ConnectionState) {
         _serverConnectionState.value = when (connection) {
             is ConnectionState.Connected ->
-                if (partyServerBase() != null) {
+                if (client.activeServerUrl?.let(::isOwnRelay) == false) {
                     ServerConnectionState.CustomOnline(openLatencyMs)
                 } else {
                     ServerConnectionState.DefaultOnline(openLatencyMs)
@@ -570,7 +583,7 @@ object ListenTogether {
     suspend fun createParty(nickname: String = nickname()): Result<String> = roomMutex.withLock {
         try {
             leaveIfInRoom()
-            inviteServer = null
+            inviteUrls = null
             connectOrThrow()
             session.createRoom(displayName(nickname)).join()
             val room = withTimeoutOrNull(ROOM_TIMEOUT_MS) {
@@ -589,8 +602,8 @@ object ListenTogether {
     }
 
     /**
-     * Asks to join [code] and waits for the host to answer. [server] is an invite's own host,
-     * tried alone; without one this build's relays are.
+     * Asks to join [code] and waits for the host to answer. [server] is the relay an invite named:
+     * one of this build's own keeps the fallback list, any other is tried alone.
      */
     suspend fun joinParty(code: String, nickname: String = nickname(), server: String? = null): Result<String> =
         roomMutex.withLock {
@@ -599,25 +612,33 @@ object ListenTogether {
                     ?: throw PartyException("bad_code", "A room code is $CODE_LENGTH letters or digits.")
                 refuseIfRecentlyKicked(cleaned)
                 leaveIfInRoom()
-                inviteServer = server?.takeIf { it.isNotBlank() }
+                inviteUrls = server?.takeIf { it.isNotBlank() }
+                    ?.let { if (isOwnRelay(it)) relayUrls("", defaultServer) else listOf(webSocketUrl(it)) }
+                joinCancelled = false
                 connectOrThrow()
                 session.joinRoom(cleaned, displayName(nickname)).join()
                 val answer = withTimeoutOrNull(APPROVAL_TIMEOUT_MS) {
                     session.state.first { it.inRoom || it.pendingJoinCode == null }
                 }
+                // A withdrawn request is said out loud: through Render's proxy the relay hears a
+                // closed socket ~10 s late, and a host tapping Let in meanwhile would admit a ghost.
                 if (answer == null) {
                     session.cancelJoin()
-                    session.disconnect()
+                    session.leaveRoom().join()
                     throw PartyException("no_answer", "The host hasn’t let you in yet.")
                 }
                 if (!answer.inRoom) {
+                    if (joinCancelled) {
+                        session.leaveRoom().join()
+                        throw PartyException(CANCELLED, "")
+                    }
                     session.disconnect()
                     throw PartyException("refused", answer.error ?: "The host declined.")
                 }
                 Result.success(answer.roomCode.orEmpty())
             } catch (failure: PartyException) {
                 Log.w(TAG, "could not enter a room: ${failure.code}")
-                inviteServer = null
+                inviteUrls = null
                 Result.failure(failure)
             }
         }
@@ -625,7 +646,16 @@ object ListenTogether {
     /** Gives up this device's seat. The room carries on without it. */
     suspend fun leaveParty() {
         if (session.state.value.inRoom) session.leaveRoom().join() else session.disconnect()
-        inviteServer = null
+        inviteUrls = null
+    }
+
+    @Volatile
+    private var joinCancelled = false
+
+    /** Stops waiting for a host who has not answered; [joinParty] then fails with [CANCELLED]. */
+    fun cancelJoin() {
+        joinCancelled = true
+        session.cancelJoin()
     }
 
     private suspend fun leaveIfInRoom() {
@@ -949,7 +979,7 @@ object ListenTogether {
     private fun redact(text: String?): String {
         var out = text.orEmpty()
         if (out.isEmpty()) return out
-        (listOfNotNull(defaultServer, _customServer.value, inviteServer) + RELAY_URLS)
+        (listOf(defaultServer, _customServer.value) + inviteUrls.orEmpty() + RELAY_URLS)
             .filter { it.isNotBlank() }
             .flatMap { listOf(it, it.substringAfter("://"), it.substringAfter("://").substringBefore('/').substringBefore(':')) }
             .sortedByDescending(String::length)
@@ -958,7 +988,10 @@ object ListenTogether {
     }
 
     /** Characters in a Limusic room code. */
-    const val CODE_LENGTH = JamInvite.CODE_LENGTH
+    const val CODE_LENGTH = RoomInvite.CODE_LENGTH
+
+    /** [PartyException.code] for a join the user called off; nothing to show. */
+    const val CANCELLED = "cancelled"
 
     /** The relay's own ceiling, pending and admitted together. */
     private const val MAX_ROOM_MEMBERS = 50

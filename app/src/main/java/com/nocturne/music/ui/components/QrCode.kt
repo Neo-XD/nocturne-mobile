@@ -118,7 +118,7 @@ private fun renderQr(
                 // Ours, drawn as padding by the caller, so ZXing does not also
                 // reserve a margin inside the matrix and shrink the modules.
                 EncodeHintType.MARGIN to 0,
-                EncodeHintType.CHARACTER_SET to "UTF-8",
+                // No character set: room links are ASCII, and naming UTF-8 adds an ECI block Limusic's codes don't have.
             ),
         )
     }.getOrNull() ?: return null

@@ -752,7 +752,7 @@
     <string name="listen_together_custom_server_saved">Server personalizzato salvato</string>
     <string name="listen_together_create">Crea un party</string>
     <string name="listen_together_create_subtitle">Ottieni un codice da condividere con gli amici</string>
-    <string name="listen_together_create_footer">Ricevi un codice di sei caratteri. Chi lo ha può entrare, fino a %1$d dispositivi compreso il tuo.</string>
+    <string name="listen_together_create_footer">Ricevi un codice di otto caratteri. Chi lo ha può entrare, fino a %1$d dispositivi compreso il tuo.</string>
     <string name="listen_together_profile">Il tuo profilo nel party</string>
     <string name="listen_together_nickname_hint">Soprannome per questo party</string>
     <string name="listen_together_remove">Rimuovi</string>
@@ -772,7 +772,7 @@
     <string name="listen_together_activity_updated">Ha aggiornato il party</string>
     <string name="listen_together_join">Entra in un party</string>
     <string name="listen_together_join_action">Entra</string>
-    <string name="listen_together_code_hint">Sei lettere o cifre</string>
+    <string name="listen_together_code_hint">Otto lettere o cifre</string>
     <string name="listen_together_code">Codice del party</string>
     <string name="listen_together_code_footer">Leggilo ad alta voce o invialo. O e I non vengono usate, quindi una «o» è sempre uno zero.</string>
     <string name="copy_code">Copia codice</string>
@@ -802,6 +802,10 @@
     <string name="listen_together_scan_qr_subtitle">Fallo scansionare agli amici per entrare.</string>
     <string name="listen_together_invite">Invita</string>
     <string name="listen_together_host_only_notice">Solo l\'host può controllare la musica</string>
+    <string name="listen_together_make_host">Rendi host</string>
+    <string name="listen_together_paste_invite">Incolla invito</string>
+    <string name="listen_together_paste_invalid">Nessun invito negli appunti</string>
+    <string name="listen_together_waiting_for_host">In attesa dell\'host…</string>
     <string name="listen_together_suggested">Suggerito all\'host</string>
     <string name="listen_together_join_requests">In attesa di entrare</string>
     <string name="listen_together_wants_to_join">Vuole entrare</string>
@@ -815,11 +819,9 @@
     <string name="listen_together_reconnecting">Riconnessione…</string>
     <string name="listen_together_syncing_clock">Misurazione dell’orologio…</string>
     <string name="listen_together_in_sync">In sincrono · %1$d ms di andata e ritorno</string>
-    <string name="listen_together_custom_server_dialog_title">Entrare nel party su un server personalizzato?</string>
-    <string name="listen_together_custom_server_dialog_message">Questo party è ospitato su un server esterno:\n\n%1$s\n\nVuoi cambiare server dei party ed entrare nel party %2$s?</string>
-    <string name="listen_together_custom_server_switch_and_join">Cambia ed entra</string>
-    <string name="listen_together_official_server_dialog_title">Passare al server ufficiale?</string>
-    <string name="listen_together_official_server_dialog_message">Questo party è ospitato sul server ufficiale di Nocturne.\n\nVuoi tornare al server ufficiale ed entrare nel party %1$s?</string>
+    <string name="listen_together_custom_server_dialog_title">Entrare in una stanza su un altro server?</string>
+    <string name="listen_together_custom_server_dialog_message">Questa stanza è su un altro server:\n\n%1$s\n\nEntrare nella stanza %2$s?</string>
+    <string name="listen_together_custom_server_switch_and_join">Entra</string>
     <string name="listen_together_switch_failed_stayed_in_party">Impossibile entrare nel party: %1$s. Resti nel party %2$s.</string>
     <string name="listen_together_switch_failed">Impossibile entrare nel party: %1$s.</string>
     <string name="listen_together_ping">%1$d ms</string>

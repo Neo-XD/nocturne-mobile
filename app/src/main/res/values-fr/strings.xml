@@ -688,7 +688,7 @@
     <string name="listen_together_custom_server_saved">Serveur personnalisé enregistré</string>
     <string name="listen_together_create">Créer une session</string>
     <string name="listen_together_create_subtitle">Obtenez un code à partager avec vos amis</string>
-    <string name="listen_together_create_footer">Vous recevez un code de six caractères. Quiconque l\'a peut rejoindre, jusqu\'à %1$d appareils, le vôtre compris.</string>
+    <string name="listen_together_create_footer">Vous recevez un code de huit caractères. Quiconque l\'a peut rejoindre, jusqu\'à %1$d appareils, le vôtre compris.</string>
     <string name="listen_together_profile">Votre profil de session</string>
     <string name="listen_together_nickname_hint">Pseudo pour cette session</string>
     <string name="listen_together_remove">Retirer</string>
@@ -708,7 +708,7 @@
     <string name="listen_together_activity_updated">A mis à jour la session</string>
     <string name="listen_together_join">Rejoindre une session</string>
     <string name="listen_together_join_action">Rejoindre</string>
-    <string name="listen_together_code_hint">Six lettres ou chiffres</string>
+    <string name="listen_together_code_hint">Huit lettres ou chiffres</string>
     <string name="listen_together_code">Code de session</string>
     <string name="listen_together_code_footer">Lisez-le à voix haute ou envoyez-le. Les lettres O et I ne sont pas utilisées, un « o » est donc toujours un zéro.</string>
     <string name="copy_code">Copier le code</string>
@@ -738,6 +738,10 @@
     <string name="listen_together_scan_qr_subtitle">Vos amis peuvent le scanner pour rejoindre.</string>
     <string name="listen_together_invite">Inviter</string>
     <string name="listen_together_host_only_notice">Seul l\'hôte peut contrôler la musique</string>
+    <string name="listen_together_make_host">Nommer hôte</string>
+    <string name="listen_together_paste_invite">Coller l\'invitation</string>
+    <string name="listen_together_paste_invalid">Aucune invitation dans le presse-papiers</string>
+    <string name="listen_together_waiting_for_host">En attente de l\'hôte…</string>
     <string name="listen_together_suggested">Suggéré à l\'hôte</string>
     <string name="listen_together_join_requests">En attente d\'entrer</string>
     <string name="listen_together_wants_to_join">Veut rejoindre</string>
@@ -751,11 +755,9 @@
     <string name="listen_together_reconnecting">Reconnexion…</string>
     <string name="listen_together_syncing_clock">Mesure de l\'horloge…</string>
     <string name="listen_together_in_sync">Synchronisé · %1$d ms aller-retour</string>
-    <string name="listen_together_custom_server_dialog_title">Rejoindre une session sur un serveur personnalisé ?</string>
-    <string name="listen_together_custom_server_dialog_message">Cette session est hébergée sur un serveur externe :\n\n%1$s\n\nVoulez-vous changer de serveur de session et rejoindre la session %2$s ?</string>
-    <string name="listen_together_custom_server_switch_and_join">Changer et rejoindre</string>
-    <string name="listen_together_official_server_dialog_title">Passer au serveur officiel ?</string>
-    <string name="listen_together_official_server_dialog_message">Cette session est hébergée sur le serveur officiel de Nocturne.\n\nVoulez-vous revenir au serveur officiel et rejoindre la session %1$s ?</string>
+    <string name="listen_together_custom_server_dialog_title">Rejoindre un salon sur un autre serveur ?</string>
+    <string name="listen_together_custom_server_dialog_message">Ce salon est sur un autre serveur :\n\n%1$s\n\nRejoindre le salon %2$s ?</string>
+    <string name="listen_together_custom_server_switch_and_join">Rejoindre</string>
     <string name="listen_together_switch_failed_stayed_in_party">Impossible de rejoindre la session : %1$s. Vous restez dans la session %2$s.</string>
     <string name="listen_together_switch_failed">Impossible de rejoindre la session : %1$s.</string>
     <string name="listen_together_ping">%1$d ms</string>

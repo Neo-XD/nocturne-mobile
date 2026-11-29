@@ -713,7 +713,7 @@
     <string name="listen_together_custom_server_saved">บันทึกเซิร์ฟเวอร์ที่กำหนดเองแล้ว</string>
     <string name="listen_together_create">สร้างปาร์ตี้</string>
     <string name="listen_together_create_subtitle">รับรหัสไปแชร์กับเพื่อน</string>
-    <string name="listen_together_create_footer">คุณจะได้รหัสหกตัวอักษร ใครที่มีรหัสก็เข้าร่วมได้ สูงสุด %1$d เครื่องรวมเครื่องของคุณ</string>
+    <string name="listen_together_create_footer">คุณจะได้รหัสแปดตัวอักษร ใครที่มีรหัสก็เข้าร่วมได้ สูงสุด %1$d เครื่องรวมเครื่องของคุณ</string>
     <string name="listen_together_profile">โปรไฟล์ปาร์ตี้ของคุณ</string>
     <string name="listen_together_nickname_hint">ชื่อเล่นสำหรับปาร์ตี้นี้</string>
     <string name="listen_together_remove">นำออก</string>
@@ -733,7 +733,7 @@
     <string name="listen_together_activity_updated">อัปเดตปาร์ตี้</string>
     <string name="listen_together_join">เข้าร่วมปาร์ตี้</string>
     <string name="listen_together_join_action">เข้าร่วม</string>
-    <string name="listen_together_code_hint">ตัวอักษรหรือตัวเลขหกตัว</string>
+    <string name="listen_together_code_hint">ตัวอักษรหรือตัวเลขแปดตัว</string>
     <string name="listen_together_code">รหัสปาร์ตี้</string>
     <string name="listen_together_code_footer">อ่านออกเสียงหรือส่งให้ก็ได้ ไม่ใช้ตัว O และ I ดังนั้น “โอ” คือเลขศูนย์เสมอ</string>
     <string name="copy_code">คัดลอกรหัส</string>
@@ -763,6 +763,10 @@
     <string name="listen_together_scan_qr_subtitle">ให้เพื่อนสแกนเพื่อเข้าร่วม</string>
     <string name="listen_together_invite">เชิญ</string>
     <string name="listen_together_host_only_notice">เฉพาะโฮสต์เท่านั้นที่ควบคุมเพลงได้</string>
+    <string name="listen_together_make_host">ตั้งเป็นโฮสต์</string>
+    <string name="listen_together_paste_invite">วางคำเชิญ</string>
+    <string name="listen_together_paste_invalid">ไม่มีคำเชิญในคลิปบอร์ด</string>
+    <string name="listen_together_waiting_for_host">กำลังรอโฮสต์…</string>
     <string name="listen_together_suggested">แนะนำให้โฮสต์แล้ว</string>
     <string name="listen_together_join_requests">รอเข้าร่วม</string>
     <string name="listen_together_wants_to_join">ต้องการเข้าร่วม</string>
@@ -776,11 +780,9 @@
     <string name="listen_together_reconnecting">กำลังเชื่อมต่ออีกครั้ง…</string>
     <string name="listen_together_syncing_clock">กำลังวัดเวลา…</string>
     <string name="listen_together_in_sync">ตรงกัน · ไปกลับ %1$d มิลลิวินาที</string>
-    <string name="listen_together_custom_server_dialog_title">เข้าร่วมปาร์ตี้บนเซิร์ฟเวอร์ที่กำหนดเองไหม</string>
-    <string name="listen_together_custom_server_dialog_message">ปาร์ตี้นี้โฮสต์อยู่บนเซิร์ฟเวอร์ภายนอก:\n\n%1$s\n\nต้องการเปลี่ยนเซิร์ฟเวอร์ปาร์ตี้และเข้าร่วมปาร์ตี้ %2$s หรือไม่</string>
-    <string name="listen_together_custom_server_switch_and_join">เปลี่ยนและเข้าร่วม</string>
-    <string name="listen_together_official_server_dialog_title">เปลี่ยนเป็นเซิร์ฟเวอร์ทางการไหม</string>
-    <string name="listen_together_official_server_dialog_message">ปาร์ตี้นี้โฮสต์อยู่บนเซิร์ฟเวอร์ทางการของ Nocturne\n\nต้องการกลับไปใช้เซิร์ฟเวอร์ทางการและเข้าร่วมปาร์ตี้ %1$s หรือไม่</string>
+    <string name="listen_together_custom_server_dialog_title">เข้าร่วมห้องบนเซิร์ฟเวอร์อื่นไหม?</string>
+    <string name="listen_together_custom_server_dialog_message">ห้องนี้อยู่บนเซิร์ฟเวอร์อื่น:\n\n%1$s\n\nเข้าร่วมห้อง %2$s ไหม?</string>
+    <string name="listen_together_custom_server_switch_and_join">เข้าร่วม</string>
     <string name="listen_together_switch_failed_stayed_in_party">เข้าร่วมปาร์ตี้ไม่ได้: %1$s ยังอยู่ในปาร์ตี้ %2$s</string>
     <string name="listen_together_switch_failed">เข้าร่วมปาร์ตี้ไม่ได้: %1$s</string>
     <string name="listen_together_ping">%1$d ms</string>

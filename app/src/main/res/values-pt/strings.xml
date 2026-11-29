@@ -692,7 +692,7 @@
     <string name="listen_together_custom_server_saved">Servidor personalizado salvo</string>
     <string name="listen_together_create">Criar uma festa</string>
     <string name="listen_together_create_subtitle">Receba um código para compartilhar com amigos</string>
-    <string name="listen_together_create_footer">Você recebe um código de seis caracteres. Qualquer pessoa com ele pode entrar, até %1$d dispositivos incluindo o seu.</string>
+    <string name="listen_together_create_footer">Você recebe um código de oito caracteres. Qualquer pessoa com ele pode entrar, até %1$d dispositivos incluindo o seu.</string>
     <string name="listen_together_profile">Seu perfil na festa</string>
     <string name="listen_together_nickname_hint">Apelido para esta festa</string>
     <string name="listen_together_remove">Remover</string>
@@ -712,7 +712,7 @@
     <string name="listen_together_activity_updated">Atualizou a festa</string>
     <string name="listen_together_join">Entrar em uma festa</string>
     <string name="listen_together_join_action">Entrar</string>
-    <string name="listen_together_code_hint">Seis letras ou números</string>
+    <string name="listen_together_code_hint">Oito letras ou números</string>
     <string name="listen_together_code">Código da festa</string>
     <string name="listen_together_code_footer">Leia em voz alta ou envie. O e I não são usados, então um “ó” é sempre zero.</string>
     <string name="copy_code">Copiar código</string>
@@ -742,6 +742,10 @@
     <string name="listen_together_scan_qr_subtitle">Deixe os amigos escanearem para entrar.</string>
     <string name="listen_together_invite">Convidar</string>
     <string name="listen_together_host_only_notice">Só o anfitrião pode controlar a música</string>
+    <string name="listen_together_make_host">Tornar anfitrião</string>
+    <string name="listen_together_paste_invite">Colar convite</string>
+    <string name="listen_together_paste_invalid">Nenhum convite na área de transferência</string>
+    <string name="listen_together_waiting_for_host">Aguardando o anfitrião…</string>
     <string name="listen_together_suggested">Sugerida ao anfitrião</string>
     <string name="listen_together_join_requests">Aguardando para entrar</string>
     <string name="listen_together_wants_to_join">Quer entrar</string>
@@ -755,11 +759,9 @@
     <string name="listen_together_reconnecting">Reconectando…</string>
     <string name="listen_together_syncing_clock">Medindo o relógio…</string>
     <string name="listen_together_in_sync">Em sincronia · %1$d ms de ida e volta</string>
-    <string name="listen_together_custom_server_dialog_title">Entrar em festa num servidor personalizado?</string>
-    <string name="listen_together_custom_server_dialog_message">Esta festa está hospedada em um servidor externo:\n\n%1$s\n\nQuer trocar seu servidor de festas e entrar na festa %2$s?</string>
-    <string name="listen_together_custom_server_switch_and_join">Trocar e entrar</string>
-    <string name="listen_together_official_server_dialog_title">Mudar para o servidor oficial?</string>
-    <string name="listen_together_official_server_dialog_message">Esta festa está hospedada no servidor oficial do Nocturne.\n\nQuer voltar ao servidor oficial e entrar na festa %1$s?</string>
+    <string name="listen_together_custom_server_dialog_title">Entrar em uma sala em outro servidor?</string>
+    <string name="listen_together_custom_server_dialog_message">Esta sala está em outro servidor:\n\n%1$s\n\nEntrar na sala %2$s?</string>
+    <string name="listen_together_custom_server_switch_and_join">Entrar</string>
     <string name="listen_together_switch_failed_stayed_in_party">Não foi possível entrar na festa: %1$s. Você continua na festa %2$s.</string>
     <string name="listen_together_switch_failed">Não foi possível entrar na festa: %1$s.</string>
     <string name="listen_together_ping">%1$d ms</string>

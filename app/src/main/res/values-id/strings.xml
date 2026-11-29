@@ -667,7 +667,7 @@
     <string name="listen_together_custom_server_saved">Server kustom disimpan</string>
     <string name="listen_together_create">Buat pesta</string>
     <string name="listen_together_create_subtitle">Dapatkan kode untuk dibagikan ke teman</string>
-    <string name="listen_together_create_footer">Kamu dapat kode enam karakter. Siapa pun yang punya kodenya bisa ikut, sampai %1$d perangkat termasuk milikmu.</string>
+    <string name="listen_together_create_footer">Kamu dapat kode delapan karakter. Siapa pun yang punya kodenya bisa ikut, sampai %1$d perangkat termasuk milikmu.</string>
     <string name="listen_together_profile">Profil pestamu</string>
     <string name="listen_together_nickname_hint">Nama panggilan untuk pesta ini</string>
     <string name="listen_together_remove">Keluarkan</string>
@@ -687,7 +687,7 @@
     <string name="listen_together_activity_updated">Memperbarui pesta</string>
     <string name="listen_together_join">Ikut pesta</string>
     <string name="listen_together_join_action">Ikut</string>
-    <string name="listen_together_code_hint">Enam huruf atau angka</string>
+    <string name="listen_together_code_hint">Delapan huruf atau angka</string>
     <string name="listen_together_code">Kode pesta</string>
     <string name="listen_together_code_footer">Bacakan atau kirimkan. Huruf O dan I tidak dipakai, jadi “o” selalu berarti nol.</string>
     <string name="copy_code">Salin kode</string>
@@ -717,6 +717,10 @@
     <string name="listen_together_scan_qr_subtitle">Biarkan teman memindai ini untuk ikut.</string>
     <string name="listen_together_invite">Undang</string>
     <string name="listen_together_host_only_notice">Hanya host yang bisa mengatur musik</string>
+    <string name="listen_together_make_host">Jadikan host</string>
+    <string name="listen_together_paste_invite">Tempel undangan</string>
+    <string name="listen_together_paste_invalid">Tidak ada undangan di papan klip</string>
+    <string name="listen_together_waiting_for_host">Menunggu host…</string>
     <string name="listen_together_suggested">Disarankan ke host</string>
     <string name="listen_together_join_requests">Menunggu bergabung</string>
     <string name="listen_together_wants_to_join">Ingin bergabung</string>
@@ -730,11 +734,9 @@
     <string name="listen_together_reconnecting">Menyambung ulang…</string>
     <string name="listen_together_syncing_clock">Mengukur jam…</string>
     <string name="listen_together_in_sync">Sinkron · %1$d ms bolak-balik</string>
-    <string name="listen_together_custom_server_dialog_title">Ikut pesta di server kustom?</string>
-    <string name="listen_together_custom_server_dialog_message">Pesta ini di-host di server eksternal:\n\n%1$s\n\nMau mengganti server pesta dan ikut pesta %2$s?</string>
-    <string name="listen_together_custom_server_switch_and_join">Ganti &amp; Ikut</string>
-    <string name="listen_together_official_server_dialog_title">Beralih ke server resmi?</string>
-    <string name="listen_together_official_server_dialog_message">Pesta ini di-host di server resmi Nocturne.\n\nMau kembali ke server resmi dan ikut pesta %1$s?</string>
+    <string name="listen_together_custom_server_dialog_title">Gabung ruang di server lain?</string>
+    <string name="listen_together_custom_server_dialog_message">Ruang ini ada di server lain:\n\n%1$s\n\nGabung ruang %2$s di sana?</string>
+    <string name="listen_together_custom_server_switch_and_join">Gabung</string>
     <string name="listen_together_switch_failed_stayed_in_party">Gagal ikut pesta: %1$s. Tetap di pesta %2$s.</string>
     <string name="listen_together_switch_failed">Gagal ikut pesta: %1$s.</string>
     <string name="listen_together_ping">%1$d ms</string>

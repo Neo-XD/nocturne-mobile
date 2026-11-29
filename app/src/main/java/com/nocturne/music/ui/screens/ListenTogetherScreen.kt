@@ -153,6 +153,7 @@ fun ListenTogetherScreen(
     var failure by remember { mutableStateOf<String?>(null) }
     var nickname by remember { mutableStateOf(ListenTogether.nickname()) }
     var pendingServerSwitchInvite by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val pasteInvalid = stringResource(R.string.listen_together_paste_invalid)
     var sheet by remember { mutableStateOf<PartySheet?>(null) }
 
     // Hoisted so a sheet can be *animated* away rather than dropped out of the
@@ -183,17 +184,12 @@ fun ListenTogetherScreen(
         if (sheet == null) sheet = PartySheet.Invite
     }
 
-    /** The invite URL for a code, pointing at whichever server holds the party. */
-    val inviteLinkFor: (String) -> String = { partyCode ->
-        JamInviteLink.url(partyCode, ListenTogether.partyServerBase())
-    }
-
-    /** The system chooser, with the link and the spoken-aloud code together. */
+    /** The system chooser, with the `CODE@host` invite and the room link together. */
     val shareInvite: () -> Unit = {
-        state.code?.let { partyCode ->
-            val message = inviteLinkFor(partyCode) +
+        ListenTogether.roomInvite()?.let { invite ->
+            val message = context.getString(R.string.listen_together_share_text, invite) +
                 System.lineSeparator() + System.lineSeparator() +
-                context.getString(R.string.listen_together_share_text, partyCode)
+                ListenTogether.roomLink().orEmpty()
             context.startActivity(
                 Intent.createChooser(
                     Intent(Intent.ACTION_SEND).apply {
@@ -209,8 +205,8 @@ fun ListenTogetherScreen(
     /**
      * Looks a party up and puts its faces on screen, rather than joining it.
      *
-     * Both doors in — a tapped link and eight characters typed — come through
-     * here, so what the listener agrees to is the same picture either way.
+     * Every door in (a tapped link, a pasted invite, eight characters typed)
+     * comes through here, so what the listener agrees to is the same either way.
      */
     val openPartyPreview: (String, String?) -> Unit = { previewCode, previewServer ->
         busy = true
@@ -234,16 +230,10 @@ fun ListenTogetherScreen(
         val code = inviteCode ?: return@LaunchedEffect
         if (!signedIn || busy) return@LaunchedEffect
 
-        val activeServer = (ListenTogether.partyServerBase() ?: ListenTogether.defaultServer).trim().trimEnd('/')
-        val targetServer = inviteServer?.trim()?.trimEnd('/')
-
-        if (!targetServer.isNullOrBlank()) {
-            if (!targetServer.equals(activeServer, ignoreCase = true)) {
-                pendingServerSwitchInvite = code to targetServer
-                return@LaunchedEffect
-            }
-        } else if (customServer.isNotBlank()) {
-            pendingServerSwitchInvite = code to ""
+        // Our own relays need no asking; any other is somebody else's server.
+        val targetServer = inviteServer?.takeUnless { ListenTogether.isOwnRelay(it) }
+        if (targetServer != null) {
+            pendingServerSwitchInvite = code to targetServer
             return@LaunchedEffect
         }
 
@@ -256,12 +246,11 @@ fun ListenTogetherScreen(
         // The confirm sheet is what actually joins — the same one a typed
         // code goes through, whether or not this device is already in a
         // party.
-        openPartyPreview(code, targetServer)
+        openPartyPreview(code, inviteServer)
         onInviteHandled()
     }
 
     pendingServerSwitchInvite?.let { (codeToJoin, serverToSet) ->
-        val isSwitchToOfficial = serverToSet.isBlank()
         AlertDialog(
             onDismissRequest = {
                 pendingServerSwitchInvite = null
@@ -269,27 +258,17 @@ fun ListenTogetherScreen(
             },
             title = {
                 Text(
-                    stringResource(
-                        if (isSwitchToOfficial) {
-                            R.string.listen_together_official_server_dialog_title
-                        } else {
-                            R.string.listen_together_custom_server_dialog_title
-                        }
-                    ),
+                    stringResource(R.string.listen_together_custom_server_dialog_title),
                     style = MaterialTheme.typography.titleLarge,
                 )
             },
             text = {
                 Text(
-                    if (isSwitchToOfficial) {
-                        stringResource(R.string.listen_together_official_server_dialog_message, codeToJoin)
-                    } else {
-                        stringResource(
-                            R.string.listen_together_custom_server_dialog_message,
-                            serverToSet,
-                            codeToJoin,
-                        )
-                    },
+                    stringResource(
+                        R.string.listen_together_custom_server_dialog_message,
+                        serverToSet.removePrefix("wss://").removePrefix("ws://").removeSuffix("/ws"),
+                        codeToJoin,
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -302,7 +281,7 @@ fun ListenTogetherScreen(
                         // Same next step as any other invite: the confirm
                         // sheet, not an immediate join. This dialog is only
                         // consent to talk to a different server at all.
-                        openPartyPreview(toJoin, toSet.ifBlank { null })
+                        openPartyPreview(toJoin, toSet)
                         onInviteHandled()
                     },
                 ) {
@@ -377,6 +356,17 @@ fun ListenTogetherScreen(
                     enabled = signedIn,
                     error = failure,
                     onSubmit = { openPartyPreview(codeInput, null) },
+                    onPaste = {
+                        val invite = JamInviteLink.parseInvite(clipboard.getText()?.text)
+                        if (invite == null) {
+                            failure = pasteInvalid
+                        } else if (invite.serverUrl != null && !ListenTogether.isOwnRelay(invite.serverUrl)) {
+                            sheet = null
+                            pendingServerSwitchInvite = invite.code to invite.serverUrl
+                        } else {
+                            openPartyPreview(invite.code, invite.serverUrl)
+                        }
+                    },
                 )
 
                 is PartySheet.Confirm -> JoinConfirmSheet(
@@ -388,8 +378,11 @@ fun ListenTogetherScreen(
                         ListenTogether.setNickname(nickname)
                     },
                     busy = busy,
+                    waitingForHost = state.pendingJoinCode != null,
                     error = failure,
                     onDismiss = {
+                        // Leaving while the host has not answered withdraws the request.
+                        if (busy) ListenTogether.cancelJoin()
                         sheet = null
                         failure = null
                     },
@@ -400,7 +393,9 @@ fun ListenTogetherScreen(
                             // A server named on the invite itself is the one
                             // tried; joining from inside a room leaves it first.
                             val problem = ListenTogether.joinParty(open.preview.code, nickname, open.server)
-                                .exceptionOrNull()?.message
+                                .exceptionOrNull()
+                                ?.takeUnless { (it as? ListenTogether.PartyException)?.code == ListenTogether.CANCELLED }
+                                ?.message
                             failure = problem
                             busy = false
                             if (problem == null) {
@@ -412,14 +407,14 @@ fun ListenTogetherScreen(
                 )
 
                 PartySheet.Invite -> InviteSheet(
-                    code = state.code.orEmpty(),
-                    link = inviteLinkFor(state.code.orEmpty()),
+                    code = ListenTogether.roomInvite().orEmpty(),
+                    link = ListenTogether.roomLink().orEmpty(),
                     onShareLink = {
                         sheet = null
                         shareInvite()
                     },
                     onCopyCode = {
-                        clipboard.setText(AnnotatedString(state.code.orEmpty()))
+                        clipboard.setText(AnnotatedString(ListenTogether.roomInvite().orEmpty()))
                         Toast.makeText(
                             context,
                             context.getString(R.string.copy_code),
@@ -467,7 +462,7 @@ fun ListenTogetherScreen(
         } else {
             InAParty(
                 state = state,
-                onCopy = { clipboard.setText(AnnotatedString(state.code.orEmpty())) },
+                onCopy = { clipboard.setText(AnnotatedString(ListenTogether.roomInvite().orEmpty())) },
                 onShare = { sheet = PartySheet.Invite },
                 onShareLink = shareInvite,
                 onLeave = { scope.launch { ListenTogether.leaveParty() } },
@@ -792,7 +787,13 @@ private fun InAParty(
     ) {
         state.members.forEachIndexed { index, member ->
             if (index > 0) RowDivider()
-            MemberRow(member = member, isYou = member.memberId == state.you?.memberId, canKick = state.isHost && !member.isHost, onKick = { onKick(member.memberId) })
+            MemberRow(
+                member = member,
+                isYou = member.memberId == state.you?.memberId,
+                canKick = state.isHost && !member.isHost,
+                onKick = { onKick(member.memberId) },
+                onMakeHost = { ListenTogether.transferHost(member.memberId) },
+            )
         }
     }
 
@@ -895,7 +896,13 @@ private fun PartyAvatar(url: String?, size: Dp = ICON_SIZE) {
 }
 
 @Composable
-private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = false, onKick: () -> Unit = {}) {
+private fun MemberRow(
+    member: PartyMember,
+    isYou: Boolean,
+    canKick: Boolean = false,
+    onKick: () -> Unit = {},
+    onMakeHost: () -> Unit = {},
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -954,6 +961,10 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
             Spacer(Modifier.width(8.dp))
             Badge(stringResource(R.string.listen_together_host))
         } else if (canKick) {
+            // Only someone connected can take the room over; the relay would hand it straight back.
+            if (member.connected) {
+                TextButton(onClick = onMakeHost) { Text(stringResource(R.string.listen_together_make_host)) }
+            }
             TextButton(onClick = onKick) { Text(stringResource(R.string.listen_together_remove)) }
         }
     }

@@ -666,7 +666,7 @@
     <string name="listen_together_custom_server_saved">自定義伺服器已儲存</string>
     <string name="listen_together_create">建立派對</string>
     <string name="listen_together_create_subtitle">獲取程式碼，分享給朋友</string>
-    <string name="listen_together_create_footer">你會得到一個六位程式碼。拿到程式碼的人都能加入，包括你自己最多 %1$d 臺裝置。</string>
+    <string name="listen_together_create_footer">你會得到一個八位程式碼。拿到程式碼的人都能加入，包括你自己最多 %1$d 臺裝置。</string>
     <string name="listen_together_profile">你的派對資料</string>
     <string name="listen_together_nickname_hint">此派對中的暱稱</string>
     <string name="listen_together_remove">移除</string>
@@ -686,7 +686,7 @@
     <string name="listen_together_activity_updated">更新了派對</string>
     <string name="listen_together_join">加入派對</string>
     <string name="listen_together_join_action">加入</string>
-    <string name="listen_together_code_hint">六位字母或數字</string>
+    <string name="listen_together_code_hint">八位字母或數字</string>
     <string name="listen_together_code">派對程式碼</string>
     <string name="listen_together_code_footer">讀出來或發出去。字母 O 和 I 不會用到，所以“歐”永遠是零。</string>
     <string name="copy_code">複製程式碼</string>
@@ -716,6 +716,10 @@
     <string name="listen_together_scan_qr_subtitle">讓朋友掃描此碼即可加入。</string>
     <string name="listen_together_invite">邀請</string>
     <string name="listen_together_host_only_notice">只有主持人可以控制音樂</string>
+    <string name="listen_together_make_host">設為主持人</string>
+    <string name="listen_together_paste_invite">貼上邀請</string>
+    <string name="listen_together_paste_invalid">剪貼簿裡沒有房間邀請</string>
+    <string name="listen_together_waiting_for_host">正在等待主持人…</string>
     <string name="listen_together_suggested">已推薦給主持人</string>
     <string name="listen_together_join_requests">等待加入</string>
     <string name="listen_together_wants_to_join">想要加入</string>
@@ -729,11 +733,9 @@
     <string name="listen_together_reconnecting">正在重新連線…</string>
     <string name="listen_together_syncing_clock">正在校準時鐘…</string>
     <string name="listen_together_in_sync">已同步 · 往返 %1$d 毫秒</string>
-    <string name="listen_together_custom_server_dialog_title">加入自定義伺服器上的派對？</string>
-    <string name="listen_together_custom_server_dialog_message">此派對託管在外部伺服器上：\n\n%1$s\n\n要切換派對伺服器並加入派對 %2$s 嗎？</string>
-    <string name="listen_together_custom_server_switch_and_join">切換並加入</string>
-    <string name="listen_together_official_server_dialog_title">切換到官方伺服器？</string>
-    <string name="listen_together_official_server_dialog_message">此派對託管在 Nocturne 官方伺服器上。\n\n要切換回官方伺服器並加入派對 %1$s 嗎？</string>
+    <string name="listen_together_custom_server_dialog_title">加入其他伺服器上的房間？</string>
+    <string name="listen_together_custom_server_dialog_message">這個房間在其他伺服器上：\n\n%1$s\n\n要加入房間 %2$s 嗎？</string>
+    <string name="listen_together_custom_server_switch_and_join">加入</string>
     <string name="listen_together_switch_failed_stayed_in_party">無法加入派對：%1$s。仍留在派對 %2$s 中。</string>
     <string name="listen_together_switch_failed">無法加入派對：%1$s。</string>
     <string name="listen_together_ping">%1$d ms</string>

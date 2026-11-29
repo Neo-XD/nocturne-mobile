@@ -389,6 +389,7 @@ internal fun JoinPartySheet(
     enabled: Boolean,
     error: String?,
     onSubmit: () -> Unit,
+    onPaste: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
@@ -418,6 +419,18 @@ internal fun JoinPartySheet(
                 ),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
+            )
+        }
+        // A `CODE@host` invite or a room link from another app does not fit eight boxes.
+        TextButton(
+            onClick = onPaste,
+            enabled = enabled && !busy,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.listen_together_paste_invite),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         SheetError(error)
@@ -502,6 +515,7 @@ internal fun JoinConfirmSheet(
     nickname: String,
     onNicknameChange: (String) -> Unit,
     busy: Boolean,
+    waitingForHost: Boolean,
     error: String?,
     onJoin: () -> Unit,
     onDismiss: () -> Unit,
@@ -574,6 +588,7 @@ internal fun JoinConfirmSheet(
                 text = stringResource(
                     when {
                         preview.isFull -> R.string.listen_together_full
+                        waitingForHost -> R.string.listen_together_waiting_for_host
                         busy -> R.string.listen_together_joining
                         else -> R.string.listen_together_join_action
                     },
@@ -589,7 +604,7 @@ internal fun JoinConfirmSheet(
             modifier = Modifier.fillMaxWidth().height(48.dp),
         ) {
             Text(
-                text = stringResource(R.string.listen_together_not_now),
+                text = stringResource(if (waitingForHost) R.string.cancel else R.string.listen_together_not_now),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -657,10 +672,7 @@ internal fun InviteSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(10.dp))
-                // The code under the square, because the square is useless to
-                // somebody on the phone the party was made on — reading six
-                // characters out is still the fastest way into a party in the
-                // same room.
+                // The invite under the square, for whoever cannot point a camera at it.
                 TextButton(
                     onClick = onCopyCode,
                     contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
@@ -668,10 +680,7 @@ internal fun InviteSheet(
                 ) {
                     Text(
                         text = code,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 3.sp,
-                        ),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }

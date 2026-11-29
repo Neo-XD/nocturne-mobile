@@ -687,7 +687,7 @@
     <string name="listen_together_custom_server_saved">कस्टम सर्वर सेव हो गया</string>
     <string name="listen_together_create">पार्टी बनाएँ</string>
     <string name="listen_together_create_subtitle">दोस्तों के साथ शेयर करने के लिए कोड पाएँ</string>
-    <string name="listen_together_create_footer">आपको छह अक्षरों का कोड मिलेगा। जिसके पास यह है वह जुड़ सकता है — आपके साथ मिलाकर %1$d डिवाइस तक।</string>
+    <string name="listen_together_create_footer">आपको आठ अक्षरों का कोड मिलेगा। जिसके पास यह है वह जुड़ सकता है — आपके साथ मिलाकर %1$d डिवाइस तक।</string>
     <string name="listen_together_profile">आपकी पार्टी प्रोफ़ाइल</string>
     <string name="listen_together_nickname_hint">इस पार्टी के लिए उपनाम</string>
     <string name="listen_together_remove">हटाएँ</string>
@@ -707,7 +707,7 @@
     <string name="listen_together_activity_updated">पार्टी अपडेट की</string>
     <string name="listen_together_join">पार्टी में शामिल हों</string>
     <string name="listen_together_join_action">शामिल हों</string>
-    <string name="listen_together_code_hint">छह अक्षर या अंक</string>
+    <string name="listen_together_code_hint">आठ अक्षर या अंक</string>
     <string name="listen_together_code">पार्टी कोड</string>
     <string name="listen_together_code_footer">इसे बोलकर बताएँ या भेज दें। O और I इस्तेमाल नहीं होते, इसलिए “ओ” हमेशा शून्य है।</string>
     <string name="copy_code">कोड कॉपी करें</string>
@@ -737,6 +737,10 @@
     <string name="listen_together_scan_qr_subtitle">शामिल होने के लिए दोस्त इसे स्कैन करें।</string>
     <string name="listen_together_invite">आमंत्रित करें</string>
     <string name="listen_together_host_only_notice">सिर्फ़ होस्ट संगीत कंट्रोल कर सकता है</string>
+    <string name="listen_together_make_host">होस्ट बनाएं</string>
+    <string name="listen_together_paste_invite">न्योता चिपकाएं</string>
+    <string name="listen_together_paste_invalid">क्लिपबोर्ड पर कोई न्योता नहीं है</string>
+    <string name="listen_together_waiting_for_host">होस्ट का इंतज़ार…</string>
     <string name="listen_together_suggested">होस्ट को सुझाया गया</string>
     <string name="listen_together_join_requests">जुड़ने का इंतज़ार</string>
     <string name="listen_together_wants_to_join">जुड़ना चाहते हैं</string>
@@ -750,11 +754,9 @@
     <string name="listen_together_reconnecting">दोबारा जुड़ रहे हैं…</string>
     <string name="listen_together_syncing_clock">घड़ी मिलाई जा रही है…</string>
     <string name="listen_together_in_sync">सिंक में · %1$d मि.से. राउंड ट्रिप</string>
-    <string name="listen_together_custom_server_dialog_title">कस्टम सर्वर की पार्टी में शामिल हों?</string>
-    <string name="listen_together_custom_server_dialog_message">यह पार्टी एक बाहरी सर्वर पर चल रही है:\n\n%1$s\n\nक्या आप अपना पार्टी सर्वर बदलकर पार्टी %2$s में शामिल होना चाहते हैं?</string>
-    <string name="listen_together_custom_server_switch_and_join">बदलें और शामिल हों</string>
-    <string name="listen_together_official_server_dialog_title">आधिकारिक सर्वर पर जाएँ?</string>
-    <string name="listen_together_official_server_dialog_message">यह पार्टी Nocturne के आधिकारिक सर्वर पर चल रही है।\n\nक्या आप आधिकारिक सर्वर पर लौटकर पार्टी %1$s में शामिल होना चाहते हैं?</string>
+    <string name="listen_together_custom_server_dialog_title">दूसरे सर्वर पर रूम से जुड़ें?</string>
+    <string name="listen_together_custom_server_dialog_message">यह रूम दूसरे सर्वर पर है:\n\n%1$s\n\nवहाँ रूम %2$s से जुड़ें?</string>
+    <string name="listen_together_custom_server_switch_and_join">जुड़ें</string>
     <string name="listen_together_switch_failed_stayed_in_party">पार्टी में शामिल नहीं हो सके: %1$s। आप पार्टी %2$s में बने रहेंगे।</string>
     <string name="listen_together_switch_failed">पार्टी में शामिल नहीं हो सके: %1$s।</string>
     <string name="listen_together_ping">%1$d ms</string>

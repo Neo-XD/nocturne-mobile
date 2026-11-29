@@ -5,10 +5,10 @@ import com.nocturne.music.data.listentogether.limusic.ListenTogetherState
 import com.nocturne.music.data.listentogether.limusic.RoomMember
 import com.nocturne.music.data.listentogether.limusic.TrackInfo
 
-/** This app's own relays, tried in order: the custom domain first, Render's own address if it can't be reached. */
+/** This app's own relays, tried in order: Render's own address first, the custom domain if it can't be reached. */
 val RELAY_URLS: List<String> = listOf(
-    "wss://sync.amritesh.net/ws",
     "wss://nocturne-relay.onrender.com/ws",
+    "wss://sync.amritesh.net/ws",
 )
 
 /**

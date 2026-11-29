@@ -1,6 +1,8 @@
 ﻿package com.nocturne.music
 
 import com.nocturne.music.data.listentogether.JamInviteLink
+import com.nocturne.music.data.listentogether.ParsedJamInvite
+import com.nocturne.music.data.listentogether.limusic.RoomInvite
 import com.nocturne.music.data.listentogether.ListenTogether
 import com.nocturne.music.data.listentogether.ProbeResult
 import com.nocturne.music.data.listentogether.ServerConnectionState
@@ -18,103 +20,54 @@ import org.junit.Test
 class JamInviteLinkTest {
 
     @Test
-    fun `parses and normalizes a public invite`() {
+    fun `reads a Limusic room link with its server`() {
         assertEquals(
-            "A1B2C3D4",
-            JamInviteLink.parse("https://bitchord.kushagrasingh.in/invite/a1b2c3d4"),
+            ParsedJamInvite("AB12CD34", "wss://nocturne-relay.onrender.com/ws"),
+            JamInviteLink.parseInvite("limusic://listen?room=ab12cd34&server=nocturne-relay.onrender.com"),
+        )
+        assertEquals(ParsedJamInvite("AB12CD34"), JamInviteLink.parseInvite("limusic://listen?room=AB12CD34"))
+    }
+
+    @Test
+    fun `reads a typed or pasted invite`() {
+        assertEquals(ParsedJamInvite("AB12CD34"), JamInviteLink.parseInvite(" ab12cd34 "))
+        assertEquals(
+            ParsedJamInvite("AB12CD34", "wss://sync.amritesh.net/ws"),
+            JamInviteLink.parseInvite("AB12CD34@sync.amritesh.net"),
         )
     }
 
     @Test
-    fun `accepts query parameters without making them part of the code`() {
+    fun `finds the room inside a whole share message`() {
+        val message = "Listen with me on Nocturne — party code AB12CD34@sync.amritesh.net\n\n" +
+            "limusic://listen?room=AB12CD34&server=sync.amritesh.net"
+        assertEquals(ParsedJamInvite("AB12CD34", "wss://sync.amritesh.net/ws"), JamInviteLink.parseInvite(message))
         assertEquals(
-            "ABCD1234",
-            JamInviteLink.parse("https://bitchord.kushagrasingh.in/invite/ABCD1234?from=share"),
+            ParsedJamInvite("AB12CD34", "wss://sync.amritesh.net/ws"),
+            JamInviteLink.parseInvite("join me: AB12CD34@sync.amritesh.net."),
         )
     }
 
     @Test
-    fun `rejects other hosts schemes paths and malformed codes`() {
-        assertNull(JamInviteLink.parse("http://bitchord.kushagrasingh.in/invite/ABCD1234"))
-        assertNull(JamInviteLink.parse("https://example.com/invite/ABCD1234"))
-        assertNull(JamInviteLink.parse("https://bitchord.kushagrasingh.in/"))
-        assertNull(JamInviteLink.parse("https://bitchord.kushagrasingh.in/download"))
-        assertNull(JamInviteLink.parse("https://bitchord.kushagrasingh.in/invite/ABCD1234/"))
-        assertNull(JamInviteLink.parse("https://bitchord.kushagrasingh.in/invite/ABCD1234/extra"))
-        assertNull(JamInviteLink.parse("https://bitchord.kushagrasingh.in/invite/TOO-LONG"))
+    fun `anything else is no room`() {
+        listOf(
+            null,
+            "",
+            "Listen with me on Nocturne",
+            "https://bitchord.kushagrasingh.in/invite/ABC123",
+            "nocturne://party/AB12CD34",
+            "AB12CD3",
+            "AB12CD34@",
+        ).forEach { assertNull(it, JamInviteLink.parseInvite(it)) }
     }
 
     @Test
-    fun `builds the canonical share URL`() {
+    fun `a room link names the relay the room is on`() {
         assertEquals(
-            "https://bitchord.kushagrasingh.in/invite/ABCD1234",
-            JamInviteLink.url("abcd1234"),
+            "limusic://listen?room=JAMS0001&server=nocturne-relay.onrender.com",
+            RoomInvite.makeLink("wss://nocturne-relay.onrender.com/ws", "JAMS0001"),
         )
-    }
-
-    @Test
-    fun `builds the custom server share URL`() {
-        assertEquals(
-            "https://my-party.onrender.com/invite/ABCD1234",
-            JamInviteLink.url("abcd1234", "https://my-party.onrender.com"),
-        )
-        assertEquals(
-            "https://my-party.onrender.com/invite/ABCD1234",
-            JamInviteLink.url("abcd1234", "https://my-party.onrender.com/"),
-        )
-        assertEquals(
-            "https://bitchord.kushagrasingh.in/invite/ABCD1234",
-            JamInviteLink.url("abcd1234", ""),
-        )
-        assertEquals(
-            "https://bitchord.kushagrasingh.in/invite/ABCD1234",
-            JamInviteLink.url("abcd1234", null),
-        )
-    }
-
-    @Test
-    fun `builds custom scheme URL`() {
-        assertEquals(
-            "nocturne://party/ABCD1234?server=https%3A%2F%2Fmy-party.onrender.com",
-            JamInviteLink.schemeUrl("abcd1234", "https://my-party.onrender.com"),
-        )
-        assertEquals(
-            "nocturne://party/ABCD1234",
-            JamInviteLink.schemeUrl("abcd1234", null),
-        )
-    }
-
-    @Test
-    fun `parses custom scheme invite with server`() {
-        val invite = JamInviteLink.parseInvite("nocturne://party/a1b2c3d4?server=https%3A%2F%2Fmy-party.onrender.com")
-        assertEquals("A1B2C3D4", invite?.code)
-        assertEquals("https://my-party.onrender.com", invite?.serverUrl)
-    }
-
-    @Test
-    fun `parses custom scheme invite without server`() {
-        val invite = JamInviteLink.parseInvite("nocturne://party/WXYZ6789")
-        assertEquals("WXYZ6789", invite?.code)
-        assertNull(invite?.serverUrl)
-    }
-
-    @Test
-    fun `parses web invite with server parameter`() {
-        val invite = JamInviteLink.parseInvite("https://bitchord.kushagrasingh.in/invite/ABCD1234?server=https%3A%2F%2Fcustom.example.com")
-        assertEquals("ABCD1234", invite?.code)
-        assertEquals("https://custom.example.com", invite?.serverUrl)
-    }
-
-    // -------------------------------------------------------------------------
-    // Server routing: which relays a connection tries
-    // -------------------------------------------------------------------------
-
-    @Test
-    fun `an invite on this build's own relays is the canonical link`() {
-        assertEquals(
-            "https://bitchord.kushagrasingh.in/invite/JAMS0001",
-            JamInviteLink.url("JAMS0001", null),
-        )
+        assertEquals("JAMS0001@nocturne-relay.onrender.com", RoomInvite.makeInvite("wss://nocturne-relay.onrender.com/ws", "JAMS0001"))
     }
 
     @Test
@@ -137,7 +90,7 @@ class JamInviteLinkTest {
     @Test
     fun `with nothing chosen the own relays are tried in order`() {
         assertEquals(
-            listOf("wss://sync.amritesh.net/ws", "wss://nocturne-relay.onrender.com/ws"),
+            listOf("wss://nocturne-relay.onrender.com/ws", "wss://sync.amritesh.net/ws"),
             relayUrls("", buildDefault = ""),
         )
     }

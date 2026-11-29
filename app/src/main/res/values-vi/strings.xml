@@ -1056,13 +1056,13 @@
 
     <string name="listen_together_create_subtitle">Get a code to share with friends</string>
 
-    <string name="listen_together_create_footer">Bạn sẽ nhận được mã gồm sáu ký tự. Ai có mã đều có thể tham gia, tối đa %1$d thiết bị kể cả của bạn.</string>
+    <string name="listen_together_create_footer">Bạn sẽ nhận được mã gồm tám ký tự. Ai có mã đều có thể tham gia, tối đa %1$d thiết bị kể cả của bạn.</string>
 
     <string name="listen_together_join">Join a party</string>
 
     <string name="listen_together_join_action">Join</string>
 
-    <string name="listen_together_code_hint">Six letters or digits</string>
+    <string name="listen_together_code_hint">Tám chữ cái hoặc chữ số</string>
 
     <string name="listen_together_code">Party code</string>
 
@@ -1104,6 +1104,10 @@
     <string name="listen_together_scan_qr_subtitle">Để bạn bè quét mã này và tham gia.</string>
     <string name="listen_together_share_link">Chia sẻ liên kết</string>
     <string name="listen_together_host_only_notice">Chỉ chủ phòng mới có thể điều khiển nhạc</string>
+    <string name="listen_together_make_host">Đặt làm chủ phòng</string>
+    <string name="listen_together_paste_invite">Dán lời mời</string>
+    <string name="listen_together_paste_invalid">Không có lời mời trong bộ nhớ tạm</string>
+    <string name="listen_together_waiting_for_host">Đang chờ chủ phòng…</string>
     <string name="listen_together_suggested">Đã đề xuất cho chủ phòng</string>
     <string name="listen_together_join_requests">Đang chờ tham gia</string>
     <string name="listen_together_wants_to_join">Muốn tham gia</string>
@@ -1144,11 +1148,9 @@
     <string name="listen_together_activity_removed_member">Removed a listener</string>
     <string name="listen_together_activity_changed_size">Changed party size</string>
     <string name="listen_together_activity_updated">Updated the party</string>
-    <string name="listen_together_custom_server_dialog_title">Join party on custom server?</string>
-    <string name="listen_together_custom_server_dialog_message">This party is hosted on an external server:\n\n%1$s\n\nDo you want to switch your party server and join party %2$s?</string>
-    <string name="listen_together_custom_server_switch_and_join">Switch &amp; Join</string>
-    <string name="listen_together_official_server_dialog_title">Switch to official server?</string>
-    <string name="listen_together_official_server_dialog_message">This party is hosted on the official Nocturne server.\n\nDo you want to switch back to the official server and join party %1$s?</string>
+    <string name="listen_together_custom_server_dialog_title">Tham gia phòng trên máy chủ khác?</string>
+    <string name="listen_together_custom_server_dialog_message">Phòng này ở trên máy chủ khác:\n\n%1$s\n\nTham gia phòng %2$s?</string>
+    <string name="listen_together_custom_server_switch_and_join">Tham gia</string>
     <string name="listen_together_switch_failed_stayed_in_party">Couldn’t join party: %1$s. Remaining in party %2$s.</string>
     <string name="listen_together_switch_failed">Couldn’t join party: %1$s.</string>
     <string name="cast_dialog_title">Cast</string>
