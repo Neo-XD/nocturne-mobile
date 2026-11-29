@@ -3,8 +3,8 @@ package com.nocturne.music.data.spotify
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.util.Log
+import androidx.core.net.toUri
 import com.nocturne.music.auth.AuthStore
 import com.nocturne.music.data.Http
 import java.io.IOException
@@ -226,7 +226,7 @@ object SpotifyAuth {
     private suspend fun openBrowser(appContext: Context, url: String): Boolean =
         try {
             withContext(Dispatchers.Main) {
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                val intent = Intent(Intent.ACTION_VIEW, url.toUri())
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 appContext.startActivity(intent)
             }

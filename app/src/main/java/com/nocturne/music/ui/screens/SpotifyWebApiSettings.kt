@@ -3,8 +3,8 @@ package com.nocturne.music.ui.screens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.text.TextUtils
 import androidx.annotation.StringRes
+import androidx.core.text.htmlEncode
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -178,6 +178,6 @@ private fun callbackPage(context: Context): CallbackPage = CallbackPage(
 )
 
 private fun buildCallbackHtml(message: String): String {
-    val safe = TextUtils.htmlEncode(message)
+    val safe = message.htmlEncode()
     return """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="font-family:sans-serif;padding:24px;text-align:center"><p>$safe</p></body></html>"""
 }
