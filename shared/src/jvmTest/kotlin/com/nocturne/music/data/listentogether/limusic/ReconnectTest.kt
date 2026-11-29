@@ -42,6 +42,11 @@ class ReconnectTest {
         server.enqueue(
             MockResponse().withWebSocketUpgrade(
                 object : WebSocketListener() {
+                    // Answer the client's close, or the socket stays half-closed and shutdown() waits on it.
+                    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                        webSocket.close(code, null)
+                    }
+
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         received.add(text)
                         if (text.contains("\"create_room\"")) {
@@ -55,6 +60,11 @@ class ReconnectTest {
         server.enqueue(
             MockResponse().withWebSocketUpgrade(
                 object : WebSocketListener() {
+                    // Answer the client's close, or the socket stays half-closed and shutdown() waits on it.
+                    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                        webSocket.close(code, null)
+                    }
+
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         received.add(text)
                         if (text.contains("\"reconnect\"")) webSocket.send(answer)
