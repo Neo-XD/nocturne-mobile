@@ -5,15 +5,28 @@ import java.io.InputStreamReader
 import java.io.OutputStream
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketTimeoutException
 
 private const val CALLBACK_PATH = "/callback"
+private const val REQUEST_READ_TIMEOUT_MS = 5_000
 
 data class CallbackPage(val successHtml: String, val failureHtml: String)
 
-fun awaitCallback(server: ServerSocket, expectedState: String, page: CallbackPage): SpotifyCallback {
+fun awaitCallback(
+    server: ServerSocket,
+    expectedState: String,
+    page: CallbackPage,
+    requestReadTimeoutMs: Int = REQUEST_READ_TIMEOUT_MS,
+): SpotifyCallback {
     while (true) {
         server.accept().use { socket ->
-            val target = readRequestTarget(socket) ?: continue
+            socket.soTimeout = requestReadTimeoutMs
+            val target = try {
+                readRequestTarget(socket)
+            } catch (_: SocketTimeoutException) {
+                // Speculative browser preconnects can hold a socket open without sending a request.
+                continue
+            } ?: continue
             if (target.substringBefore('?') != CALLBACK_PATH) {
                 writeHttpResponse(socket.getOutputStream(), "404 Not Found", "text/plain; charset=utf-8", "")
                 continue

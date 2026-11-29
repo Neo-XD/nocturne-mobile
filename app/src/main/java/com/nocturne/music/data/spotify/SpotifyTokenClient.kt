@@ -51,7 +51,7 @@ class SpotifyTokenClient(
         val request = Request.Builder().url(tokenUrl).post(form).build()
         return withContext(Dispatchers.IO) {
             http.newCall(request).execute().use { response ->
-                val body = response.body?.string().orEmpty()
+                val body = response.body.string()
                 if (!response.isSuccessful) {
                     throw SpotifyAuthException(response.code, parseTokenError(body))
                 }
@@ -78,7 +78,7 @@ class SpotifyTokenClient(
         return withContext(Dispatchers.IO) {
             try {
                 http.newCall(request).execute().use { response ->
-                    val body = response.body?.string().orEmpty()
+                    val body = response.body.string()
                     if (response.isSuccessful) {
                         return@withContext RefreshResult.Refreshed(
                             parseTokenResponse(body, nowMs, previousRefreshToken = refreshToken),
@@ -107,10 +107,10 @@ class SpotifyTokenClient(
             .build()
         return withContext(Dispatchers.IO) {
             http.newCall(request).execute().use { response ->
-                if (response.code == 403 || !response.isSuccessful) {
+                if (!response.isSuccessful) {
                     throw SpotifyAuthException(response.code, null)
                 }
-                val body = response.body?.string().orEmpty()
+                val body = response.body.string()
                 try {
                     val profile = profileJson.decodeFromString<SpotifyProfilePayload>(body)
                     profile.displayName?.takeIf { it.isNotBlank() }

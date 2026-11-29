@@ -31,7 +31,7 @@ class LoopbackCallbackTest {
 
     @Before
     fun setUp() {
-        server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        server = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))
         executor = Executors.newSingleThreadExecutor()
     }
 
@@ -77,6 +77,25 @@ class LoopbackCallbackTest {
         server.soTimeout = 200
         assertThrows(SocketTimeoutException::class.java) {
             awaitCallback(server, "fake-state", page)
+        }
+    }
+
+    @Test
+    fun awaitCallback_skipsSilentConnectionAndServesCallback() {
+        val future: Future<SpotifyCallback> = executor.submit(
+            Callable { awaitCallback(server, "fake-state", page, requestReadTimeoutMs = 200) },
+        )
+
+        val silent = Socket(InetAddress.getByName("127.0.0.1"), server.localPort)
+        try {
+            val response = sendRequest(
+                "GET /callback?code=fake-code&state=fake-state HTTP/1.1\r\nHost: x\r\n\r\n",
+            )
+            assertTrue(response.startsWith("HTTP/1.1 200"))
+            assertTrue(response.contains(page.successHtml))
+            assertEquals(SpotifyCallback.Code("fake-code"), future.get())
+        } finally {
+            silent.close()
         }
     }
 

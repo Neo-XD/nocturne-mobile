@@ -41,6 +41,7 @@ enum class SpotifyAuthFailure {
     PORT_IN_USE,
     NO_BROWSER,
     NOT_ALLOWLISTED,
+    REJECTED,
     NETWORK,
 }
 
@@ -246,11 +247,13 @@ object SpotifyAuth {
             Log.i(TAG, "spotify sign-in succeeded")
         } catch (e: SpotifyAuthException) {
             if (!currentCoroutineContext().isActive) return
-            if (e.httpCode == 403) {
-                store.clearSpotifyOAuth()
-                fail(SpotifyAuthFailure.NOT_ALLOWLISTED)
-            } else {
-                fail(SpotifyAuthFailure.NETWORK)
+            when (e.httpCode) {
+                403 -> {
+                    store.clearSpotifyOAuth()
+                    fail(SpotifyAuthFailure.NOT_ALLOWLISTED)
+                }
+                in 400..499 -> fail(SpotifyAuthFailure.REJECTED)
+                else -> fail(SpotifyAuthFailure.NETWORK)
             }
         } catch (_: IOException) {
             if (currentCoroutineContext().isActive) {
@@ -274,7 +277,8 @@ object SpotifyAuth {
     private fun closeQuietly(server: ServerSocket) {
         try {
             server.close()
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            Log.w(TAG, "loopback socket close failed", e)
         }
     }
 }
