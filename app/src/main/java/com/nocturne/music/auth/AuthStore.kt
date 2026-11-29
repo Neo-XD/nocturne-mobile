@@ -2,6 +2,7 @@
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.nocturne.music.data.spotify.SpotifyTokens
 
 /**
  * Encrypted-at-rest storage for credentials.
@@ -102,6 +103,47 @@ class AuthStore(context: Context) {
     var discordToken: String?
         get() = prefs.getString(KEY_DISCORD_TOKEN, null)
         set(value) = prefs.edit().putString(KEY_DISCORD_TOKEN, value).apply()
+
+    var spotifyClientId: String?
+        get() = prefs.getString(KEY_SPOTIFY_CLIENT_ID, null)
+        set(value) = prefs.edit().putString(KEY_SPOTIFY_CLIENT_ID, value).apply()
+
+    var spotifySpdc: String?
+        get() = prefs.getString(KEY_SPOTIFY_SPDC, null)
+        set(value) = prefs.edit().putString(KEY_SPOTIFY_SPDC, value).apply()
+
+    var spotifyTokens: SpotifyTokens?
+        get() {
+            val access = prefs.getString(KEY_SPOTIFY_ACCESS_TOKEN, null) ?: return null
+            val refresh = prefs.getString(KEY_SPOTIFY_REFRESH_TOKEN, null) ?: return null
+            if (!prefs.contains(KEY_SPOTIFY_EXPIRES_AT_MS)) return null
+            return SpotifyTokens(access, refresh, prefs.getLong(KEY_SPOTIFY_EXPIRES_AT_MS, 0L))
+        }
+        set(value) {
+            val editor = prefs.edit()
+            if (value == null) {
+                editor.remove(KEY_SPOTIFY_ACCESS_TOKEN)
+                    .remove(KEY_SPOTIFY_REFRESH_TOKEN)
+                    .remove(KEY_SPOTIFY_EXPIRES_AT_MS)
+            } else {
+                editor.putString(KEY_SPOTIFY_ACCESS_TOKEN, value.accessToken)
+                    .putString(KEY_SPOTIFY_REFRESH_TOKEN, value.refreshToken)
+                    .putLong(KEY_SPOTIFY_EXPIRES_AT_MS, value.expiresAtMs)
+            }
+            editor.apply()
+        }
+
+    var spotifyDisplayName: String?
+        get() = prefs.getString(KEY_SPOTIFY_DISPLAY_NAME, null)
+        set(value) = prefs.edit().putString(KEY_SPOTIFY_DISPLAY_NAME, value).apply()
+
+    /** Keeps client id for one-tap re-login and leaves the separate sp_dc session intact. */
+    fun clearSpotifyOAuth() = prefs.edit()
+        .remove(KEY_SPOTIFY_ACCESS_TOKEN)
+        .remove(KEY_SPOTIFY_REFRESH_TOKEN)
+        .remove(KEY_SPOTIFY_EXPIRES_AT_MS)
+        .remove(KEY_SPOTIFY_DISPLAY_NAME)
+        .apply()
 
     /**
      * The WebDAV server password. Encrypted like every other credential here:
@@ -228,6 +270,12 @@ class AuthStore(context: Context) {
         private const val KEY_CHANNEL_NAME = "channel_name"
         private const val KEY_CHANNEL_AUTH_USER = "channel_auth_user"
         private const val KEY_DISCORD_TOKEN = "discord_token"
+        private const val KEY_SPOTIFY_CLIENT_ID = "spotify_client_id"
+        private const val KEY_SPOTIFY_SPDC = "spotify_sp_dc"
+        private const val KEY_SPOTIFY_ACCESS_TOKEN = "spotify_access_token"
+        private const val KEY_SPOTIFY_REFRESH_TOKEN = "spotify_refresh_token"
+        private const val KEY_SPOTIFY_EXPIRES_AT_MS = "spotify_expires_at_ms"
+        private const val KEY_SPOTIFY_DISPLAY_NAME = "spotify_display_name"
         private const val KEY_WEBDAV_PASSWORD = "webdav_password"
         private const val KEY_SMB_PASSWORD = "smb_password"
     }

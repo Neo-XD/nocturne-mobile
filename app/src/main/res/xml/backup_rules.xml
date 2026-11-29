@@ -19,4 +19,6 @@
     <exclude domain="sharedpref" path="bitchord_last_played.xml" />
     <exclude domain="sharedpref" path="bitchord_bounded_context.xml" />
     <exclude domain="sharedpref" path="bitchord_party_queue_stash.xml" />
+    <!-- Login cookies for Google, Spotify and Discord live in the WebView jar. -->
+    <exclude domain="root" path="app_webview/" />
 </full-backup-content>
