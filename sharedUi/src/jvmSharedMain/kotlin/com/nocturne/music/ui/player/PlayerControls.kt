@@ -478,7 +478,9 @@ internal fun TransportRow(
     val skipSize = if (compact) 44.dp else PLAYER_SKIP_ICON_SIZE
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 16.dp else 20.dp, Alignment.CenterHorizontally),
+        // SpaceAround, not SpaceEvenly: the outer margins take half a gap, so
+        // the three buttons spread a little further apart from each other.
+        horizontalArrangement = Arrangement.SpaceAround,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TransportGlyph(
