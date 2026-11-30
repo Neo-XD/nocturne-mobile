@@ -132,7 +132,7 @@ import com.nocturne.music.auth.WebSessionMode
 import com.nocturne.music.auth.YtMusicLoginScreen
 import com.nocturne.music.data.AppUpdateChecker
 import com.nocturne.music.data.LocalMediaRepository
-import com.nocturne.music.data.listentogether.JamInviteLink
+import com.nocturne.music.data.listentogether.RoomInviteLink
 import com.nocturne.music.data.listentogether.ListenTogether
 import com.nocturne.music.data.listentogether.partyQueueIndexOf
 import com.nocturne.music.data.NerdStats
@@ -407,7 +407,7 @@ class MainActivity : AppCompatActivity() {
         // Before the composition, so a cold launch from a widget's artwork has
         // the request already standing by the time BitChordApp first reads it.
         PlayerDeepLink.consume(intent)
-        JamInviteLink.consume(intent)
+        RoomInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
         setContent {
@@ -516,7 +516,7 @@ class MainActivity : AppCompatActivity() {
         // one that just arrived and not the one the task was started with.
         setIntent(intent)
         PlayerDeepLink.consume(intent)
-        JamInviteLink.consume(intent)
+        RoomInviteLink.consume(intent)
         MusicLink.consume(intent)
     }
 }
@@ -923,7 +923,7 @@ private fun BitChordApp(
         override = AppSettings.streamCeilingOverride.collectAsStateWithLifecycle().value,
     )
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
-    val incomingJamInvite by JamInviteLink.pending.collectAsStateWithLifecycle()
+    val incomingJamInvite by RoomInviteLink.pending.collectAsStateWithLifecycle()
     var activeJamInviteCode by rememberSaveable { mutableStateOf<String?>(null) }
     var activeJamInviteServer by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -939,7 +939,7 @@ private fun BitChordApp(
         showReplayShare = false
         webSession = null
         navigator.reset(AppRoute.Settings, AppRoute.ListenTogether)
-        JamInviteLink.handled()
+        RoomInviteLink.handled()
     }
     LaunchedEffect(signedIn, activeJamInviteCode) {
         if (signedIn && activeJamInviteCode != null) {

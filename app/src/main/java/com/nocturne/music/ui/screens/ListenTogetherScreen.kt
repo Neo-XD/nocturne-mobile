@@ -85,7 +85,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.nocturne.music.R
-import com.nocturne.music.data.listentogether.JamInviteLink
+import com.nocturne.music.data.listentogether.RoomInviteLink
 import com.nocturne.music.data.listentogether.ListenTogether
 import com.nocturne.music.data.listentogether.PartyActivity
 import com.nocturne.music.data.listentogether.PartyMember
@@ -357,7 +357,7 @@ fun ListenTogetherScreen(
                     error = failure,
                     onSubmit = { openPartyPreview(codeInput, null) },
                     onPaste = {
-                        val invite = JamInviteLink.parseInvite(clipboard.getText()?.text)
+                        val invite = RoomInviteLink.parseInvite(clipboard.getText()?.text)
                         if (invite == null) {
                             failure = pasteInvalid
                         } else if (invite.serverUrl != null && !ListenTogether.isOwnRelay(invite.serverUrl)) {

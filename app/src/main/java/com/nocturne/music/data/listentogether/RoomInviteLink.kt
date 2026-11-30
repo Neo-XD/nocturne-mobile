@@ -7,18 +7,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** A room to join: its code, and the relay it is on when the invite named one (as `wss://host/ws`). */
-data class ParsedJamInvite(
+data class ParsedRoomInvite(
     val code: String,
     val serverUrl: String? = null,
 )
 
 /** Relays a room invite from [com.nocturne.music.MainActivity] (a `limusic://listen` link) to Compose. */
-object JamInviteLink {
+object RoomInviteLink {
 
     private const val EXTRA_CONSUMED = "nocturne.roomInviteConsumed"
 
-    private val _pending = MutableStateFlow<ParsedJamInvite?>(null)
-    val pending: StateFlow<ParsedJamInvite?> = _pending.asStateFlow()
+    private val _pending = MutableStateFlow<ParsedRoomInvite?>(null)
+    val pending: StateFlow<ParsedRoomInvite?> = _pending.asStateFlow()
 
     /** Reads a room link from a cold launch or a new intent on the existing task. */
     fun consume(intent: Intent?): Boolean {
@@ -43,7 +43,7 @@ object JamInviteLink {
      * A room from pasted text: a room link, `CODE@host`, a bare `CODE`, or a whole share message
      * holding one of those. Null when there is no room in it.
      */
-    fun parseInvite(text: String?): ParsedJamInvite? {
+    fun parseInvite(text: String?): ParsedRoomInvite? {
         val trimmed = text?.trim().orEmpty()
         if (trimmed.isEmpty()) return null
         val tokens = trimmed.split(Regex("\\s+")).map { it.trimEnd('.', ',', ';', ')') }
@@ -53,6 +53,6 @@ object JamInviteLink {
             ?: tokens.singleOrNull()
             ?: return null
         val (server, code) = RoomInvite.parseInvite(invite) ?: return null
-        return ParsedJamInvite(code = code, serverUrl = server.ifEmpty { null })
+        return ParsedRoomInvite(code = code, serverUrl = server.ifEmpty { null })
     }
 }

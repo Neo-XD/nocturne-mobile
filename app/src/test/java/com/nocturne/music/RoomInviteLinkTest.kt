@@ -1,7 +1,7 @@
 ﻿package com.nocturne.music
 
-import com.nocturne.music.data.listentogether.JamInviteLink
-import com.nocturne.music.data.listentogether.ParsedJamInvite
+import com.nocturne.music.data.listentogether.RoomInviteLink
+import com.nocturne.music.data.listentogether.ParsedRoomInvite
 import com.nocturne.music.data.listentogether.limusic.RoomInvite
 import com.nocturne.music.data.listentogether.ListenTogether
 import com.nocturne.music.data.listentogether.ProbeResult
@@ -17,23 +17,23 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class JamInviteLinkTest {
+class RoomInviteLinkTest {
 
     @Test
     fun `reads a Limusic room link with its server`() {
         assertEquals(
-            ParsedJamInvite("AB12CD34", "wss://nocturne-relay.onrender.com/ws"),
-            JamInviteLink.parseInvite("limusic://listen?room=ab12cd34&server=nocturne-relay.onrender.com"),
+            ParsedRoomInvite("AB12CD34", "wss://nocturne-relay.onrender.com/ws"),
+            RoomInviteLink.parseInvite("limusic://listen?room=ab12cd34&server=nocturne-relay.onrender.com"),
         )
-        assertEquals(ParsedJamInvite("AB12CD34"), JamInviteLink.parseInvite("limusic://listen?room=AB12CD34"))
+        assertEquals(ParsedRoomInvite("AB12CD34"), RoomInviteLink.parseInvite("limusic://listen?room=AB12CD34"))
     }
 
     @Test
     fun `reads a typed or pasted invite`() {
-        assertEquals(ParsedJamInvite("AB12CD34"), JamInviteLink.parseInvite(" ab12cd34 "))
+        assertEquals(ParsedRoomInvite("AB12CD34"), RoomInviteLink.parseInvite(" ab12cd34 "))
         assertEquals(
-            ParsedJamInvite("AB12CD34", "wss://sync.amritesh.net/ws"),
-            JamInviteLink.parseInvite("AB12CD34@sync.amritesh.net"),
+            ParsedRoomInvite("AB12CD34", "wss://sync.amritesh.net/ws"),
+            RoomInviteLink.parseInvite("AB12CD34@sync.amritesh.net"),
         )
     }
 
@@ -41,10 +41,10 @@ class JamInviteLinkTest {
     fun `finds the room inside a whole share message`() {
         val message = "Listen with me on Nocturne — party code AB12CD34@sync.amritesh.net\n\n" +
             "limusic://listen?room=AB12CD34&server=sync.amritesh.net"
-        assertEquals(ParsedJamInvite("AB12CD34", "wss://sync.amritesh.net/ws"), JamInviteLink.parseInvite(message))
+        assertEquals(ParsedRoomInvite("AB12CD34", "wss://sync.amritesh.net/ws"), RoomInviteLink.parseInvite(message))
         assertEquals(
-            ParsedJamInvite("AB12CD34", "wss://sync.amritesh.net/ws"),
-            JamInviteLink.parseInvite("join me: AB12CD34@sync.amritesh.net."),
+            ParsedRoomInvite("AB12CD34", "wss://sync.amritesh.net/ws"),
+            RoomInviteLink.parseInvite("join me: AB12CD34@sync.amritesh.net."),
         )
     }
 
@@ -58,7 +58,7 @@ class JamInviteLinkTest {
             "nocturne://party/AB12CD34",
             "AB12CD3",
             "AB12CD34@",
-        ).forEach { assertNull(it, JamInviteLink.parseInvite(it)) }
+        ).forEach { assertNull(it, RoomInviteLink.parseInvite(it)) }
     }
 
     @Test

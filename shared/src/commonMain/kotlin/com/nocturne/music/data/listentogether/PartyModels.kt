@@ -1,6 +1,5 @@
 ﻿package com.nocturne.music.data.listentogether
 
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -110,31 +109,7 @@ data class PartyQueue(
     val items: List<PartyTrack> = emptyList(),
 )
 
-@Serializable
-data class PartySnapshot(
-    val code: String = "",
-    val createdAtMs: Long = 0,
-    val maxMembers: Int = 5,
-    /**
-     * Whether only the host may drive the music here.
-     *
-     * Defaulted false so a party on a server that predates the setting reads as
-     * the shared free-for-all this feature shipped as, rather than as locked.
-     */
-    val hostOnlyControl: Boolean = false,
-    val members: List<PartyMember> = emptyList(),
-    val playback: PartyPlayback = PartyPlayback(),
-    val queue: PartyQueue = PartyQueue(),
-    val serverMs: Long = 0,
-)
-
-/**
- * Who is in a party, to somebody who has not joined it.
- *
- * Deliberately smaller than [PartySnapshot]: enough to show a face and a name
- * before committing a device slot, and nothing that would let the holder of a
- * code act on a party they are not in.
- */
+/** Room details shown in the join confirmation sheet before connecting. */
 @Serializable
 data class PartyPreview(
     val code: String = "",
@@ -152,16 +127,6 @@ data class PartyPreviewMember(
     val isHost: Boolean = false,
 )
 
-/** The answer to a create or a join: the code, and this device's key to it. */
-@Serializable
-data class PartyMembership(
-    val code: String,
-    val token: String,
-    val you: PartyMember,
-    val party: PartySnapshot,
-    val serverMs: Long = 0,
-)
-
 /** A compact local-only record of a live party action. */
 @Serializable
 data class PartyActivity(
@@ -169,20 +134,4 @@ data class PartyActivity(
     val by: String,
     val atMs: Long,
     val detail: String = "",
-)
-
-@Serializable
-data class JoinRequest(
-    val userId: String,
-    val deviceId: String,
-    val displayName: String,
-    val avatarUrl: String? = null,
-    val maxMembers: Int? = null,
-    val autoplayEnabled: Boolean? = null,
-)
-
-@Serializable
-data class ApiError(
-    @SerialName("error") val code: String = "",
-    val message: String = "",
 )
