@@ -531,6 +531,52 @@ fun ListenTogetherScreen(
                 onClick = onEditServer,
                 trailing = if (busy) ({ Spinner() }) else null,
             )
+            if (!state.inParty) {
+                val switchedToDefaultMsg = stringResource(R.string.listen_together_switched_to_default)
+                val customConnectedMsg = stringResource(R.string.listen_together_custom_server_connected)
+                val allOfflineMsg = stringResource(R.string.listen_together_status_all_offline)
+                val selectedRelayIndex = when {
+                    customServer.isBlank() -> 0
+                    customServer.equals(LIMUSIC_RELAY_URL, ignoreCase = true) -> 1
+                    else -> 2
+                }
+                SegmentedControl(
+                    options = listOf(
+                        stringResource(R.string.listen_together_relay_nocturne),
+                        stringResource(R.string.listen_together_relay_limusic),
+                        stringResource(R.string.listen_together_relay_custom),
+                    ),
+                    selectedIndex = selectedRelayIndex,
+                    onSelect = { index ->
+                        if (busy) return@SegmentedControl
+                        when (index) {
+                            0 -> if (customServer.isNotBlank()) {
+                                busy = true
+                                scope.launch {
+                                    ListenTogether.setCustomServerUrl("")
+                                    busy = false
+                                    Toast.makeText(context, switchedToDefaultMsg, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            1 -> if (!customServer.equals(LIMUSIC_RELAY_URL, ignoreCase = true)) {
+                                busy = true
+                                scope.launch {
+                                    val resolved = ListenTogether.setCustomServerUrl(LIMUSIC_RELAY_URL)
+                                    busy = false
+                                    val msg = if (resolved is ServerConnectionState.CustomOnline) {
+                                        customConnectedMsg
+                                    } else {
+                                        allOfflineMsg
+                                    }
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            else -> onEditServer()
+                        }
+                    },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
         }
 
         Spacer(Modifier.height(32.dp))
@@ -1008,6 +1054,8 @@ private fun Spinner(modifier: Modifier = Modifier.size(18.dp)) {
         modifier = modifier,
     )
 }
+
+private const val LIMUSIC_RELAY_URL = "https://sync.limusic.app"
 
 private fun elapsed(ms: Long): String {
     val total = (ms / 1000).coerceAtLeast(0)

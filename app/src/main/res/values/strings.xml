@@ -381,7 +381,7 @@
     <string name="liquid_glass_subtitle">Real refracting glass on the floating nav bar. Android 12+ only; uses more GPU.</string>
     <string name="progressive_blur">Progressive Blur</string>
     <string name="glass_performance">Better Performance for Glass</string>
-    <string name="liquid_glass_unavailable">Requires Android 12 or newer</string>
+    <string name="liquid_glass_unavailable">Requires Android 12 or newer; uses regular frosted glass on this device</string>
     <string name="full_screen_cover_art">Full-screen cover art</string>
     <string name="player_theme">Player theme</string>
     <string name="player_theme_default">Default</string>
@@ -396,6 +396,10 @@
     <string name="ui_style_default" translatable="false">Liquid Glass</string>
     <string name="ui_style_m3e" translatable="false">M3 Expressive</string>
     <string name="ui_style_default_subtitle" translatable="false">Frosted glass chrome and monochrome surfaces</string>
+    <string name="ui_style_liquid_glass_android11_note" translatable="false">Liquid Glass requires Android 12 or newer — this device uses regular frosted glass instead</string>
+    <string name="listen_together_relay_nocturne" translatable="false">Nocturne</string>
+    <string name="listen_together_relay_limusic" translatable="false">Limusic</string>
+    <string name="listen_together_relay_custom" translatable="false">Custom</string>
     <string name="ui_style_m3e_subtitle" translatable="false">Material 3 Expressive dynamic colors, pill navigation, and bold shapes</string>
     <string name="home_style" translatable="false">Home screen style</string>
     <string name="home_style_default" translatable="false">Default</string>

@@ -1002,7 +1002,11 @@ fun SettingsScreen(
                 SettingsRow(
                     icon = SfIcons.Apps,
                     title = uiStyleTitle,
-                    subtitle = uiStyle.description(),
+                    subtitle = if (uiStyle == UiStyle.DEFAULT && !liquidGlassSupported) {
+                        stringResource(R.string.ui_style_liquid_glass_android11_note)
+                    } else {
+                        uiStyle.description()
+                    },
                 )
                 SegmentedControl(
                     options = UiStyle.entries.map { it.localizedLabel() },

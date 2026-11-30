@@ -281,7 +281,7 @@ internal fun SquareTransportRow(
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
     ) {
         SquareToggleGlyph(
             icon = Icons.Rounded.Shuffle,
