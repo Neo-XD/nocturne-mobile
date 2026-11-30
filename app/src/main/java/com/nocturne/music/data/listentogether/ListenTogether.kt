@@ -24,6 +24,7 @@ import com.nocturne.music.data.listentogether.limusic.PlaybackActionPayload
 import com.nocturne.music.data.listentogether.limusic.PlaybackActions
 import com.nocturne.music.data.listentogether.limusic.RoomInvite
 import com.nocturne.music.data.listentogether.limusic.SuggestionReceivedPayload
+import com.nocturne.music.data.listentogether.limusic.TrackInfo
 import com.nocturne.music.data.listentogether.limusic.UserJoinedPayload
 import com.nocturne.music.data.listentogether.limusic.UserLeftPayload
 import com.nocturne.music.data.settings.AppSettings
@@ -539,6 +540,9 @@ object ListenTogether {
             _state.update {
                 reduceRoom(it, previous, room, client.serverNow(), autoplay).copy(roundTripMs = openLatencyMs)
             }
+            if (room.isHost && room.suggestions.isNotEmpty()) {
+                handleHostSuggestions(room.suggestions)
+            }
             onConnection(room.connection)
             previous = room
         }
@@ -708,6 +712,54 @@ object ListenTogether {
         session.transferHost(memberId)
     }
 
+    /** Host toggle: when false, Nocturne guests can also control playback. */
+    fun setHostOnlyControl(hostOnly: Boolean) {
+        if (!_state.value.isHost) return
+        val after = _state.updateAndGet { it.copy(hostOnlyControl = hostOnly) }
+        val items = after.queue.items.map { it.toTrackInfo() }
+        send { session.sendQueue(items, queueTitle = "", volume = hostVolume()) }
+    }
+
+    private fun hostVolume(): Float = if (_state.value.hostOnlyControl) 0f else OPEN_CONTROL_VOLUME
+
+    private fun handleHostSuggestions(suggestions: List<PendingSuggestion>) {
+        suggestions.forEach { suggestion ->
+            val track = suggestion.track
+            if (track.id.startsWith(GUEST_CONTROL_PREFIX)) {
+                session.approveSuggestion(suggestion.suggestionId)
+                if (!_state.value.hostOnlyControl) applyGuestControl(track)
+            } else {
+                queueAdd(listOf(track.toPartyTrack()))
+                session.approveSuggestion(suggestion.suggestionId)
+            }
+        }
+    }
+
+    private fun applyGuestControl(ctrl: TrackInfo) {
+        when (ctrl.id.removePrefix(GUEST_CONTROL_PREFIX)) {
+            PlaybackActions.PLAY -> play(ctrl.duration)
+            PlaybackActions.PAUSE -> pause(ctrl.duration)
+            PlaybackActions.SEEK -> seek(ctrl.duration)
+            "track" -> {
+                val videoId = ctrl.album?.takeIf { it.isNotBlank() } ?: return
+                val rawThumb = ctrl.thumbnail.orEmpty()
+                val playing = rawThumb.startsWith("1:")
+                val thumb = rawThumb.drop(2).takeIf { it.isNotBlank() }
+                setTrack(
+                    PartyTrack(videoId = videoId, title = ctrl.title, artist = ctrl.artist, thumbnailUrl = thumb),
+                    positionMs = ctrl.duration,
+                    isPlaying = playing,
+                )
+            }
+            "move" -> {
+                val parts = ctrl.artist.split(":")
+                val from = parts.getOrNull(0)?.toIntOrNull() ?: return
+                val to = parts.getOrNull(1)?.toIntOrNull() ?: return
+                queueMove(from, to, ctrl.album?.takeIf { it.isNotBlank() })
+            }
+        }
+    }
+
     fun clearError() = session.clearError()
 
     // ------------------------------------------------------------ controls --
@@ -722,8 +774,13 @@ object ListenTogether {
     fun seek(positionMs: Long) = transport(PlaybackActions.SEEK, positionMs, playing = null)
 
     private fun transport(action: String, positionMs: Long?, playing: Boolean?) {
-        if (!_state.value.isHost) return
         val position = positionMs ?: partyPositionMs() ?: 0L
+        if (!_state.value.isHost) {
+            if (_state.value.inParty && !_state.value.hostOnlyControl) {
+                session.suggestTracks(listOf(TrackInfo(id = "$GUEST_CONTROL_PREFIX$action", title = "", artist = "", duration = position)))
+            }
+            return
+        }
         val anchor = client.serverNow() ?: 0L
         val after = _state.updateAndGet { s ->
             s.copy(
@@ -737,12 +794,29 @@ object ListenTogether {
             )
         }
         val track = after.playback.track ?: return
-        send { session.sendPlaybackAction(action, track.videoId, position, track.toTrackInfo()) }
+        send { session.sendPlaybackAction(action, track.videoId, position, track.toTrackInfo(), volume = hostVolume()) }
     }
 
     /** Carries the queue on the same frame, so a guest never plays the new track against an old queue. */
     fun setTrack(track: PartyTrack, positionMs: Long = 0, isPlaying: Boolean = true) {
-        if (!_state.value.isHost) return
+        if (!_state.value.isHost) {
+            if (_state.value.inParty && !_state.value.hostOnlyControl) {
+                val encodedThumb = "${if (isPlaying) 1 else 0}:${track.thumbnailUrl.orEmpty()}"
+                session.suggestTracks(
+                    listOf(
+                        TrackInfo(
+                            id = "${GUEST_CONTROL_PREFIX}track",
+                            title = track.title,
+                            artist = track.artist,
+                            album = track.videoId,
+                            duration = positionMs,
+                            thumbnail = encodedThumb,
+                        ),
+                    ),
+                )
+            }
+            return
+        }
         val anchor = client.serverNow() ?: 0L
         val after = _state.updateAndGet { s ->
             val index = s.queue.index.takeIf { s.queue.items.getOrNull(it)?.videoId == track.videoId }
@@ -772,6 +846,7 @@ object ListenTogether {
                 trackInfo = track.toTrackInfo(),
                 queue = queue,
                 playing = isPlaying,
+                volume = hostVolume(),
             )
         }
     }
@@ -782,12 +857,26 @@ object ListenTogether {
     }
 
     fun queueMove(fromIndex: Int, toIndex: Int, videoId: String? = null) {
-        if (!_state.value.isHost) return
+        if (!_state.value.isHost) {
+            if (_state.value.inParty && !_state.value.hostOnlyControl) {
+                session.suggestTracks(
+                    listOf(
+                        TrackInfo(
+                            id = "${GUEST_CONTROL_PREFIX}move",
+                            title = "",
+                            artist = "$fromIndex:$toIndex",
+                            album = videoId.orEmpty(),
+                        ),
+                    ),
+                )
+            }
+            return
+        }
         val moved = movedQueue(_state.value.queue.items, fromIndex, toIndex, videoId) ?: return
         publishQueue { PartyQueue(seq = it.seq + 1, index = indexAfterMove(it.index, fromIndex, toIndex), items = moved) }
     }
 
-    /** Host: straight into the queue. Guest: a suggestion each, for the host to approve. */
+    /** Host: straight into the queue. Guest: sent to the host, which auto-adds it on Nocturne. */
     fun queueAdd(tracks: List<PartyTrack>, playNext: Boolean = false) {
         if (tracks.isEmpty()) return
         if (!_state.value.isHost) {
@@ -806,7 +895,7 @@ object ListenTogether {
             s.copy(queue = q, playback = s.playback.copy(queueSeq = q.seq, queueIndex = q.index))
         }
         val items = after.queue.items.map { it.toTrackInfo() }
-        send { session.sendQueue(items, queueTitle = "") }
+        send { session.sendQueue(items, queueTitle = "", volume = hostVolume()) }
     }
 
     /** The relay has no AutoPlay setting: the host's own switch decides, and only the host supplies. */

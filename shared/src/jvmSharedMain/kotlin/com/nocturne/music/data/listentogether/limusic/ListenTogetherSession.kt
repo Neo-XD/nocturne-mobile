@@ -69,6 +69,8 @@ data class ListenTogetherState(
     val queue: List<TrackInfo> = emptyList(),
     /** Server time the last transport command was captured at; 0 when unknown. */
     val lastActionServerTime: Long = 0L,
+    /** Room volume field echoed by the relay; Nocturne uses 0.5f to signal open guest control. */
+    val volume: Float = 0f,
     /**
      * The code we asked to join and have not heard back about.
      *
@@ -226,6 +228,7 @@ class ListenTogetherSession(
         queueTitle: String = "",
         /** change_track only: whether the new track plays. */
         playing: Boolean? = null,
+        volume: Float = 0f,
     ) = launch {
         client.send(
             MessageTypes.PLAYBACK_ACTION,
@@ -241,6 +244,7 @@ class ListenTogetherSession(
                 // its own next song and the room splits one track later.
                 queue = queue,
                 queueTitle = queueTitle,
+                volume = volume,
                 capturedAtServerTime = client.serverNow() ?: 0L,
             ),
         )
@@ -250,6 +254,7 @@ class ListenTogetherSession(
     fun sendQueue(
         tracks: List<TrackInfo>,
         queueTitle: String,
+        volume: Float = 0f,
     ) = launch {
         client.send(
             MessageTypes.PLAYBACK_ACTION,
@@ -257,6 +262,7 @@ class ListenTogetherSession(
                 action = PlaybackActions.SYNC_QUEUE,
                 queue = tracks,
                 queueTitle = queueTitle,
+                volume = volume,
                 capturedAtServerTime = client.serverNow() ?: 0L,
             ),
         )
@@ -346,6 +352,7 @@ class ListenTogetherSession(
                         currentTrack = p.state?.currentTrack,
                         isPlaying = p.state?.isPlaying ?: false,
                         position = p.state?.position ?: 0L,
+                        volume = p.state?.volume ?: 0f,
                     )
                 }
             }
@@ -443,6 +450,7 @@ class ListenTogetherSession(
                         // command's time, positionAt added the time since then a second time and a
                         // guest resuming from a pause landed that far ahead of the room.
                         lastActionServerTime = p.lastUpdate,
+                        volume = p.volume,
                     )
                 }
             }
@@ -465,6 +473,7 @@ class ListenTogetherSession(
                         // sync_queue carries no time either, so the position above keeps its own.
                         lastActionServerTime =
                             if (p.action == PlaybackActions.SYNC_QUEUE) it.lastActionServerTime else p.capturedAtServerTime,
+                        volume = p.volume,
                     )
                 }
             }
@@ -543,6 +552,7 @@ internal fun ListenTogetherState.resumed(p: ReconnectedPayload): ListenTogetherS
         position = p.state?.position ?: position,
         queue = p.state?.queue?.ifEmpty { null } ?: queue,
         lastActionServerTime = p.state?.lastUpdate ?: lastActionServerTime,
+        volume = p.state?.volume ?: volume,
     )
 
 private fun UserInfo.toMember() =

@@ -73,6 +73,14 @@ fun ConnectionState.toConnection(): ListenTogether.Connection = when (this) {
  * the host's own commands back to it. [serverNow] anchors a position the relay sent without a
  * time, so it still advances from the moment it arrived.
  */
+/** Sentinel volume carried on Limusic playback frames to advertise open guest control to Nocturne peers. */
+internal const val OPEN_CONTROL_VOLUME = 0.5f
+
+/** Prefix for guest-to-host control messages carried over the relay's suggest channel. */
+internal const val GUEST_CONTROL_PREFIX = "__nocturne_ctrl__:"
+
+internal fun isOpenControlVolume(volume: Float): Boolean = volume in 0.49f..0.51f
+
 fun reduceRoom(
     current: ListenTogether.State,
     previous: ListenTogetherState,
@@ -80,17 +88,22 @@ fun reduceRoom(
     serverNow: Long?,
     hostAutoplay: Boolean,
 ): ListenTogether.State {
+    val hostOnly = when {
+        !room.inRoom -> false
+        room.isHost -> if (!previous.inRoom) false else current.hostOnlyControl
+        else -> !isOpenControlVolume(room.volume)
+    }
     val base = current.copy(
         code = room.roomCode,
         you = room.members.firstOrNull { it.userId == room.selfUserId }?.toPartyMember(),
         members = room.members.map { it.toPartyMember() },
-        hostOnlyControl = room.inRoom,
+        hostOnlyControl = hostOnly,
         connection = room.connection.toConnection(),
         clockSynced = room.isConnected,
         error = room.error,
         isHost = room.isHost,
         joinRequests = room.joinRequests,
-        suggestions = room.suggestions,
+        suggestions = room.suggestions.filterNot { it.track.id.startsWith(GUEST_CONTROL_PREFIX) },
         pendingJoinCode = room.pendingJoinCode,
     )
     if (!room.inRoom) {

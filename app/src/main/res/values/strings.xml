@@ -400,6 +400,8 @@
     <string name="listen_together_relay_nocturne" translatable="false">Nocturne</string>
     <string name="listen_together_relay_limusic" translatable="false">Limusic</string>
     <string name="listen_together_relay_custom" translatable="false">Custom</string>
+    <string name="listen_together_anyone_can_control" translatable="false">Anyone can control playback</string>
+    <string name="listen_together_anyone_can_control_subtitle" translatable="false">Let guests play, pause, seek, and change tracks. Everyone can update the queue.</string>
     <string name="ui_style_m3e_subtitle" translatable="false">Material 3 Expressive dynamic colors, pill navigation, and bold shapes</string>
     <string name="home_style" translatable="false">Home screen style</string>
     <string name="home_style_default" translatable="false">Default</string>

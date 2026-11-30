@@ -86,6 +86,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.nocturne.music.R
 import com.nocturne.music.data.listentogether.RoomInviteLink
+import com.nocturne.music.ui.components.IosSwitch
 import com.nocturne.music.data.listentogether.ListenTogether
 import com.nocturne.music.data.listentogether.PartyActivity
 import com.nocturne.music.data.listentogether.PartyMember
@@ -820,6 +821,23 @@ private fun InAParty(
     }
 
     HostRequests(state)
+
+    if (state.isHost) {
+        SettingsGroup {
+            SettingsRow(
+                icon = SfIcons.Tune,
+                title = stringResource(R.string.listen_together_anyone_can_control),
+                subtitle = stringResource(R.string.listen_together_anyone_can_control_subtitle),
+                trailing = {
+                    IosSwitch(
+                        checked = !state.hostOnlyControl,
+                        onCheckedChange = { ListenTogether.setHostOnlyControl(!it) },
+                    )
+                },
+                onClick = { ListenTogether.setHostOnlyControl(!state.hostOnlyControl) },
+            )
+        }
+    }
 
     NowPlayingInTheParty(state)
 

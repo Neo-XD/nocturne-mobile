@@ -119,6 +119,19 @@ class PartyRoomTest {
     }
 
     @Test
+    fun `guest unlocks controls when host advertises open control volume`() {
+        val openRoom = room(host = false).copy(volume = 0.5f)
+        val joinedOpen = step(ListenTogether.State(), ListenTogetherState(), openRoom)
+        assertFalse(joinedOpen.hostOnlyControl)
+        assertFalse(joinedOpen.controlsLocked)
+
+        val lockedRoom = openRoom.copy(volume = 0f)
+        val afterLock = step(joinedOpen, openRoom, lockedRoom)
+        assertTrue(afterLock.hostOnlyControl)
+        assertTrue(afterLock.controlsLocked)
+    }
+
+    @Test
     fun `leaving clears the room but never winds the seqs back`() {
         val first = room()
         val joined = step(ListenTogether.State(), ListenTogetherState(), first)
