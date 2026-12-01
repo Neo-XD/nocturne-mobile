@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -90,6 +91,28 @@ fun DeviceLinkScreen(
     val invalidCodeLabel = stringResource(R.string.device_link_invalid_code)
     val unreachableLabel = stringResource(R.string.device_link_unreachable)
     val unsupportedLabel = stringResource(R.string.device_link_status_unsupported)
+
+    val pendingCode by DeviceLink.pendingLinkCode.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingCode) {
+        val code = pendingCode ?: return@LaunchedEffect
+        DeviceLink.clearPendingLinkCode()
+        claimInput = code
+        if (!claiming) {
+            claiming = true
+            feedback = null
+            when (DeviceLink.pairClaim(code)) {
+                is ClaimResult.Paired -> {
+                    claimInput = ""
+                    pairCode = null
+                    feedback = pairedOkLabel
+                }
+                ClaimResult.InvalidCode -> feedback = invalidCodeLabel
+                ClaimResult.Unsupported -> feedback = unsupportedLabel
+                ClaimResult.Unreachable -> feedback = unreachableLabel
+            }
+            claiming = false
+        }
+    }
 
     val peers = remember(state.users, state.selfId) {
         state.users.filter { it.userId != state.selfId }

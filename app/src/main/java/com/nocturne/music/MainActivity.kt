@@ -410,6 +410,7 @@ class MainActivity : AppCompatActivity() {
         // the request already standing by the time BitChordApp first reads it.
         PlayerDeepLink.consume(intent)
         RoomInviteLink.consume(intent)
+        com.nocturne.music.data.devicelink.DeviceLink.consumeLinkIntent(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
         setContent {
@@ -519,6 +520,7 @@ class MainActivity : AppCompatActivity() {
         setIntent(intent)
         PlayerDeepLink.consume(intent)
         RoomInviteLink.consume(intent)
+        com.nocturne.music.data.devicelink.DeviceLink.consumeLinkIntent(intent)
         MusicLink.consume(intent)
     }
 }
@@ -926,8 +928,19 @@ private fun BitChordApp(
     )
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
     val incomingJamInvite by RoomInviteLink.pending.collectAsStateWithLifecycle()
+    val incomingLinkCode by com.nocturne.music.data.devicelink.DeviceLink.pendingLinkCode.collectAsStateWithLifecycle()
     var activeJamInviteCode by rememberSaveable { mutableStateOf<String?>(null) }
     var activeJamInviteServer by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(incomingLinkCode) {
+        if (incomingLinkCode != null) {
+            dismissPlayer()
+            replayStory = null
+            showReplayShare = false
+            webSession = null
+            navigator.reset(AppRoute.Settings, AppRoute.DeviceLink)
+        }
+    }
 
     // An invite is navigation and an action: reveal the Jam settings page now,
     // then let that page join once an account is available. Keeping the code

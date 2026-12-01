@@ -4219,21 +4219,19 @@ fun NowPlayingScreen(
                         }
                     }
                     if (!hideVolumeBar) {
-                        Spacer(Modifier.height(4.dp + controlSpread / 4))
+                        Spacer(Modifier.height(2.dp))
                         transport()
-                        Spacer(Modifier.height(6.dp + controlSpread / 4))
+                        Spacer(Modifier.height(4.dp))
                         VolumeRow(
                             value = { volume.level.value },
                             onValueChange = onVolumeChange,
                             onValueChangeFinished = onVolumeChangeFinished,
                         )
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(2.dp))
                     } else {
-                        val run = 4.dp + 6.dp + controlSpread / 2 + VOLUME_ROW_HEIGHT / 2
-                        val lift = SCRUBBER_LABEL_LIFT / 2
-                        Spacer(Modifier.height((run / 2 - lift).coerceAtLeast(0.dp)))
+                        Spacer(Modifier.height(2.dp))
                         transport()
-                        Spacer(Modifier.height(run / 2 + lift))
+                        Spacer(Modifier.height(8.dp))
                     }
 
                     if (isSquareStyle) {

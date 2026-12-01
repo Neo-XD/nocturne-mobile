@@ -226,6 +226,19 @@
                     android:host="listen" />
             </intent-filter>
 
+            <!-- Play Anywhere (device link) QR pairing deep links. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="nocturne"
+                    android:host="link" />
+                <data
+                    android:scheme="limusic"
+                    android:host="link" />
+            </intent-filter>
+
             <!--
               Share → BitChord, from YT Music's own share sheet or from
               anywhere a link can be sent. The text is whatever the sending app

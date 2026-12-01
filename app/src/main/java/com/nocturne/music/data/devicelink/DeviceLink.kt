@@ -1,6 +1,7 @@
 package com.nocturne.music.data.devicelink
 
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -99,6 +100,26 @@ object DeviceLink {
 
     private val _takeOverRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
     val takeOverRequests: SharedFlow<Unit> = _takeOverRequests.asSharedFlow()
+
+    private val _pendingLinkCode = MutableStateFlow<String?>(null)
+    val pendingLinkCode: StateFlow<String?> = _pendingLinkCode
+
+    /** Extracts a 6-char pairing code from a `nocturne://link?code=XXXXXX` QR deep link. */
+    fun consumeLinkIntent(intent: Intent?) {
+        val data = intent?.data ?: return
+        val scheme = data.scheme?.lowercase()
+        val host = data.host?.lowercase()
+        if ((scheme == "nocturne" || scheme == "limusic") && host == "link") {
+            val code = normalizePairCode(data.getQueryParameter("code").orEmpty())
+            if (code.length == PAIR_CODE_LENGTH) {
+                _pendingLinkCode.value = code
+            }
+        }
+    }
+
+    fun clearPendingLinkCode() {
+        _pendingLinkCode.value = null
+    }
 
     val isLinked: Boolean
         get() = !authStore?.deviceLinkSecret.isNullOrBlank()
