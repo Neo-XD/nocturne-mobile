@@ -1281,6 +1281,27 @@
     <string name="spotify">Spotify</string>
     <string name="spotify_connect_subtitle">Masuk untuk memuat playlist Anda. Pemutaran memakai YouTube Music.</string>
     <string name="spotify_disconnect">Putuskan</string>
+    <string name="spotify_web_api">Spotify Web API</string>
+    <string name="spotify_web_api_footer">Menggunakan aplikasi Spotify milikmu sendiri untuk playlist dan lagu yang disukai. Memerlukan Spotify Premium.</string>
+    <string name="spotify_web_api_account">Aplikasi Spotify milikmu</string>
+    <string name="spotify_web_api_signed_out">Ketuk untuk masuk dengan Client ID milikmu</string>
+    <string name="spotify_web_api_waiting">Selesaikan proses masuk di browser</string>
+    <string name="spotify_web_api_signed_in_as">Masuk sebagai %1$s</string>
+    <string name="spotify_web_api_sign_out">Keluar dari aplikasi Spotify</string>
+    <string name="spotify_web_api_dialog_title">Masuk dengan aplikasi Spotify milikmu</string>
+    <string name="spotify_web_api_help">Buat aplikasi di developer.spotify.com, tambahkan URI pengalihan di bawah, lalu tambahkan akun Spotify milikmu di User Management. Setelah itu, tempel Client ID aplikasi.</string>
+    <string name="spotify_copy_redirect_uri">Salin URI pengalihan</string>
+    <string name="spotify_client_id">Client ID</string>
+    <string name="spotify_callback_success">Berhasil masuk ke Spotify. Kamu bisa kembali ke Nocturne.</string>
+    <string name="spotify_callback_failure">Proses masuk Spotify tidak selesai. Kembali ke Nocturne dan coba lagi.</string>
+    <string name="spotify_error_denied">Proses masuk dibatalkan di Spotify.</string>
+    <string name="spotify_error_state">Balasan masuk tidak cocok dengan permintaan ini. Coba lagi.</string>
+    <string name="spotify_error_timeout">Waktu masuk habis. Coba lagi.</string>
+    <string name="spotify_error_port">Aplikasi lain sedang menggunakan port 8888. Tutup aplikasi tersebut dan coba lagi.</string>
+    <string name="spotify_error_no_browser">Tidak ada browser yang terpasang untuk membuka halaman masuk Spotify.</string>
+    <string name="spotify_error_not_allowlisted">Spotify menolak akun ini. Tambahkan di User Management pada dasbor aplikasimu.</string>
+    <string name="spotify_error_network">Tidak dapat menghubungi Spotify. Periksa koneksimu dan coba lagi.</string>
+    <string name="spotify_error_rejected">Spotify menolak proses masuk. Periksa Client ID dan pastikan URI pengalihan sudah ditambahkan ke aplikasimu.</string>
     <string name="spotify_empty_playlists">Tidak ada playlist di akun ini</string>
     <string name="spotify_empty_tracks">Playlist ini tidak punya lagu</string>
     <string name="spotify_import_button">Impor</string>
@@ -1464,4 +1485,9 @@
     <string name="device_link_unlink_device">Unlink</string>
     <string name="device_link_unlink_self">Unlink this device</string>
     <string name="device_link_unlink_self_subtitle">Leave the link group and clear saved credentials</string>
+    <string name="spotify_source_ytm">YouTube Music</string>
+    <string name="spotify_new_playlist">New playlist</string>
+    <string name="spotify_rename_playlist">Rename playlist</string>
+    <string name="spotify_playlist_name">Playlist name</string>
+    <string name="spotify_create">Create</string>
 </resources>

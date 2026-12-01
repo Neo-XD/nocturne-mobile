@@ -1304,6 +1304,27 @@
     <string name="spotify">Spotify</string>
     <string name="spotify_connect_subtitle">Melde dich an, um deine Playlists zu laden. Die Wiedergabe nutzt YouTube Music.</string>
     <string name="spotify_disconnect">Trennen</string>
+    <string name="spotify_web_api">Spotify Web API</string>
+    <string name="spotify_web_api_footer">Verwendet deine eigene Spotify-App für Playlists und Lieblingssongs. Erfordert Spotify Premium.</string>
+    <string name="spotify_web_api_account">Deine Spotify-App</string>
+    <string name="spotify_web_api_signed_out">Tippen, um mit deiner Client ID anzumelden</string>
+    <string name="spotify_web_api_waiting">Anmeldung im Browser abschließen</string>
+    <string name="spotify_web_api_signed_in_as">Angemeldet als %1$s</string>
+    <string name="spotify_web_api_sign_out">Von der Spotify-App abmelden</string>
+    <string name="spotify_web_api_dialog_title">Mit deiner Spotify-App anmelden</string>
+    <string name="spotify_web_api_help">Erstelle eine App auf developer.spotify.com, füge die untenstehende Redirect-URI hinzu und trage dein Spotify-Konto unter User Management ein. Füge dann die Client ID der App ein.</string>
+    <string name="spotify_copy_redirect_uri">Redirect-URI kopieren</string>
+    <string name="spotify_client_id">Client ID</string>
+    <string name="spotify_callback_success">Bei Spotify angemeldet. Du kannst zu Nocturne zurückkehren.</string>
+    <string name="spotify_callback_failure">Die Spotify-Anmeldung wurde nicht abgeschlossen. Kehre zu Nocturne zurück und versuche es erneut.</string>
+    <string name="spotify_error_denied">Die Anmeldung wurde bei Spotify abgebrochen.</string>
+    <string name="spotify_error_state">Die Anmeldeantwort passte nicht zu dieser Anfrage. Versuche es erneut.</string>
+    <string name="spotify_error_timeout">Zeitüberschreitung bei der Anmeldung. Versuche es erneut.</string>
+    <string name="spotify_error_port">Eine andere App verwendet Port 8888. Schließe sie und versuche es erneut.</string>
+    <string name="spotify_error_no_browser">Kein Browser installiert, um die Spotify-Anmeldung zu öffnen.</string>
+    <string name="spotify_error_not_allowlisted">Spotify hat dieses Konto abgelehnt. Füge es unter User Management im Dashboard deiner App hinzu.</string>
+    <string name="spotify_error_network">Spotify konnte nicht erreicht werden. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="spotify_error_rejected">Spotify hat die Anmeldung abgelehnt. Prüfe die Client ID und ob die Redirect-URI in deiner App eingetragen ist.</string>
     <string name="spotify_empty_playlists">Keine Playlists auf diesem Konto</string>
     <string name="spotify_empty_tracks">Diese Playlist enthält keine Titel</string>
     <string name="spotify_import_button">Importieren</string>
@@ -1487,4 +1508,9 @@
     <string name="device_link_unlink_device">Unlink</string>
     <string name="device_link_unlink_self">Unlink this device</string>
     <string name="device_link_unlink_self_subtitle">Leave the link group and clear saved credentials</string>
+    <string name="spotify_source_ytm">YouTube Music</string>
+    <string name="spotify_new_playlist">New playlist</string>
+    <string name="spotify_rename_playlist">Rename playlist</string>
+    <string name="spotify_playlist_name">Playlist name</string>
+    <string name="spotify_create">Create</string>
 </resources>

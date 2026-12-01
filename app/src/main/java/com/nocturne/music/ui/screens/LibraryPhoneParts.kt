@@ -1,7 +1,11 @@
 ﻿package com.nocturne.music.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Download
@@ -20,6 +24,8 @@ import com.nocturne.music.sharedui.resources.Res
 import com.nocturne.music.sharedui.resources.spotify_logo
 import com.nocturne.music.data.model.ShelfItem
 import com.nocturne.music.data.settings.AppSettings
+import com.nocturne.music.data.spotify.SpotifyAuth
+import com.nocturne.music.data.spotify.SpotifyAuthState
 import com.nocturne.music.download.Downloads
 import com.nocturne.music.download.SavedCollection
 import com.nocturne.music.ui.components.PAGE_GUTTER
@@ -43,6 +49,8 @@ fun libraryLinks(): List<LibraryLink> {
     val smbShare by AppSettings.smbShare.collectAsStateWithLifecycle()
     val showCacheFolder by AppSettings.showCacheFolder.collectAsStateWithLifecycle()
     val spotifyConnected by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
+    val spotifyAuth by SpotifyAuth.state.collectAsStateWithLifecycle()
+    val hasSpotify = spotifyConnected.isNotBlank() || spotifyAuth is SpotifyAuthState.SignedIn
     fun link(title: String, subtitle: String, browseId: String, icon: ImageVector = deviceFolderIcon(browseId) ?: Icons.Rounded.Cloud) = LibraryLink(
         item = ShelfItem(
             title = title,
@@ -88,7 +96,7 @@ fun libraryLinks(): List<LibraryLink> {
             stringResource(R.string.spotify),
             stringResource(R.string.spotify_library_subtitle),
             SPOTIFY_BROWSE_ID,
-        ).takeIf { spotifyConnected.isNotBlank() }?.copy(logo = Res.drawable.spotify_logo),
+        ).takeIf { hasSpotify }?.copy(logo = Res.drawable.spotify_logo),
     )
 }
 
@@ -161,6 +169,30 @@ fun LibraryReplayEntry(
             onCardClick = onOpenReplay,
             modifier = Modifier.padding(vertical = 6.dp),
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+        )
+    }
+}
+
+/** Source switch at the top of the Library tab: YouTube Music vs Spotify. */
+@Composable
+fun LibrarySourceSwitch(
+    spotifySelected: Boolean,
+    onSelect: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterChip(
+            selected = !spotifySelected,
+            onClick = { onSelect(false) },
+            label = { Text(stringResource(R.string.spotify_source_ytm)) },
+        )
+        FilterChip(
+            selected = spotifySelected,
+            onClick = { onSelect(true) },
+            label = { Text(stringResource(R.string.spotify)) },
         )
     }
 }

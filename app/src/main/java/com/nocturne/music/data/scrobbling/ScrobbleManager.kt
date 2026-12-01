@@ -23,6 +23,8 @@ class ScrobbleManager(
     private var songStarted = false
     var useNowPlaying = true
     var usePrimaryArtistOnly = false
+    /** Checked before scrobbling so a device controlling a remote Play Anywhere player never double-scrobbles. */
+    var isScrobbleAllowed: () -> Boolean = { true }
 
     fun destroy() {
         scrobbleJob?.cancel()
@@ -115,6 +117,7 @@ class ScrobbleManager(
     }
 
     private fun scrobbleSong(song: Song, durationSeconds: Int) {
+        if (!isScrobbleAllowed()) return
         val scrobbleArtist = song.artist.forScrobble()
         scope.launch {
             LastFM
@@ -134,6 +137,7 @@ class ScrobbleManager(
     }
 
     private fun updateNowPlaying(song: Song) {
+        if (!isScrobbleAllowed()) return
         val scrobbleArtist = song.artist.forScrobble()
         scope.launch {
             LastFM

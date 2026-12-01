@@ -1304,6 +1304,27 @@
     <string name="spotify">Spotify</string>
     <string name="spotify_connect_subtitle">अपनी प्लेलिस्ट लाने के लिए साइन इन करें. प्लेबैक YouTube Music से होता है.</string>
     <string name="spotify_disconnect">डिस्कनेक्ट</string>
+    <string name="spotify_web_api">Spotify Web API</string>
+    <string name="spotify_web_api_footer">प्लेलिस्ट और पसंद किए गए गानों के लिए आपके अपने Spotify ऐप का उपयोग करता है। Spotify Premium आवश्यक है।</string>
+    <string name="spotify_web_api_account">आपका Spotify ऐप</string>
+    <string name="spotify_web_api_signed_out">अपने Client ID से साइन इन करने के लिए टैप करें</string>
+    <string name="spotify_web_api_waiting">अपने ब्राउज़र में साइन इन पूरा करें</string>
+    <string name="spotify_web_api_signed_in_as">%1$s के रूप में साइन इन</string>
+    <string name="spotify_web_api_sign_out">Spotify ऐप से साइन आउट करें</string>
+    <string name="spotify_web_api_dialog_title">अपने Spotify ऐप से साइन इन करें</string>
+    <string name="spotify_web_api_help">developer.spotify.com पर एक ऐप बनाएं, नीचे दिया गया रीडायरेक्ट URI जोड़ें और User Management में अपना Spotify खाता जोड़ें। फिर ऐप का Client ID पेस्ट करें।</string>
+    <string name="spotify_copy_redirect_uri">रीडायरेक्ट URI कॉपी करें</string>
+    <string name="spotify_client_id">Client ID</string>
+    <string name="spotify_callback_success">Spotify में साइन इन हो गया। आप Nocturne पर वापस जा सकते हैं।</string>
+    <string name="spotify_callback_failure">Spotify साइन इन पूरा नहीं हुआ। Nocturne पर वापस जाएं और फिर से कोशिश करें।</string>
+    <string name="spotify_error_denied">Spotify पर साइन इन रद्द कर दिया गया।</string>
+    <string name="spotify_error_state">साइन इन उत्तर इस अनुरोध से मेल नहीं खाता। फिर से कोशिश करें।</string>
+    <string name="spotify_error_timeout">साइन इन का समय समाप्त हो गया। फिर से कोशिश करें।</string>
+    <string name="spotify_error_port">कोई अन्य ऐप पोर्ट 8888 का उपयोग कर रहा है। उसे बंद करें और फिर से कोशिश करें।</string>
+    <string name="spotify_error_no_browser">Spotify साइन इन खोलने के लिए कोई ब्राउज़र इंस्टॉल नहीं है।</string>
+    <string name="spotify_error_not_allowlisted">Spotify ने इस खाते को अस्वीकार कर दिया। इसे अपने ऐप के डैशबोर्ड में User Management के अंतर्गत जोड़ें।</string>
+    <string name="spotify_error_network">Spotify तक नहीं पहुंच सका। अपना कनेक्शन जांचें और फिर से कोशिश करें।</string>
+    <string name="spotify_error_rejected">Spotify ने साइन इन अस्वीकार कर दिया। Client ID जांचें और सुनिश्चित करें कि रीडायरेक्ट URI आपके ऐप में जोड़ा गया है।</string>
     <string name="spotify_empty_playlists">इस खाते में कोई प्लेलिस्ट नहीं</string>
     <string name="spotify_empty_tracks">इस प्लेलिस्ट में कोई गाना नहीं</string>
     <string name="spotify_import_button">आयात</string>
@@ -1490,4 +1511,9 @@
     <string name="device_link_unlink_device">Unlink</string>
     <string name="device_link_unlink_self">Unlink this device</string>
     <string name="device_link_unlink_self_subtitle">Leave the link group and clear saved credentials</string>
+    <string name="spotify_source_ytm">YouTube Music</string>
+    <string name="spotify_new_playlist">New playlist</string>
+    <string name="spotify_rename_playlist">Rename playlist</string>
+    <string name="spotify_playlist_name">Playlist name</string>
+    <string name="spotify_create">Create</string>
 </resources>

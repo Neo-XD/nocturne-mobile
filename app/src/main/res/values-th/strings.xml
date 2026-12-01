@@ -1287,6 +1287,27 @@
     <string name="spotify">Spotify</string>
     <string name="spotify_connect_subtitle">ลงชื่อเข้าใช้เพื่อโหลดเพลย์ลิสต์ของคุณ การเล่นใช้ YouTube Music</string>
     <string name="spotify_disconnect">ยกเลิกการเชื่อมต่อ</string>
+    <string name="spotify_web_api">Spotify Web API</string>
+    <string name="spotify_web_api_footer">ใช้แอป Spotify ของคุณเองสำหรับเพลย์ลิสต์และเพลงที่ถูกใจ ต้องใช้ Spotify Premium</string>
+    <string name="spotify_web_api_account">แอป Spotify ของคุณ</string>
+    <string name="spotify_web_api_signed_out">แตะเพื่อลงชื่อเข้าใช้ด้วย Client ID ของคุณ</string>
+    <string name="spotify_web_api_waiting">ลงชื่อเข้าใช้ต่อในเบราว์เซอร์ของคุณ</string>
+    <string name="spotify_web_api_signed_in_as">ลงชื่อเข้าใช้ในชื่อ %1$s</string>
+    <string name="spotify_web_api_sign_out">ออกจากระบบแอป Spotify</string>
+    <string name="spotify_web_api_dialog_title">ลงชื่อเข้าใช้ด้วยแอป Spotify ของคุณ</string>
+    <string name="spotify_web_api_help">สร้างแอปที่ developer.spotify.com เพิ่ม Redirect URI ด้านล่าง และเพิ่มบัญชี Spotify ของคุณใน User Management จากนั้นวาง Client ID ของแอป</string>
+    <string name="spotify_copy_redirect_uri">คัดลอก Redirect URI</string>
+    <string name="spotify_client_id">Client ID</string>
+    <string name="spotify_callback_success">ลงชื่อเข้าใช้ Spotify แล้ว คุณสามารถกลับไปที่ Nocturne ได้</string>
+    <string name="spotify_callback_failure">การลงชื่อเข้าใช้ Spotify ไม่เสร็จสมบูรณ์ กลับไปที่ Nocturne แล้วลองอีกครั้ง</string>
+    <string name="spotify_error_denied">ยกเลิกการลงชื่อเข้าใช้บน Spotify แล้ว</string>
+    <string name="spotify_error_state">การตอบกลับการลงชื่อเข้าใช้ไม่ตรงกับคำขอนี้ ลองอีกครั้ง</string>
+    <string name="spotify_error_timeout">หมดเวลาการลงชื่อเข้าใช้ ลองอีกครั้ง</string>
+    <string name="spotify_error_port">แอปอื่นกำลังใช้พอร์ต 8888 ปิดแอปนั้นแล้วลองอีกครั้ง</string>
+    <string name="spotify_error_no_browser">ไม่ได้ติดตั้งเบราว์เซอร์เพื่อเปิดหน้าลงชื่อเข้าใช้ Spotify</string>
+    <string name="spotify_error_not_allowlisted">Spotify ปฏิเสธบัญชีนี้ โปรดเพิ่มบัญชีใน User Management ที่แดชบอร์ดของแอปคุณ</string>
+    <string name="spotify_error_network">ไม่สามารถเชื่อมต่อ Spotify ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
+    <string name="spotify_error_rejected">Spotify ปฏิเสธการลงชื่อเข้าใช้ ตรวจสอบ Client ID และตรวจสอบว่าได้เพิ่ม Redirect URI ในแอปของคุณแล้ว</string>
     <string name="spotify_empty_playlists">ไม่มีเพลย์ลิสต์ในบัญชีนี้</string>
     <string name="spotify_empty_tracks">เพลย์ลิสต์นี้ไม่มีเพลง</string>
     <string name="spotify_import_button">นำเข้า</string>
@@ -1470,4 +1491,9 @@
     <string name="device_link_unlink_device">Unlink</string>
     <string name="device_link_unlink_self">Unlink this device</string>
     <string name="device_link_unlink_self_subtitle">Leave the link group and clear saved credentials</string>
+    <string name="spotify_source_ytm">YouTube Music</string>
+    <string name="spotify_new_playlist">New playlist</string>
+    <string name="spotify_rename_playlist">Rename playlist</string>
+    <string name="spotify_playlist_name">Playlist name</string>
+    <string name="spotify_create">Create</string>
 </resources>

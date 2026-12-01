@@ -181,7 +181,7 @@ object AppSettings {
 
     private lateinit var prefs: SharedPreferences
 
-    /** Only for the Discord, WebDAV and SMB secrets — everything else on here is plain prefs. */
+    /** Only for the Discord, Spotify cookie, WebDAV and SMB secrets — everything else is plain prefs. */
     private lateinit var authStore: AuthStore
 
     /**
@@ -1119,7 +1119,8 @@ object AppSettings {
         listenBrainzEnabled.value = prefs.getBoolean(KEY_LISTENBRAINZ_ENABLED, false)
         listenBrainzToken.value = prefs.getString(KEY_LISTENBRAINZ_TOKEN, "").orEmpty()
         listenBrainzPrimaryArtistOnly.value = prefs.getBoolean(KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY, false)
-        spotifySpdcToken.value = prefs.getString(KEY_SPOTIFY_SPDC_TOKEN, "").orEmpty()
+        migrateSpotifyCookie()
+        spotifySpdcToken.value = authStore.spotifySpdc.orEmpty()
         spotifyScrobbleEnabled.value = prefs.getBoolean(KEY_SPOTIFY_SCROBBLE_ENABLED, false)
         replayGenres.value = prefs.getBoolean(KEY_REPLAY_GENRES, true)
         filterNonMusicAudio.value = prefs.getBoolean(KEY_FILTER_NON_MUSIC_AUDIO, true)
@@ -1204,6 +1205,16 @@ object AppSettings {
             .putString(KEY_QUALITY_CELLULAR, legacy)
             .remove(KEY_QUALITY_LEGACY)
             .apply()
+    }
+
+    // Plain prefs are backed up; the cookie is a full account session.
+    private fun migrateSpotifyCookie() {
+        if (!prefs.contains(KEY_SPOTIFY_SPDC_TOKEN)) return
+        val legacy = prefs.getString(KEY_SPOTIFY_SPDC_TOKEN, null)
+        if (!legacy.isNullOrBlank() && authStore.spotifySpdc.isNullOrBlank()) {
+            authStore.spotifySpdc = legacy
+        }
+        prefs.edit().remove(KEY_SPOTIFY_SPDC_TOKEN).apply()
     }
 
     private fun readQuality(key: String): AudioQuality {
@@ -1823,7 +1834,7 @@ object AppSettings {
 
     fun setSpotifySpdcToken(value: String) {
         spotifySpdcToken.value = value
-        prefs.edit().putString(KEY_SPOTIFY_SPDC_TOKEN, value).apply()
+        authStore.spotifySpdc = value.ifEmpty { null }
         SpotifyToken.invalidate()
     }
 

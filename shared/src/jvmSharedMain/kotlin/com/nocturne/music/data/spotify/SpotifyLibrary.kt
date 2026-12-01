@@ -38,6 +38,7 @@ data class SpotifyTrack(
     val album: String?,
     val durationMs: Int,
     val imageUrl: String?,
+    val isrc: String? = null,
 )
 
 object SpotifyLibrary {
@@ -56,6 +57,10 @@ object SpotifyLibrary {
     @Volatile
     var auth: Auth? = null
 
+    /** Optional OAuth PKCE bearer provider; preferred over sp_dc when signed in via Spotify Web API. */
+    @Volatile
+    var oauthToken: (suspend () -> String?)? = null
+
     private const val GQL = "https://api-partner.spotify.com/pathfinder/v2/query"
     private const val LIBRARY = "973e511ca44261fda7eebac8b653155e7caee3675abb4fb110cc1b8c78b091c3"
     private const val PLAYLIST = "346811f856fb0b7e4f6c59f8ebea78dd081c6e2fb01b77c954b26259d5fc6763"
@@ -73,6 +78,8 @@ object SpotifyLibrary {
 
     /** Every playlist in the library, however many pages it takes. */
     suspend fun playlists(): List<SpotifyPlaylist> = withContext(Dispatchers.IO) {
+        val bearer = oauthToken?.invoke()?.takeIf { it.isNotBlank() }
+        if (bearer != null) return@withContext SpotifyWebApi.playlists(bearer)
         val headers = authHeaders()
         val collected = mutableListOf<SpotifyPlaylist>()
         var offset = 0
@@ -96,6 +103,8 @@ object SpotifyLibrary {
         playlistId: String,
         onPage: (List<SpotifyTrack>) -> Unit = {},
     ): List<SpotifyTrack> = withContext(Dispatchers.IO) {
+        val bearer = oauthToken?.invoke()?.takeIf { it.isNotBlank() }
+        if (bearer != null) return@withContext SpotifyWebApi.tracks(bearer, playlistId, onPage)
         val headers = authHeaders()
         val collected = mutableListOf<SpotifyTrack>()
         var offset = 0
@@ -112,6 +121,39 @@ object SpotifyLibrary {
         }
         collected
     }
+
+    suspend fun createPlaylist(
+        name: String,
+        description: String = "",
+        isPublic: Boolean = false,
+    ): SpotifyPlaylist {
+        val bearer = requireOAuthToken()
+        return SpotifyWebApi.createPlaylist(bearer, name, description, isPublic)
+    }
+
+    suspend fun renamePlaylist(playlistId: String, name: String) {
+        val bearer = requireOAuthToken()
+        SpotifyWebApi.renamePlaylist(bearer, playlistId, name)
+    }
+
+    suspend fun addTracks(playlistId: String, trackIds: List<String>) {
+        val bearer = requireOAuthToken()
+        SpotifyWebApi.addTracks(bearer, playlistId, trackIds)
+    }
+
+    suspend fun removeTracks(playlistId: String, trackIds: List<String>) {
+        val bearer = requireOAuthToken()
+        SpotifyWebApi.removeTracks(bearer, playlistId, trackIds)
+    }
+
+    suspend fun reorderTrack(playlistId: String, rangeStart: Int, insertBefore: Int) {
+        val bearer = requireOAuthToken()
+        SpotifyWebApi.reorderTrack(bearer, playlistId, rangeStart, insertBefore)
+    }
+
+    private suspend fun requireOAuthToken(): String =
+        oauthToken?.invoke()?.takeIf { it.isNotBlank() }
+            ?: error("Sign in with Spotify Web API to edit playlists")
 
     private fun playlistPage(headers: Map<String, String>, offset: Int): Triple<List<SpotifyPlaylist>, Int, Int> {
         val variables = buildJsonObject {
@@ -155,6 +197,8 @@ object SpotifyLibrary {
      */
     suspend fun cover(playlistId: String): String? = withContext(Dispatchers.IO) {
         if (playlistId == LIKED_ID) return@withContext LIKED_COVER
+        val bearer = oauthToken?.invoke()?.takeIf { it.isNotBlank() }
+        if (bearer != null) return@withContext SpotifyWebApi.cover(bearer, playlistId)
         val variables = buildJsonObject {
             put("uri", "spotify:playlist:$playlistId")
             put("offset", 0)
