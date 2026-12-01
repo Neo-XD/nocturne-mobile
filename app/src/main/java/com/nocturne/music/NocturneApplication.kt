@@ -33,6 +33,7 @@ import com.nocturne.music.playback.BoundedContextPersistence
 import com.nocturne.music.playback.OriginalVersion
 import com.nocturne.music.data.innertube.Innertube
 import com.nocturne.music.data.innertube.AndroidStreamHooks
+import com.nocturne.music.data.devicelink.DeviceLink
 import com.nocturne.music.data.listentogether.ListenTogether
 import com.nocturne.music.data.scrobbling.LastFM
 import com.nocturne.music.data.settings.AppSettings
@@ -153,6 +154,7 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
         // and the clock offset are not restored — both are re-established on
         // the next connect, which is the only way to be sure they are current.
         ListenTogether.init(this)
+        DeviceLink.init(this, authStore)
         SearchHistory.init(this)
         LastPlayed.init(this)
         BoundedContextPersistence.init(this)

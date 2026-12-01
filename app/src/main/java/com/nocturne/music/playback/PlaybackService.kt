@@ -776,6 +776,7 @@ class PlaybackService : MediaLibraryService() {
      * being backgrounded and the screen going off — see [PartySync].
      */
     private var partySync: PartySync? = null
+    private var deviceLinkSync: DeviceLinkSync? = null
 
     /** Commands exposed as the secondary buttons on the media notification. */
     private val boundedContextCommand = SessionCommand(ACTION_START_BOUNDED_CONTEXT, Bundle.EMPTY)
@@ -1031,6 +1032,7 @@ class PlaybackService : MediaLibraryService() {
             // there; publishing is debounced, so being told twice costs nothing.
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                 partySync?.onLocalIntent()
+                deviceLinkSync?.onLocalIntent()
             }
             autoplayLoadJob?.cancel()
             autoplayLoadJob = null
@@ -1814,6 +1816,7 @@ class PlaybackService : MediaLibraryService() {
         // After the player exists and before the session is built: the
         // session's wrapper reports the user's actions to it.
         partySync = PartySync(scope) { player }.also { it.start() }
+        deviceLinkSync = DeviceLinkSync(scope) { player }.also { it.start() }
         // AutoPlay has one shared supplier in a party. The host supplies it
         // while connected; if they disappear, the lowest stable connected member
         // ID takes over. That election is deterministic on every phone, so two
@@ -1876,7 +1879,10 @@ class PlaybackService : MediaLibraryService() {
     private fun newSessionPlayer(player: Player, crossfade: CrossfadeController) = SessionPlayer(
         player,
         crossfade,
-        onUserIntent = { partySync?.onLocalIntent() },
+        onUserIntent = {
+            partySync?.onLocalIntent()
+            deviceLinkSync?.onLocalIntent()
+        },
         deferPlayToParty = { partySync?.shouldDeferPlay() == true },
         lockedTransport = { playing -> partySync?.onLockedTransport(playing) == true },
         cast = speakers,

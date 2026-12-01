@@ -2,6 +2,7 @@
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 
 /**
  * Encrypted-at-rest storage for credentials.
@@ -102,6 +103,28 @@ class AuthStore(context: Context) {
     var discordToken: String?
         get() = prefs.getString(KEY_DISCORD_TOKEN, null)
         set(value) = prefs.edit().putString(KEY_DISCORD_TOKEN, value).apply()
+
+    var deviceLinkSecret: String?
+        get() = prefs.getString(KEY_DEVICE_LINK_SECRET, null)
+        set(value) = prefs.edit { putString(KEY_DEVICE_LINK_SECRET, value) }
+
+    var deviceLinkServer: String?
+        get() = prefs.getString(KEY_DEVICE_LINK_SERVER, null)
+        set(value) = prefs.edit { putString(KEY_DEVICE_LINK_SERVER, value) }
+
+    var deviceLinkDeviceId: String?
+        get() = prefs.getString(KEY_DEVICE_LINK_DEVICE_ID, null)
+        set(value) = prefs.edit { putString(KEY_DEVICE_LINK_DEVICE_ID, value) }
+
+    var deviceLinkDeviceName: String?
+        get() = prefs.getString(KEY_DEVICE_LINK_DEVICE_NAME, null)
+        set(value) = prefs.edit { putString(KEY_DEVICE_LINK_DEVICE_NAME, value) }
+
+    /** Clears link credentials while keeping the device id and display name for future pairing. */
+    fun clearDeviceLink() = prefs.edit {
+        remove(KEY_DEVICE_LINK_SECRET)
+        remove(KEY_DEVICE_LINK_SERVER)
+    }
 
     /**
      * The WebDAV server password. Encrypted like every other credential here:
@@ -228,6 +251,10 @@ class AuthStore(context: Context) {
         private const val KEY_CHANNEL_NAME = "channel_name"
         private const val KEY_CHANNEL_AUTH_USER = "channel_auth_user"
         private const val KEY_DISCORD_TOKEN = "discord_token"
+        private const val KEY_DEVICE_LINK_SECRET = "device_link_secret"
+        private const val KEY_DEVICE_LINK_SERVER = "device_link_server"
+        private const val KEY_DEVICE_LINK_DEVICE_ID = "device_link_device_id"
+        private const val KEY_DEVICE_LINK_DEVICE_NAME = "device_link_device_name"
         private const val KEY_WEBDAV_PASSWORD = "webdav_password"
         private const val KEY_SMB_PASSWORD = "smb_password"
     }
