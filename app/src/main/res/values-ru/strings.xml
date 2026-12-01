@@ -1510,4 +1510,9 @@
     <string name="bit_perfect_status_inexact">%1$s · неточно: этот источник не является PCM без потерь</string>
     <string name="bit_perfect_status_waiting">Ожидание трека без потерь на поддерживаемом выходе</string>
     <string name="bit_perfect_status_unavailable">Недоступно для этого трека (%1$s)</string>
+    <string name="spotify_source_ytm">YouTube Music</string>
+    <string name="spotify_new_playlist">New playlist</string>
+    <string name="spotify_rename_playlist">Rename playlist</string>
+    <string name="spotify_playlist_name">Playlist name</string>
+    <string name="spotify_create">Create</string>
 </resources>

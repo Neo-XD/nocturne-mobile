@@ -155,26 +155,47 @@ object SpotifyImporter {
             Pair(playlistTitle, tracks)
         }
 
+    /** Optional per-track override lookup installed by the app; checked before searching YT Music. */
+    @Volatile
+    var overrideLookup: ((spotifyTrackId: String) -> Song?)? = null
+
     /**
-     * The YouTube Music song that is [track], or null if there is none: the
-     * best candidate by title, artist, length and album, and failing that the
-     * search's first hit.
+     * The YouTube Music song that is [track], or null if there is none:
+     * 1) remembered user override, 2) ISRC search when available, 3) title/artist/duration/album scoring.
      */
-    suspend fun matchTrack(track: SpotifyTrack): Song? {
+    suspend fun matchTrack(track: SpotifyTrack): Song? =
+        matchTrackWith(
+            track = track,
+            override = { overrideLookup?.invoke(it) },
+            searchSongs = { query ->
+                YtMusicRepository.search(query, SearchFilter.SONGS).getOrNull()
+                    ?.filterIsInstance<SearchResult.Track>()
+                    ?.map { it.song }
+                    .orEmpty()
+            },
+        )
+
+    internal suspend fun matchTrackWith(
+        track: SpotifyTrack,
+        override: (String) -> Song? = { null },
+        searchSongs: suspend (String) -> List<Song>,
+    ): Song? {
+        override(track.id)?.let { return it }
+        val target = TrackMatcher.Target(
+            title = track.title,
+            artist = track.artist,
+            durationSec = track.durationMs.takeIf { it > 0 }?.div(1000),
+            album = track.album,
+        )
+        val isrc = track.isrc?.trim()?.takeIf { it.isNotBlank() }
+        if (isrc != null) {
+            val isrcHits = searchSongs(isrc)
+            val isrcMatch = TrackMatcher.best(isrcHits, target) ?: isrcHits.singleOrNull()
+            if (isrcMatch != null) return isrcMatch
+        }
         val query = listOf(track.title, track.artist).filter { it.isNotBlank() }.joinToString(" ")
-        val candidates = YtMusicRepository.search(query, SearchFilter.SONGS).getOrNull()
-            ?.filterIsInstance<SearchResult.Track>()
-            ?.map { it.song }
-            .orEmpty()
-        return TrackMatcher.best(
-            candidates,
-            TrackMatcher.Target(
-                title = track.title,
-                artist = track.artist,
-                durationSec = track.durationMs.takeIf { it > 0 }?.div(1000),
-                album = track.album,
-            ),
-        ) ?: candidates.firstOrNull()
+        val candidates = searchSongs(query)
+        return TrackMatcher.best(candidates, target) ?: candidates.firstOrNull()
     }
 
     /** Tracks the embed page lists before it cuts off. */

@@ -184,6 +184,7 @@ import com.nocturne.music.ui.screens.DiscordScreen
 import com.nocturne.music.ui.screens.EqualizerScreen
 import com.nocturne.music.ui.screens.HistoryScreen
 import com.nocturne.music.ui.screens.LibraryReplayEntry
+import com.nocturne.music.ui.screens.LibrarySourceSwitch
 import com.nocturne.music.ui.screens.libraryDeviceItems
 import com.nocturne.music.ui.screens.SPOTIFY_BROWSE_ID
 import com.nocturne.music.ui.screens.libraryLinks
@@ -3882,29 +3883,58 @@ private fun BitChordApp(
                                     )
                                 },
                             )
-                            TAB_LIBRARY -> LibraryScreen(
-                                signedIn = signedIn,
-                                state = libraryState,
-                                listState = libraryListState,
-                                onShelfItemClick = onLibraryItemClick,
-                                // Every shelf here has a menu behind it now — the account's
-                                // own playlists get rename and delete on top of what a saved
-                                // album or a Liked Music card gets. Holding an artist still
-                                // does nothing; see [onBrowseLongPress].
-                                onShelfItemLongPress = onBrowseLongPress,
-                                onNewPlaylist = { creatingPlaylist = true },
-                                onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
-                                onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
-                                replay = {},
-                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
-                                onRetry = viewModel::loadLibrary,
-                                refreshing = MainViewModel.Feed.LIBRARY in refreshing,
-                                onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
-                                pullState = libraryPull,
-                                contentPadding = listPadding,
-                                links = libraryLinks(),
-                                deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
-                            )
+                            TAB_LIBRARY -> {
+                                var librarySpotifySource by rememberSaveable { mutableStateOf(false) }
+                                val spotifyLabel = stringResource(R.string.spotify)
+                                if (librarySpotifySource) {
+                                    SpotifyLibraryScreen(
+                                        onOpenPlaylist = { playlist ->
+                                            viewModel.openDetail(
+                                                browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+                                                title = playlist.name,
+                                                subtitle = playlist.owner ?: spotifyLabel,
+                                                thumbnailUrl = playlist.imageUrl,
+                                                type = BrowseType.PLAYLIST,
+                                            )
+                                        },
+                                        onOpenLogin = { navigator.push(AppRoute.AccountScrobbling) },
+                                        onOpenTokenSetup = { showSpotifyCanvasAuth = true },
+                                        contentPadding = listPadding,
+                                        topSlot = {
+                                            LibrarySourceSwitch(
+                                                spotifySelected = true,
+                                                onSelect = { librarySpotifySource = it },
+                                            )
+                                        },
+                                    )
+                                } else {
+                                    LibraryScreen(
+                                        signedIn = signedIn,
+                                        state = libraryState,
+                                        listState = libraryListState,
+                                        onShelfItemClick = onLibraryItemClick,
+                                        onShelfItemLongPress = onBrowseLongPress,
+                                        onNewPlaylist = { creatingPlaylist = true },
+                                        onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
+                                        onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
+                                        replay = {},
+                                        onSignIn = { webSession = WebSessionMode.SIGN_IN },
+                                        onRetry = viewModel::loadLibrary,
+                                        refreshing = MainViewModel.Feed.LIBRARY in refreshing,
+                                        onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
+                                        pullState = libraryPull,
+                                        contentPadding = listPadding,
+                                        links = libraryLinks(),
+                                        deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
+                                        sourceSwitch = {
+                                            LibrarySourceSwitch(
+                                                spotifySelected = false,
+                                                onSelect = { librarySpotifySource = it },
+                                            )
+                                        },
+                                    )
+                                }
+                            }
                             TAB_YOU -> YouScreen(
                                 account = account,
                                 signedIn = signedIn,

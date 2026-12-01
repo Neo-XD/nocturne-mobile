@@ -1417,4 +1417,9 @@
     <string name="bit_perfect_status_inexact">%1$s · non esatto: questa sorgente non è PCM lossless</string>
     <string name="bit_perfect_status_waiting">In attesa di un brano lossless su un\'uscita supportata</string>
     <string name="bit_perfect_status_unavailable">Non disponibile per questo brano (%1$s)</string>
+    <string name="spotify_source_ytm">YouTube Music</string>
+    <string name="spotify_new_playlist">New playlist</string>
+    <string name="spotify_rename_playlist">Rename playlist</string>
+    <string name="spotify_playlist_name">Playlist name</string>
+    <string name="spotify_create">Create</string>
 </resources>

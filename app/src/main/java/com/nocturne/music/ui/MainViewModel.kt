@@ -2950,6 +2950,74 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Remembers a manual YT Music match override for a Spotify track and updates any open page. */
+    fun overrideSpotifyMatch(browseId: String, spotifyTrackId: String, index: Int, replacement: Song) {
+        com.nocturne.music.data.spotify.SpotifyMatchOverrides.set(spotifyTrackId, replacement)
+        _detailStack.value = _detailStack.value.map { page ->
+            val list = (page.songs as? UiState.Success<List<Song>>)?.data
+            if (page.browseId == browseId && list != null && index in list.indices) {
+                page.copy(songs = UiState.Success(list.toMutableList().also { it[index] = replacement }))
+            } else page
+        }
+    }
+
+    /** Edits a Spotify playlist via the official Web API (add, remove, or reorder). */
+    fun addToSpotifyPlaylist(playlistId: String, spotifyTrackIds: List<String>, onDone: (Result<Unit>) -> Unit = {}) {
+        viewModelScope.launch {
+            onDone(runCatching { SpotifyLibrary.addTracks(playlistId, spotifyTrackIds) })
+        }
+    }
+
+    fun removeFromSpotifyPlaylist(
+        browseId: String,
+        playlistId: String,
+        spotifyTrackId: String,
+        index: Int,
+        onDone: (Result<Unit>) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            val res = runCatching { SpotifyLibrary.removeTracks(playlistId, listOf(spotifyTrackId)) }
+            if (res.isSuccess) {
+                _detailStack.value = _detailStack.value.map { page ->
+                    val list = (page.songs as? UiState.Success<List<Song>>)?.data
+                    if (page.browseId == browseId && list != null && index in list.indices) {
+                        page.copy(songs = UiState.Success(list.toMutableList().also { it.removeAt(index) }))
+                    } else page
+                }
+            }
+            onDone(res)
+        }
+    }
+
+    fun reorderSpotifyPlaylist(
+        browseId: String,
+        playlistId: String,
+        from: Int,
+        to: Int,
+        onDone: (Result<Unit>) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            val insertBefore = if (to > from) to + 1 else to
+            val res = runCatching { SpotifyLibrary.reorderTrack(playlistId, from, insertBefore) }
+            if (res.isSuccess) {
+                _detailStack.value = _detailStack.value.map { page ->
+                    val list = (page.songs as? UiState.Success<List<Song>>)?.data
+                    if (page.browseId == browseId && list != null && from in list.indices && to in list.indices) {
+                        page.copy(
+                            songs = UiState.Success(
+                                list.toMutableList().also { items ->
+                                    val moved = items.removeAt(from)
+                                    items.add(to, moved)
+                                },
+                            ),
+                        )
+                    } else page
+                }
+            }
+            onDone(res)
+        }
+    }
+
     private fun SpotifyTrack.asPendingSong() = Song(
         videoId = SPOTIFY_PENDING_PREFIX + id,
         title = title,
