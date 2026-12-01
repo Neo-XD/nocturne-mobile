@@ -7559,7 +7559,7 @@ class PlaybackService : MediaLibraryService() {
                 manager.scrobbleDelaySeconds = snapshot.delaySeconds
                 manager.useNowPlaying = snapshot.nowPlaying
                 manager.usePrimaryArtistOnly = snapshot.primaryArtistOnly
-
+                manager.isScrobbleAllowed = { !deviceLinkSpeaker.active }
                 player?.let { exoPlayer ->
                     if (exoPlayer.isPlaying) {
                         manager.onPlayerStateChanged(
@@ -7795,7 +7795,7 @@ class PlaybackService : MediaLibraryService() {
     private fun submitListenBrainzFinished(song: Song, startMs: Long, durationMs: Long?) {
         val lbEnabled = AppSettings.scrobblingAvailable && AppSettings.listenBrainzEnabled.value
         val lbToken = AppSettings.listenBrainzToken.value
-        if (!lbEnabled || lbToken.isBlank()) return
+        if (!lbEnabled || lbToken.isBlank() || deviceLinkSpeaker.active) return
         val endMs = System.currentTimeMillis()
         scope.launch {
             ListenBrainzManager.submitFinished(lbToken, song, startMs, endMs, durationMs, AppSettings.listenBrainzPrimaryArtistOnly.value)
@@ -7806,7 +7806,7 @@ class PlaybackService : MediaLibraryService() {
     private fun submitListenBrainzPlayingNow(song: Song, positionMs: Long, durationMs: Long?) {
         val lbEnabled = AppSettings.scrobblingAvailable && AppSettings.listenBrainzEnabled.value
         val lbToken = AppSettings.listenBrainzToken.value
-        if (!lbEnabled || lbToken.isBlank()) return
+        if (!lbEnabled || lbToken.isBlank() || deviceLinkSpeaker.active) return
         scope.launch {
             ListenBrainzManager.submitPlayingNow(lbToken, song, positionMs, durationMs, AppSettings.listenBrainzPrimaryArtistOnly.value)
         }
