@@ -1,5 +1,7 @@
 # BitChord — Listen Together
 
+> **Deprecated:** Nocturne Mobile and Desktop now use the Limusic Rust relay (`limusic-sync`, default `wss://nocturne-relay.onrender.com/ws`). This Go relay remains in the repository and deployed during the grace period for older app versions and will be removed once the cut-over completes.
+
 The party server behind **Listen together**: create a six-character code, share
 it, and up to five signed-in devices listen to the same thing at the same time.
 Anyone in the party can control the music.

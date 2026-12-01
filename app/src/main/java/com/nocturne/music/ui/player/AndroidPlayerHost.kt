@@ -17,7 +17,11 @@ import androidx.compose.ui.graphics.Shape
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nocturne.music.data.canvas.CanvasArtwork
 import com.nocturne.music.data.canvas.CanvasRepository
+import com.nocturne.music.data.devicelink.DeviceLink
 import com.nocturne.music.data.listentogether.ListenTogether
+import com.nocturne.music.data.listentogether.limusic.LinkConnection
+import com.nocturne.music.data.listentogether.limusic.LinkState
+import com.nocturne.music.playback.isRemoteDeviceActive
 import com.nocturne.music.data.lyrics.LyricLine
 import com.nocturne.music.data.lyrics.LyricsTranslation
 import com.nocturne.music.data.model.Song
@@ -145,10 +149,14 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         val outputs = rememberAndroidAudioOutputs()
         val cast by CastController.state.collectAsStateWithLifecycle()
         val watch by WearBridge.watchOutput.collectAsStateWithLifecycle()
-        val sync by nocturneSync.collectAsStateWithLifecycle()
-        // While a receiver or PC is the speaker no output of this phone is the one
-        // playing, so none of them is lit; the Cast, watch, or Nocturne PC row is.
-        return if (cast.casting || watch.active || sync.active) outputs.map { it.copy(isActive = false) } else outputs
+        val link by deviceLink.collectAsStateWithLifecycle()
+        // While a receiver or remote device is the speaker no output of this phone is
+        // playing, so none of them is lit; the remote row is.
+        return if (cast.casting || watch.active || link.remoteActive) {
+            outputs.map { it.copy(isActive = false) }
+        } else {
+            outputs
+        }
     }
 
     @Composable
@@ -160,8 +168,8 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         if (CastController.state.value.casting) CastController.disconnect(resumeHere = true)
         AudioRouting.select(id)
         WearBridge.leaveWatchOutput()
-        if (com.nocturne.music.sync.NocturneSyncManager.playbackTarget.value == com.nocturne.music.sync.NocturnePlaybackTarget.REMOTE_PC) {
-            com.nocturne.music.sync.NocturneSyncManager.requestTransferToPhone()
+        if (DeviceLink.state.value.isRemoteDeviceActive()) {
+            DeviceLink.continueHere()
         }
     }
 
@@ -171,41 +179,15 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
             .stateIn(scope, SharingStarted.Eagerly, WatchOutputUi())
     }
 
-    override val nocturneSync: StateFlow<NocturneSyncUi> by lazy {
-        combine(
-            com.nocturne.music.sync.NocturneSyncManager.connectionState,
-            com.nocturne.music.sync.NocturneSyncManager.statusMessage,
-            com.nocturne.music.sync.NocturneSyncManager.playbackTarget,
-            com.nocturne.music.sync.NocturneSyncManager.activeConnectedDevice,
-        ) { conn, status, target, dev ->
-            val isConnected = conn == com.nocturne.music.sync.NocturneSyncState.CONNECTED
-            val isActive = isConnected && target == com.nocturne.music.sync.NocturnePlaybackTarget.REMOTE_PC
-            val name = dev?.name ?: com.nocturne.music.sync.NocturneSyncManager.discoveredDevice.value?.substringBefore(" (")?.ifBlank { null } ?: "Nocturne PC"
-            NocturneSyncUi(
-                connected = isConnected,
-                hostName = name,
-                active = isActive,
-                status = status,
-            )
-        }.stateIn(scope, SharingStarted.Eagerly, NocturneSyncUi())
+    override val deviceLink: StateFlow<DeviceLinkUi> by lazy {
+        DeviceLink.state
+            .map { it.toDeviceLinkUi(linked = DeviceLink.isLinked) }
+            .stateIn(scope, SharingStarted.Eagerly, DeviceLink.state.value.toDeviceLinkUi(linked = DeviceLink.isLinked))
     }
 
-    override fun toggleNocturneSync() {
-        if (com.nocturne.music.sync.NocturneSyncManager.connectionState.value == com.nocturne.music.sync.NocturneSyncState.CONNECTED) {
-            if (com.nocturne.music.sync.NocturneSyncManager.playbackTarget.value == com.nocturne.music.sync.NocturnePlaybackTarget.REMOTE_PC) {
-                com.nocturne.music.sync.NocturneSyncManager.requestTransferToPhone()
-            } else {
-                com.nocturne.music.sync.NocturneSyncManager.requestTransferToDesktop()
-            }
-        } else {
-            val mostRecent = com.nocturne.music.sync.NocturneSyncManager.savedDevices.value.maxByOrNull { it.lastConnectedMs }
-            if (mostRecent != null) {
-                com.nocturne.music.sync.NocturneSyncManager.connectToSaved(mostRecent)
-            } else {
-                com.nocturne.music.sync.NocturneSyncManager.startConnect()
-            }
-        }
-    }
+    override fun playOnLinkedDevice(deviceId: String) = DeviceLink.playOn(deviceId)
+
+    override fun continuePlaybackHere() = DeviceLink.continueHere()
 
     override fun refreshWatchOutput() = WearBridge.refreshWatchOutput(app)
 
@@ -410,4 +392,31 @@ private class BackdropPlayerFrost(private val backdrop: SnapshotBackdrop) : Play
     override fun release() = backdrop.release()
 
     override fun Modifier.frostPanel(shape: Shape, fill: Color): Modifier = menuBackdropFrost(backdrop, shape, fill)
+}
+
+internal fun LinkState.toDeviceLinkUi(linked: Boolean): DeviceLinkUi {
+    val remoteActive = isRemoteDeviceActive()
+    val peers = users
+        .filter { it.userId != selfId }
+        .map { user ->
+            LinkedDeviceUi(
+                id = user.userId,
+                name = user.username.ifBlank { "Linked device" },
+                online = user.isConnected,
+                active = remoteActive && user.userId == hostId,
+            )
+        }
+        .sortedWith(compareByDescending<LinkedDeviceUi> { it.active }.thenByDescending { it.online }.thenBy { it.name.lowercase() })
+    val activeName = if (remoteActive) {
+        peers.firstOrNull { it.active }?.name ?: "Linked device"
+    } else {
+        null
+    }
+    return DeviceLinkUi(
+        linked = linked || connection == LinkConnection.CONNECTED,
+        connected = connection == LinkConnection.CONNECTED,
+        remoteActive = remoteActive,
+        activeDeviceName = activeName,
+        peers = peers,
+    )
 }

@@ -295,7 +295,7 @@ internal fun SquareTransportRow(
         )
 
         SquareGlassDisc(
-            size = 60.dp,
+            size = 54.dp,
             enabled = previousEnabled,
             transparent = transparentButtons,
             onClick = {
@@ -306,13 +306,13 @@ internal fun SquareTransportRow(
             SquareDrawableIcon(
                 icon = Res.drawable.ic_player_previous,
                 contentDescription = stringResource(Res.string.widget_previous),
-                size = 28.dp,
+                size = 24.dp,
                 alpha = if (previousEnabled) 1f else 0.35f,
             )
         }
 
         SquareGlassDisc(
-            size = 76.dp,
+            size = 66.dp,
             highlighted = true,
             transparent = transparentButtons,
             onClick = {
@@ -336,7 +336,7 @@ internal fun SquareTransportRow(
                     SquareDrawableIcon(
                         icon = if (playing) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
                         contentDescription = stringResource(if (playing) Res.string.pause else Res.string.play),
-                        size = 34.dp,
+                        size = 30.dp,
                         alpha = 1f,
                     )
                 }
@@ -344,7 +344,7 @@ internal fun SquareTransportRow(
         }
 
         SquareGlassDisc(
-            size = 60.dp,
+            size = 54.dp,
             enabled = nextEnabled,
             transparent = transparentButtons,
             onClick = {
@@ -355,7 +355,7 @@ internal fun SquareTransportRow(
             SquareDrawableIcon(
                 icon = Res.drawable.ic_player_next,
                 contentDescription = stringResource(Res.string.widget_next),
-                size = 28.dp,
+                size = 24.dp,
                 alpha = if (nextEnabled) 1f else 0.35f,
             )
         }
@@ -388,7 +388,7 @@ internal fun SquareBottomPanelPill(
     Row(
         modifier = modifier
             .fillMaxWidth(0.88f)
-            .height(44.dp)
+            .height(40.dp)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.13f))
             .border(0.75.dp, Color.White.copy(alpha = 0.22f), CircleShape)

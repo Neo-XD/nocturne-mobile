@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Earbuds
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -92,7 +93,7 @@ internal fun AudioOutputSheet(
     val outputs = rememberAudioOutputs()
     val cast by PlayerPlatform.host.castState.collectAsStateWithLifecycle()
     val watch by PlayerPlatform.host.watchOutput.collectAsStateWithLifecycle()
-    val sync by PlayerPlatform.host.nocturneSync.collectAsStateWithLifecycle()
+    val link by PlayerPlatform.host.deviceLink.collectAsStateWithLifecycle()
     // A watch comes and goes; ask again each time the drawer opens.
     LaunchedEffect(Unit) { PlayerPlatform.host.refreshWatchOutput() }
 
@@ -126,7 +127,18 @@ internal fun AudioOutputSheet(
                 WatchRow(watch = watch, onClick = { PlayerPlatform.host.selectWatchOutput() })
             }
             if (cast.supported) CastRow(cast = cast, onClick = onOpenCast)
-            NocturneSyncRow(sync = sync, onClick = { PlayerPlatform.host.toggleNocturneSync() })
+            link.peers.filter { it.online || it.active }.forEach { device ->
+                LinkedDeviceRow(
+                    device = device,
+                    onClick = {
+                        if (device.active) {
+                            PlayerPlatform.host.continuePlaybackHere()
+                        } else {
+                            PlayerPlatform.host.playOnLinkedDevice(device.id)
+                        }
+                    },
+                )
+            }
         }
 
         Spacer(Modifier.height(10.dp))
@@ -279,9 +291,9 @@ private fun CastRow(cast: CastUi, onClick: () -> Unit) {
 }
 
 @Composable
-private fun NocturneSyncRow(sync: NocturneSyncUi, onClick: () -> Unit) {
+private fun LinkedDeviceRow(device: LinkedDeviceUi, onClick: () -> Unit) {
     val haptics = rememberHaptics()
-    val active = sync.active
+    val active = device.active
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -305,7 +317,7 @@ private fun NocturneSyncRow(sync: NocturneSyncUi, onClick: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Speaker,
+                imageVector = Icons.Rounded.Devices,
                 contentDescription = null,
                 tint = Color.White.copy(alpha = if (active) 1f else 0.7f),
                 modifier = Modifier.size(21.dp),
@@ -314,7 +326,7 @@ private fun NocturneSyncRow(sync: NocturneSyncUi, onClick: () -> Unit) {
         Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = sync.hostName.ifBlank { "Nocturne PC" },
+                text = device.name,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                 ),
@@ -324,11 +336,10 @@ private fun NocturneSyncRow(sync: NocturneSyncUi, onClick: () -> Unit) {
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = when {
-                    active -> "Playing on PC • Tap to switch to Phone"
-                    sync.connected -> "Connected • Tap to play on PC"
-                    sync.status.isNotBlank() -> sync.status
-                    else -> "Link to PC via OTP"
+                text = if (active) {
+                    "Playing here • Tap to switch to this phone"
+                } else {
+                    "Play Anywhere • Tap to play on this device"
                 },
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.White.copy(alpha = 0.55f),

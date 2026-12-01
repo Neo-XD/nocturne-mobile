@@ -119,6 +119,8 @@ fun LibraryScreen(
     deviceItems: List<ShelfItem>,
     /** The big "Library" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
+    /** Optional source switcher slot rendered right under the Library heading (e.g. YT Music / Spotify). */
+    sourceSwitch: (@Composable () -> Unit)? = null,
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val librarySort by AppUi.host.librarySort.collectAsStateWithLifecycle()
@@ -157,6 +159,9 @@ fun LibraryScreen(
                             modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
                         )
                     }
+                }
+                if (sourceSwitch != null) {
+                    item(key = "source-switch") { sourceSwitch() }
                 }
                 item(key = "replay") { replay() }
                 if (links.isNotEmpty()) {

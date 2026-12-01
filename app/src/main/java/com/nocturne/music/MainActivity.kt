@@ -132,7 +132,7 @@ import com.nocturne.music.auth.WebSessionMode
 import com.nocturne.music.auth.YtMusicLoginScreen
 import com.nocturne.music.data.AppUpdateChecker
 import com.nocturne.music.data.LocalMediaRepository
-import com.nocturne.music.data.listentogether.JamInviteLink
+import com.nocturne.music.data.listentogether.RoomInviteLink
 import com.nocturne.music.data.listentogether.ListenTogether
 import com.nocturne.music.data.listentogether.partyQueueIndexOf
 import com.nocturne.music.data.NerdStats
@@ -184,10 +184,12 @@ import com.nocturne.music.ui.screens.DiscordScreen
 import com.nocturne.music.ui.screens.EqualizerScreen
 import com.nocturne.music.ui.screens.HistoryScreen
 import com.nocturne.music.ui.screens.LibraryReplayEntry
+import com.nocturne.music.ui.screens.LibrarySourceSwitch
 import com.nocturne.music.ui.screens.libraryDeviceItems
 import com.nocturne.music.ui.screens.SPOTIFY_BROWSE_ID
 import com.nocturne.music.ui.screens.libraryLinks
 import com.nocturne.music.ui.screens.CACHE_FOLDER_BROWSE_ID
+import com.nocturne.music.ui.screens.DeviceLinkScreen
 import com.nocturne.music.ui.screens.ListenTogetherScreen
 import com.nocturne.music.ui.screens.PartyServerEditor
 import com.nocturne.music.ui.screens.SignatureApiEditor
@@ -218,6 +220,7 @@ import com.nocturne.music.playback.fromAutoplay
 import com.nocturne.music.playback.hasYouTubeOriginal
 import com.nocturne.music.playback.loadAutoplayTracks
 import com.nocturne.music.playback.playSongs
+import com.nocturne.music.playback.suggestToHost
 import com.nocturne.music.playback.BoundedQueuePlanner
 import com.nocturne.music.playback.playBoundedContext
 import com.nocturne.music.playback.contextEntryKey
@@ -406,7 +409,8 @@ class MainActivity : AppCompatActivity() {
         // Before the composition, so a cold launch from a widget's artwork has
         // the request already standing by the time BitChordApp first reads it.
         PlayerDeepLink.consume(intent)
-        JamInviteLink.consume(intent)
+        RoomInviteLink.consume(intent)
+        com.nocturne.music.data.devicelink.DeviceLink.consumeLinkIntent(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
         setContent {
@@ -515,7 +519,8 @@ class MainActivity : AppCompatActivity() {
         // one that just arrived and not the one the task was started with.
         setIntent(intent)
         PlayerDeepLink.consume(intent)
-        JamInviteLink.consume(intent)
+        RoomInviteLink.consume(intent)
+        com.nocturne.music.data.devicelink.DeviceLink.consumeLinkIntent(intent)
         MusicLink.consume(intent)
     }
 }
@@ -922,9 +927,20 @@ private fun BitChordApp(
         override = AppSettings.streamCeilingOverride.collectAsStateWithLifecycle().value,
     )
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
-    val incomingJamInvite by JamInviteLink.pending.collectAsStateWithLifecycle()
+    val incomingJamInvite by RoomInviteLink.pending.collectAsStateWithLifecycle()
+    val incomingLinkCode by com.nocturne.music.data.devicelink.DeviceLink.pendingLinkCode.collectAsStateWithLifecycle()
     var activeJamInviteCode by rememberSaveable { mutableStateOf<String?>(null) }
     var activeJamInviteServer by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(incomingLinkCode) {
+        if (incomingLinkCode != null) {
+            dismissPlayer()
+            replayStory = null
+            showReplayShare = false
+            webSession = null
+            navigator.reset(AppRoute.Settings, AppRoute.DeviceLink)
+        }
+    }
 
     // An invite is navigation and an action: reveal the Jam settings page now,
     // then let that page join once an account is available. Keeping the code
@@ -938,7 +954,7 @@ private fun BitChordApp(
         showReplayShare = false
         webSession = null
         navigator.reset(AppRoute.Settings, AppRoute.ListenTogether)
-        JamInviteLink.handled()
+        RoomInviteLink.handled()
     }
     LaunchedEffect(signedIn, activeJamInviteCode) {
         if (signedIn && activeJamInviteCode != null) {
@@ -1108,123 +1124,13 @@ private fun BitChordApp(
     }
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
-    val syncTarget by com.nocturne.music.sync.NocturneSyncManager.playbackTarget.collectAsStateWithLifecycle()
-    val syncConnState by com.nocturne.music.sync.NocturneSyncManager.connectionState.collectAsStateWithLifecycle()
-    val syncRoomState by com.nocturne.music.sync.NocturneSyncManager.roomState.collectAsStateWithLifecycle()
-
-    val isSyncConnected = syncConnState == com.nocturne.music.sync.NocturneSyncState.CONNECTED
-    val isPcSpeaker = isSyncConnected && (
-        syncTarget == com.nocturne.music.sync.NocturnePlaybackTarget.REMOTE_PC ||
-        (!player.isPlaying && syncRoomState?.current_track != null && syncRoomState?.is_playing == true)
-    )
-    val remoteTrackSong = remember(syncRoomState?.current_track) {
-        syncRoomState?.current_track?.let { com.nocturne.music.sync.NocturneSyncManager.remoteTrackToSong(it) }
-    }
-    val activeTrack = if (isPcSpeaker && remoteTrackSong != null) remoteTrackSong else player.song
-    val effectiveIsPlaying = if (isPcSpeaker) (syncRoomState?.is_playing ?: false) else player.isPlaying
-    val effectiveDurationMs = if (isPcSpeaker) (syncRoomState?.current_track?.duration_ms ?: 0L) else player.durationMs
-
-    val activeQueue = remember(isPcSpeaker, syncRoomState?.queue, player.queue) {
-        if (isPcSpeaker && syncRoomState != null && syncRoomState!!.queue.isNotEmpty()) {
-            syncRoomState!!.queue.map { com.nocturne.music.sync.NocturneSyncManager.remoteTrackToSong(it) }
-        } else {
-            player.queue
-        }
-    }
-    val activeQueueIndex = remember(isPcSpeaker, syncRoomState?.queue, syncRoomState?.current_track, activeQueue, player.queueIndex) {
-        if (isPcSpeaker) {
-            val curId = syncRoomState?.current_track?.id ?: activeTrack?.videoId
-            val idx = activeQueue.indexOfFirst { it.videoId == curId }
-            if (idx >= 0) idx else 0
-        } else {
-            player.queueIndex
-        }
-    }
-    val activeHasPrevious = if (isPcSpeaker) activeQueueIndex > 0 else player.hasPrevious
-    val activeHasNext = if (isPcSpeaker) activeQueueIndex < activeQueue.lastIndex else player.hasNext
-
-    // Synchronize local playback to Nocturne PC if connected and phone is playing
-    LaunchedEffect(player.isPlaying, player.song, isSyncConnected, isPcSpeaker) {
-        if (isSyncConnected && !isPcSpeaker) {
-            val song = player.song
-            if (player.isPlaying) {
-                if (song != null) {
-                    com.nocturne.music.sync.NocturneSyncManager.onLocalSongPlayed(
-                        song = song,
-                        positionMs = player.position.positionMs,
-                        isPlaying = true,
-                        queue = player.queue,
-                    )
-                } else {
-                    com.nocturne.music.sync.NocturneSyncManager.sendPlay()
-                }
-            } else {
-                com.nocturne.music.sync.NocturneSyncManager.sendPause()
-            }
-        }
-    }
-
-    // Keep seekbar smoothly updated to PC speaker when PC is active output
-    LaunchedEffect(isPcSpeaker, syncRoomState?.is_playing, syncRoomState?.position_ms, syncRoomState?.last_update_ms) {
-        if (!isPcSpeaker) return@LaunchedEffect
-        val room = syncRoomState ?: return@LaunchedEffect
-        while (isActive) {
-            val cur = com.nocturne.music.sync.NocturneSyncManager.calculateRemotePositionMs()
-            player.position.report(cur)
-            if (!room.is_playing) break
-            delay(250)
-        }
-    }
-
-    // Handle remote playback actions from PC and seamless handoffs
-    val syncScope = rememberCoroutineScope()
-    DisposableEffect(controller) {
-        com.nocturne.music.sync.NocturneSyncManager.onRemotePlaybackActionReceived = { action ->
-            when (action.kind) {
-                "pause" -> controller?.pause()
-                "play" -> controller?.play()
-                "toggle" -> {
-                    if (controller?.isPlaying == true) controller?.pause() else controller?.play()
-                }
-                "seek" -> controller?.seekTo(action.position_ms)
-                "next", "next_track" -> controller?.seekToNextMediaItem()
-                "prev", "previous", "previous_track" -> controller?.seekToPrevious()
-            }
-        }
-        com.nocturne.music.sync.NocturneSyncManager.onTransferToDesktopRequested = {
-            val song = player.song
-            val pos = player.position.positionMs
-            val queue = player.queue
-            controller?.pause()
-            com.nocturne.music.sync.NocturneSyncManager.performTransferToDesktop(song, pos, queue)
-        }
-        com.nocturne.music.sync.NocturneSyncManager.onTransferToPhoneRequested = {
-            val remoteTrack = com.nocturne.music.sync.NocturneSyncManager.roomState.value?.current_track
-            val remotePos = com.nocturne.music.sync.NocturneSyncManager.calculateRemotePositionMs()
-            val remoteQueue = com.nocturne.music.sync.NocturneSyncManager.roomState.value?.queue.orEmpty()
-            com.nocturne.music.sync.NocturneSyncManager.performTransferToPhone()
-            if (remoteTrack != null) {
-                syncScope.launch {
-                    if (player.song?.videoId == remoteTrack.id) {
-                        controller?.seekTo(remotePos)
-                        controller?.play()
-                    } else {
-                        val songToPlay = com.nocturne.music.sync.NocturneSyncManager.remoteTrackToSong(remoteTrack)
-                        val queueToPlay = remoteQueue.map { com.nocturne.music.sync.NocturneSyncManager.remoteTrackToSong(it) }.ifEmpty { listOf(songToPlay) }
-                        val idx = queueToPlay.indexOfFirst { it.videoId == remoteTrack.id }.coerceAtLeast(0)
-                        controller?.playSongs(queueToPlay, idx)
-                        delay(350)
-                        controller?.seekTo(remotePos)
-                    }
-                }
-            }
-        }
-        onDispose {
-            com.nocturne.music.sync.NocturneSyncManager.onRemotePlaybackActionReceived = null
-            com.nocturne.music.sync.NocturneSyncManager.onTransferToDesktopRequested = null
-            com.nocturne.music.sync.NocturneSyncManager.onTransferToPhoneRequested = null
-        }
-    }
+    val activeTrack = player.song
+    val effectiveIsPlaying = player.isPlaying
+    val effectiveDurationMs = player.durationMs
+    val activeQueue = player.queue
+    val activeQueueIndex = player.queueIndex
+    val activeHasPrevious = player.hasPrevious
+    val activeHasNext = player.hasNext
     // A music video's picture follows this controller's clock — see [MusicVideoEngine].
     DisposableEffect(controller) {
         MusicVideoEngine.attach(controller)
@@ -1273,6 +1179,14 @@ private fun BitChordApp(
         if (locked) showHostOnlyNotice()
         locked
     }
+    val suggestedMessage = stringResource(R.string.listen_together_suggested)
+
+    /** A guest's queue add goes to the host as suggestions instead. True when it was handled so. */
+    val suggestedToHost: (List<Song>) -> Boolean = { songs ->
+        val guest = ListenTogether.state.value.controlsLocked
+        if (guest) showQueueNotice(if (suggestToHost(songs) > 0) suggestedMessage else hostOnlyMessage)
+        guest
+    }
 
     /**
      * The one play/pause every surface presses.
@@ -1284,28 +1198,14 @@ private fun BitChordApp(
      * of starting a second of audio that [PartySync] then has to stop.
      */
     val togglePlayPause: () -> Unit = {
-        if (isPcSpeaker) {
-            if (syncRoomState?.is_playing == true) {
-                com.nocturne.music.sync.NocturneSyncManager.sendPause()
+        controller?.let { c ->
+            val party = ListenTogether.state.value
+            if (party.controlsLocked && !party.playback.isPlaying && !c.isPlaying) {
+                showHostOnlyNotice()
+            } else if (c.isPlaying) {
+                c.pause()
             } else {
-                com.nocturne.music.sync.NocturneSyncManager.sendPlay()
-            }
-        } else {
-            controller?.let { c ->
-                val party = ListenTogether.state.value
-                if (party.controlsLocked && !party.playback.isPlaying && !c.isPlaying) {
-                    showHostOnlyNotice()
-                } else if (c.isPlaying) {
-                    c.pause()
-                    if (isSyncConnected) {
-                        com.nocturne.music.sync.NocturneSyncManager.sendPause()
-                    }
-                } else {
-                    c.play()
-                    if (isSyncConnected) {
-                        com.nocturne.music.sync.NocturneSyncManager.sendPlay()
-                    }
-                }
+                c.play()
             }
         }
     }
@@ -1937,7 +1837,7 @@ private fun BitChordApp(
     }
     val addToQueue: (Song) -> Unit = { song ->
         scope.launch {
-            if (refusedByHost()) return@launch
+            if (suggestedToHost(listOf(song))) return@launch
             // The end of what the user queued, not the end of the queue: a song
             // asked for by name outranks whatever AutoPlay lined up behind it.
             controller?.let {
@@ -1969,7 +1869,7 @@ private fun BitChordApp(
     }
     val playNext: (Song) -> Unit = { song ->
         scope.launch {
-            if (refusedByHost()) return@launch
+            if (suggestedToHost(listOf(song))) return@launch
             controller?.let {
                 if (ListenTogether.state.value.inParty) {
                     val upcoming = (it.mediaItemCount - (it.currentMediaItemIndex + 1)).coerceAtLeast(0)
@@ -2077,7 +1977,7 @@ private fun BitChordApp(
     val queueSongs: (List<Song>, Boolean) -> Unit = { songs, next ->
         if (songs.isNotEmpty()) {
             scope.launch {
-                if (refusedByHost()) return@launch
+                if (suggestedToHost(songs)) return@launch
                 val c = controller
                 if (c == null || c.mediaItemCount == 0) {
                     // Nothing to queue behind. "Add to queue" on a silent
@@ -2694,7 +2594,7 @@ private fun BitChordApp(
             menuOpen = { songActions != null && menuFromPlayer && songMenuOrigin == null },
             onLiveCanvasChanged = { playerLiveCanvas = it },
             isPlaying = effectiveIsPlaying,
-            isLoading = if (isPcSpeaker) false else playPauseBusy,
+            isLoading = playPauseBusy,
             position = player.position,
             durationMs = effectiveDurationMs,
             audioVersionSwitching = switchingAudioVersion,
@@ -2703,53 +2603,31 @@ private fun BitChordApp(
                 togglePlayPause()
             },
             onNext = {
-                if (isPcSpeaker) com.nocturne.music.sync.NocturneSyncManager.sendNext() else controller?.seekToNextMediaItem()
+                controller?.seekToNextMediaItem()
             },
             onPrevious = {
-                if (isPcSpeaker) com.nocturne.music.sync.NocturneSyncManager.sendPrevious() else controller?.seekToPrevious()
+                controller?.seekToPrevious()
             },
             onBlockedControl = showHostOnlyNotice,
             onSeekFraction = { fraction ->
-                if (isPcSpeaker) {
-                    val duration = syncRoomState?.current_track?.duration_ms ?: 0L
+                controller?.let { player ->
+                    val duration = player.duration
                     if (duration > 0) {
-                        val target = (fraction * duration).toLong().coerceIn(0L, duration)
-                        player.position.seeks++
-                        player.position.report(target)
-                        com.nocturne.music.sync.NocturneSyncManager.sendSeek(target)
-                    }
-                } else {
-                    controller?.let { player ->
-                        val duration = player.duration
-                        if (duration > 0) {
-                            val target = (fraction * duration).toLong()
-                                .coerceIn(0L, (duration - SEEK_END_GUARD_MS).coerceAtLeast(0L))
-                            player.seekTo(target)
-                            if (isSyncConnected) {
-                                com.nocturne.music.sync.NocturneSyncManager.sendSeek(target)
-                            }
-                        }
+                        val target = (fraction * duration).toLong()
+                            .coerceIn(0L, (duration - SEEK_END_GUARD_MS).coerceAtLeast(0L))
+                        player.seekTo(target)
                     }
                 }
             },
             onSeek = { target ->
-                if (isPcSpeaker) {
-                    player.position.seeks++
-                    player.position.report(target)
-                    com.nocturne.music.sync.NocturneSyncManager.sendSeek(target)
-                } else {
-                    controller?.let { player ->
-                        val duration = player.duration
-                        val clamped = if (duration > 0) {
-                            target.coerceIn(0L, (duration - SEEK_END_GUARD_MS).coerceAtLeast(0L))
-                        } else {
-                            target.coerceAtLeast(0L)
-                        }
-                        player.seekTo(clamped)
-                        if (isSyncConnected) {
-                            com.nocturne.music.sync.NocturneSyncManager.sendSeek(clamped)
-                        }
+                controller?.let { player ->
+                    val duration = player.duration
+                    val clamped = if (duration > 0) {
+                        target.coerceIn(0L, (duration - SEEK_END_GUARD_MS).coerceAtLeast(0L))
+                    } else {
+                        target.coerceAtLeast(0L)
                     }
+                    player.seekTo(clamped)
                 }
             },
             queue = activeQueue,
@@ -2789,20 +2667,13 @@ private fun BitChordApp(
                 controller?.toggleAutoplay()
             },
             onJumpTo = { index ->
-                if (isPcSpeaker) {
-                    val targetRemoteTrack = syncRoomState?.queue?.getOrNull(index)
-                    if (targetRemoteTrack != null) {
-                        com.nocturne.music.sync.NocturneSyncManager.sendJumpTo(index, targetRemoteTrack)
-                    }
-                } else {
-                    controller?.let { c ->
-                        // The session applies the jump plan to its own player (see
-                        // its seekTo override); editing the queue from here would
-                        // round-trip every item through the controller and lose
-                        // their bounded-window metadata.
-                        c.seekTo(index, 0L)
-                        c.play()
-                    }
+                controller?.let { c ->
+                    // The session applies the jump plan to its own player (see
+                    // its seekTo override); editing the queue from here would
+                    // round-trip every item through the controller and lose
+                    // their bounded-window metadata.
+                    c.seekTo(index, 0L)
+                    c.play()
                 }
             },
             onRemoveFromQueue = { controller?.removeMediaItem(it) },
@@ -3234,6 +3105,8 @@ private fun BitChordApp(
                                 )
                             } else if (pageRoute == AppRoute.WearOs) {
                                 WearOsScreen(contentPadding = listPadding)
+                            } else if (pageRoute == AppRoute.DeviceLink) {
+                                DeviceLinkScreen(contentPadding = listPadding)
                             } else if (pageRoute == AppRoute.ListenTogether) {
                                 ListenTogetherScreen(
                                     signedIn = signedIn,
@@ -3292,6 +3165,7 @@ private fun BitChordApp(
                                     onTranslationLanguage = { showTranslationLanguage = true },
                                     onSources = { navigator.push(AppRoute.Sources) },
                                     onListenTogether = { navigator.push(AppRoute.ListenTogether) },
+                                    onDeviceLink = { navigator.push(AppRoute.DeviceLink) },
                                     onWearOs = { navigator.push(AppRoute.WearOs) },
                                     onSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
                                     onAppLanguage = { showAppLanguage = true },
@@ -3848,29 +3722,62 @@ private fun BitChordApp(
                                         )
                                     },
                                 )
-                                TAB_LIBRARY -> LibraryScreen(
-                                    signedIn = signedIn,
-                                    state = libraryState,
-                                    listState = libraryListState,
-                                    onShelfItemClick = onLibraryItemClick,
-                                    // Every shelf here has a menu behind it now — the account's
-                                    // own playlists get rename and delete on top of what a saved
-                                    // album or a Liked Music card gets. Holding an artist still
-                                    // does nothing; see [onBrowseLongPress].
-                                    onShelfItemLongPress = onBrowseLongPress,
-                                    onNewPlaylist = { creatingPlaylist = true },
-                                    onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
-                                    onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
-                                    replay = {},
-                                    onSignIn = { webSession = WebSessionMode.SIGN_IN },
-                                    onRetry = viewModel::loadLibrary,
-                                    refreshing = MainViewModel.Feed.LIBRARY in refreshing,
-                                    onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
-                                    pullState = libraryPull,
-                                    contentPadding = listPadding,
-                                    links = libraryLinks(),
-                                    deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
-                                )
+                                TAB_LIBRARY -> {
+                                    var librarySpotifySource by rememberSaveable { mutableStateOf(false) }
+                                    val spotifyLabel = stringResource(R.string.spotify)
+                                    if (librarySpotifySource) {
+                                        SpotifyLibraryScreen(
+                                            onOpenPlaylist = { playlist ->
+                                                viewModel.openDetail(
+                                                    browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+                                                    title = playlist.name,
+                                                    subtitle = playlist.owner ?: spotifyLabel,
+                                                    thumbnailUrl = playlist.imageUrl,
+                                                    type = BrowseType.PLAYLIST,
+                                                )
+                                            },
+                                            onOpenLogin = { navigator.push(AppRoute.AccountScrobbling) },
+                                            onOpenTokenSetup = { showSpotifyCanvasAuth = true },
+                                            contentPadding = listPadding,
+                                            topSlot = {
+                                                LibrarySourceSwitch(
+                                                    spotifySelected = true,
+                                                    onSelect = { librarySpotifySource = it },
+                                                )
+                                            },
+                                        )
+                                    } else {
+                                        LibraryScreen(
+                                            signedIn = signedIn,
+                                            state = libraryState,
+                                            listState = libraryListState,
+                                            onShelfItemClick = onLibraryItemClick,
+                                            // Every shelf here has a menu behind it now — the account's
+                                            // own playlists get rename and delete on top of what a saved
+                                            // album or a Liked Music card gets. Holding an artist still
+                                            // does nothing; see [onBrowseLongPress].
+                                            onShelfItemLongPress = onBrowseLongPress,
+                                            onNewPlaylist = { creatingPlaylist = true },
+                                            onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
+                                            onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
+                                            replay = {},
+                                            onSignIn = { webSession = WebSessionMode.SIGN_IN },
+                                            onRetry = viewModel::loadLibrary,
+                                            refreshing = MainViewModel.Feed.LIBRARY in refreshing,
+                                            onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
+                                            pullState = libraryPull,
+                                            contentPadding = listPadding,
+                                            links = libraryLinks(),
+                                            deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
+                                            sourceSwitch = {
+                                                LibrarySourceSwitch(
+                                                    spotifySelected = false,
+                                                    onSelect = { librarySpotifySource = it },
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
                                 TAB_YOU -> YouScreen(
                                     account = account,
                                     signedIn = signedIn,
@@ -4018,6 +3925,7 @@ private fun BitChordApp(
                         AppRoute.AccountScrobbling -> stringResource(R.string.account_scrobbling)
                         AppRoute.Sources -> stringResource(R.string.sources)
                         AppRoute.ListenTogether -> stringResource(R.string.listen_together)
+                        AppRoute.DeviceLink -> stringResource(R.string.device_link_title)
                         AppRoute.WearOs -> stringResource(R.string.wear_os_page_title)
                         AppRoute.Equalizer -> stringResource(R.string.equalizer)
                         AppRoute.Settings -> stringResource(R.string.settings)
@@ -4073,21 +3981,6 @@ private fun BitChordApp(
                                 modifier = Modifier.padding(horizontal = 8.dp),
                             ) {
                                 when (val state = partyServerStatus) {
-                                    is ServerConnectionState.CustomFallback -> {
-                                        Icon(
-                                            Icons.Rounded.CloudOff,
-                                            contentDescription = stringResource(R.string.listen_together_top_bar_fallback, stringResource(R.string.listen_together_ping, state.latencyMs)),
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = stringResource(R.string.listen_together_ping, state.latencyMs),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.error,
-                                            maxLines = 1,
-                                        )
-                                    }
                                     is ServerConnectionState.CustomOnline -> {
                                         Text(
                                             text = stringResource(R.string.listen_together_ping, state.latencyMs),
@@ -4334,10 +4227,10 @@ private fun BitChordApp(
                         onTabSelected = onTabSelected,
                         song = activeTrack,
                         isPlaying = effectiveIsPlaying,
-                        isLoading = if (isPcSpeaker) false else playPauseBusy,
+                        isLoading = playPauseBusy,
                         onPlayPause = { togglePlayPause() },
                         onNext = {
-                            if (isPcSpeaker) com.nocturne.music.sync.NocturneSyncManager.sendNext() else controller?.seekToNextMediaItem()
+                            controller?.seekToNextMediaItem()
                         },
                         onExpand = if (reducePlayerMotion) {
                             { showNowPlaying = true }
@@ -4367,15 +4260,15 @@ private fun BitChordApp(
                         scrollConnection = navBarScroll,
                         song = activeTrack,
                         isPlaying = effectiveIsPlaying,
-                        isLoading = if (isPcSpeaker) false else playPauseBusy,
+                        isLoading = playPauseBusy,
                         onPlayPause = {
                             togglePlayPause()
                         },
                         onNext = {
-                            if (isPcSpeaker) com.nocturne.music.sync.NocturneSyncManager.sendNext() else controller?.seekToNextMediaItem()
+                            controller?.seekToNextMediaItem()
                         },
                         onPrevious = {
-                            if (isPcSpeaker) com.nocturne.music.sync.NocturneSyncManager.sendPrevious() else controller?.seekToPrevious()
+                            controller?.seekToPrevious()
                         },
                         onExpand = if (reducePlayerMotion) {
                             { showNowPlaying = true }
@@ -4407,16 +4300,16 @@ private fun BitChordApp(
                         MiniPlayer(
                             song = song,
                             isPlaying = effectiveIsPlaying,
-                            isLoading = if (isPcSpeaker) false else playPauseBusy,
+                            isLoading = playPauseBusy,
                             hazeState = hazeState,
                             onPlayPause = {
                                 togglePlayPause()
                             },
                             onNext = {
-                                if (isPcSpeaker) com.nocturne.music.sync.NocturneSyncManager.sendNext() else controller?.seekToNextMediaItem()
+                                controller?.seekToNextMediaItem()
                             },
                             onPrevious = {
-                                if (isPcSpeaker) com.nocturne.music.sync.NocturneSyncManager.sendPrevious() else controller?.seekToPrevious()
+                                controller?.seekToPrevious()
                             },
                             onExpand = if (reducePlayerMotion) {
                                 { showNowPlaying = true }
@@ -4990,8 +4883,7 @@ private fun BitChordApp(
                         },
                     ) {
                         CompositionLocalProvider(LocalPlayerDock provides activeDock) {
-                            val activeSongToPlay = if (isPcSpeaker && remoteTrackSong != null) remoteTrackSong else (playerSong ?: activeTrack)
-                            activeSongToPlay?.let { track ->
+                            (playerSong ?: activeTrack)?.let { track ->
                                 nowPlaying(track)
                             }
                         }

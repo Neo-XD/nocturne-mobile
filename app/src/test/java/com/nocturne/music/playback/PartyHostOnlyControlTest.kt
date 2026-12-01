@@ -1,97 +1,64 @@
 ﻿package com.nocturne.music.playback
 
 import com.nocturne.music.data.listentogether.ListenTogether
-import com.nocturne.music.data.listentogether.PartyMember
-import com.nocturne.music.data.listentogether.PartyPlayback
-import com.nocturne.music.data.listentogether.PartySnapshot
-import kotlinx.serialization.json.Json
-import org.junit.Assert.assertEquals
+import com.nocturne.music.data.listentogether.limusic.ConnectionState
+import com.nocturne.music.data.listentogether.limusic.ListenTogetherState
+import com.nocturne.music.data.listentogether.limusic.RoomMember
+import com.nocturne.music.data.listentogether.reduceRoom
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * What "only the host controls the music" means on this side of the wire.
  *
- * The enforcement itself is the server's — see `backend/party.MayControl` — so
- * what is worth pinning down here is the derivation every player surface reads,
- * and the two compatibility cases that decide whether a party is locked or not
- * when the answer is missing.
+ * Every Limusic room is host-led and the relay refuses a guest's playback frame, so what is worth
+ * pinning down here is the derivation every player surface reads, from the room as the session
+ * reports it.
  */
 class PartyHostOnlyControlTest {
 
-    private val json = Json { ignoreUnknownKeys = true }
-
-    private fun member(id: String, host: Boolean) = PartyMember(
-        memberId = id,
-        displayName = id,
+    private fun room(host: Boolean, code: String? = "ABCD1234") = ListenTogetherState(
+        connection = ConnectionState.Connected("wss://relay.example/ws"),
+        roomCode = code,
+        selfUserId = "me",
         isHost = host,
+        members = listOf(
+            RoomMember("me", "Me", isHost = host, isConnected = true),
+            RoomMember("them", "Them", isHost = !host, isConnected = true),
+        ),
     )
 
-    private fun state(
-        code: String? = "ABC123",
-        you: PartyMember? = member("me", host = false),
-        hostOnly: Boolean = false,
-    ) = ListenTogether.State(
-        code = code,
-        you = you,
-        members = listOfNotNull(you),
-        hostOnlyControl = hostOnly,
-        playback = PartyPlayback(),
-    )
+    private fun reduced(room: ListenTogetherState, from: ListenTogetherState = ListenTogetherState()) =
+        reduceRoom(ListenTogether.State(), from, room, serverNow = 1_000L, hostAutoplay = false)
 
     @Test
-    fun `a listener is locked out while the host holds the controls`() {
-        assertTrue(state(hostOnly = true).controlsLocked)
+    fun `a guest is locked out`() {
+        assertTrue(reduced(room(host = false)).controlsLocked)
     }
 
     @Test
-    fun `the host is never locked out of their own party`() {
-        val asHost = state(you = member("me", host = true), hostOnly = true)
-        assertFalse(asHost.controlsLocked)
+    fun `the host is never locked out of their own room`() {
+        assertFalse(reduced(room(host = true)).controlsLocked)
     }
 
     @Test
-    fun `an open party locks nobody`() {
-        assertFalse(state(hostOnly = false).controlsLocked)
+    fun `no room is not a locked room`() {
+        // A stale lock here would silently disable the transport for somebody listening alone.
+        val left = reduced(ListenTogetherState(), from = room(host = false))
+        assertNull(left.code)
+        assertFalse(left.controlsLocked)
     }
 
     @Test
-    fun `no party is not a locked party`() {
-        // The setting is meaningless outside a party, and a stale true here
-        // would silently disable the transport for somebody listening alone.
-        assertFalse(state(code = null, hostOnly = true).controlsLocked)
-    }
+    fun `being made host unlocks the controls`() {
+        // The relay hands the role over on transfer_host, or to a survivor when the host is gone too long.
+        val asGuest = room(host = false)
+        val guestState = reduced(asGuest)
+        assertTrue(guestState.controlsLocked)
 
-    @Test
-    fun `being promoted to host unlocks the controls`() {
-        // The server hands the role to an arbitrary survivor when a host
-        // leaves, and says so only by reissuing the member list.
-        val locked = state(hostOnly = true)
-        assertTrue(locked.controlsLocked)
-
-        val promoted = locked.copy(you = member("me", host = true))
+        val promoted = reduceRoom(guestState, asGuest, room(host = true), serverNow = 2_000L, hostAutoplay = false)
         assertFalse(promoted.controlsLocked)
-    }
-
-    @Test
-    fun `a snapshot from a server without the setting reads as unlocked`() {
-        // Old server, new app: the field is simply absent, and the party has to
-        // behave exactly as it did before the feature existed.
-        val snapshot = json.decodeFromString(
-            PartySnapshot.serializer(),
-            """{"code":"ABC123","maxMembers":5,"members":[]}""",
-        )
-        assertFalse(snapshot.hostOnlyControl)
-    }
-
-    @Test
-    fun `a snapshot carrying the setting keeps it`() {
-        val snapshot = json.decodeFromString(
-            PartySnapshot.serializer(),
-            """{"code":"ABC123","maxMembers":5,"hostOnlyControl":true,"members":[]}""",
-        )
-        assertTrue(snapshot.hostOnlyControl)
-        assertEquals("ABC123", snapshot.code)
     }
 }

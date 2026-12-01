@@ -295,20 +295,13 @@ private fun SheetError(message: String?) {
 }
 
 /**
- * Name and size, asked once, before a party exists.
- *
- * Both are changeable afterwards from the party's own page — this is not the
- * only chance to set them — but they are the two things somebody starting a
- * party tends to have an opinion about, and asking here costs one sheet rather
- * than a trip into settings after the fact.
+ * The name this device shows up as, asked once, before a room exists.
  */
 @Composable
 internal fun CreatePartySheet(
     avatarUrl: String?,
     nickname: String,
     onNicknameChange: (String) -> Unit,
-    maxMembers: Int,
-    onMaxMembersChange: (Int) -> Unit,
     busy: Boolean,
     enabled: Boolean,
     error: String?,
@@ -335,37 +328,6 @@ internal fun CreatePartySheet(
                 keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
             )
         }
-        Spacer(Modifier.height(18.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.listen_together_party_size),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    stringResource(R.string.listen_together_party_size_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            StepperButton("−", enabled = enabled && maxMembers > 2) {
-                onMaxMembersChange(maxMembers - 1)
-            }
-            Text(
-                "$maxMembers",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.width(32.dp),
-                textAlign = TextAlign.Center,
-            )
-            StepperButton("+", enabled = enabled && maxMembers < 10) {
-                onMaxMembersChange(maxMembers + 1)
-            }
-        }
         Spacer(Modifier.height(24.dp))
         Button(
             onClick = onCreate,
@@ -383,13 +345,6 @@ internal fun CreatePartySheet(
         }
         SheetError(error)
         Spacer(Modifier.height(12.dp))
-    }
-}
-
-@Composable
-private fun StepperButton(label: String, enabled: Boolean, onClick: () -> Unit) {
-    TextButton(onClick = onClick, enabled = enabled) {
-        Text(label, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -421,7 +376,7 @@ private fun PartySheetAvatar(url: String?, size: Dp = 40.dp) {
 }
 
 /**
- * Six characters, and the button that looks them up.
+ * Eight characters, and the button that looks them up.
  *
  * Looking up rather than joining: what this sheet hands back is a party to
  * *consider*, and [JoinConfirmSheet] is where the slot is actually taken.
@@ -434,6 +389,7 @@ internal fun JoinPartySheet(
     enabled: Boolean,
     error: String?,
     onSubmit: () -> Unit,
+    onPaste: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
@@ -463,6 +419,18 @@ internal fun JoinPartySheet(
                 ),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
+            )
+        }
+        // A `CODE@host` invite or a room link from another app does not fit eight boxes.
+        TextButton(
+            onClick = onPaste,
+            enabled = enabled && !busy,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.listen_together_paste_invite),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         SheetError(error)
@@ -547,6 +515,7 @@ internal fun JoinConfirmSheet(
     nickname: String,
     onNicknameChange: (String) -> Unit,
     busy: Boolean,
+    waitingForHost: Boolean,
     error: String?,
     onJoin: () -> Unit,
     onDismiss: () -> Unit,
@@ -619,6 +588,7 @@ internal fun JoinConfirmSheet(
                 text = stringResource(
                     when {
                         preview.isFull -> R.string.listen_together_full
+                        waitingForHost -> R.string.listen_together_waiting_for_host
                         busy -> R.string.listen_together_joining
                         else -> R.string.listen_together_join_action
                     },
@@ -634,7 +604,7 @@ internal fun JoinConfirmSheet(
             modifier = Modifier.fillMaxWidth().height(48.dp),
         ) {
             Text(
-                text = stringResource(R.string.listen_together_not_now),
+                text = stringResource(if (waitingForHost) R.string.cancel else R.string.listen_together_not_now),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -656,7 +626,7 @@ internal fun JoinConfirmSheet(
  * No tap-to-join over NFC, which the obvious reference for this sheet has.
  * Android's side of that is a foreground-dispatch dance that needs both phones
  * awake, unlocked, and in the app, which is a lot of explaining for something
- * slower than reading six characters aloud.
+ * slower than reading eight characters aloud.
  */
 @Composable
 internal fun InviteSheet(
@@ -702,10 +672,7 @@ internal fun InviteSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(10.dp))
-                // The code under the square, because the square is useless to
-                // somebody on the phone the party was made on — reading six
-                // characters out is still the fastest way into a party in the
-                // same room.
+                // The invite under the square, for whoever cannot point a camera at it.
                 TextButton(
                     onClick = onCopyCode,
                     contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
@@ -713,10 +680,7 @@ internal fun InviteSheet(
                 ) {
                     Text(
                         text = code,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 3.sp,
-                        ),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }

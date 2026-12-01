@@ -766,8 +766,12 @@ class PlaybackService : MediaLibraryService() {
         WearBridge.createSpeaker(this, scope, localPlayer = { player }, onChanged = { publishWidgetState() })
     }
 
+    private val deviceLinkSpeaker by lazy {
+        DeviceLinkSpeaker(scope, localPlayer = { player }, onChanged = { publishWidgetState() })
+    }
+
     /** Every remote speaker, as the one the session player reports. */
-    private val speakers by lazy { Speakers(listOf(castPlayback, watchSpeaker)) }
+    private val speakers by lazy { Speakers(listOf(castPlayback, watchSpeaker, deviceLinkSpeaker)) }
 
     /**
      * Binds playback to a Listen Together party, when there is one.
@@ -776,6 +780,7 @@ class PlaybackService : MediaLibraryService() {
      * being backgrounded and the screen going off — see [PartySync].
      */
     private var partySync: PartySync? = null
+    private var deviceLinkSync: DeviceLinkSync? = null
 
     /** Commands exposed as the secondary buttons on the media notification. */
     private val boundedContextCommand = SessionCommand(ACTION_START_BOUNDED_CONTEXT, Bundle.EMPTY)
@@ -1031,6 +1036,7 @@ class PlaybackService : MediaLibraryService() {
             // there; publishing is debounced, so being told twice costs nothing.
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                 partySync?.onLocalIntent()
+                deviceLinkSync?.onLocalIntent()
             }
             autoplayLoadJob?.cancel()
             autoplayLoadJob = null
@@ -1814,6 +1820,8 @@ class PlaybackService : MediaLibraryService() {
         // After the player exists and before the session is built: the
         // session's wrapper reports the user's actions to it.
         partySync = PartySync(scope) { player }.also { it.start() }
+        deviceLinkSync = DeviceLinkSync(scope) { player }.also { it.start() }
+        deviceLinkSpeaker.start()
         // AutoPlay has one shared supplier in a party. The host supplies it
         // while connected; if they disappear, the lowest stable connected member
         // ID takes over. That election is deterministic on every phone, so two
@@ -1876,7 +1884,10 @@ class PlaybackService : MediaLibraryService() {
     private fun newSessionPlayer(player: Player, crossfade: CrossfadeController) = SessionPlayer(
         player,
         crossfade,
-        onUserIntent = { partySync?.onLocalIntent() },
+        onUserIntent = {
+            partySync?.onLocalIntent()
+            deviceLinkSync?.onLocalIntent()
+        },
         deferPlayToParty = { partySync?.shouldDeferPlay() == true },
         lockedTransport = { playing -> partySync?.onLockedTransport(playing) == true },
         cast = speakers,
@@ -7543,7 +7554,7 @@ class PlaybackService : MediaLibraryService() {
                 manager.scrobbleDelaySeconds = snapshot.delaySeconds
                 manager.useNowPlaying = snapshot.nowPlaying
                 manager.usePrimaryArtistOnly = snapshot.primaryArtistOnly
-
+                manager.isScrobbleAllowed = { !deviceLinkSpeaker.active }
                 player?.let { exoPlayer ->
                     if (exoPlayer.isPlaying) {
                         manager.onPlayerStateChanged(
@@ -7779,7 +7790,7 @@ class PlaybackService : MediaLibraryService() {
     private fun submitListenBrainzFinished(song: Song, startMs: Long, durationMs: Long?) {
         val lbEnabled = AppSettings.scrobblingAvailable && AppSettings.listenBrainzEnabled.value
         val lbToken = AppSettings.listenBrainzToken.value
-        if (!lbEnabled || lbToken.isBlank()) return
+        if (!lbEnabled || lbToken.isBlank() || deviceLinkSpeaker.active) return
         val endMs = System.currentTimeMillis()
         scope.launch {
             ListenBrainzManager.submitFinished(lbToken, song, startMs, endMs, durationMs, AppSettings.listenBrainzPrimaryArtistOnly.value)
@@ -7790,7 +7801,7 @@ class PlaybackService : MediaLibraryService() {
     private fun submitListenBrainzPlayingNow(song: Song, positionMs: Long, durationMs: Long?) {
         val lbEnabled = AppSettings.scrobblingAvailable && AppSettings.listenBrainzEnabled.value
         val lbToken = AppSettings.listenBrainzToken.value
-        if (!lbEnabled || lbToken.isBlank()) return
+        if (!lbEnabled || lbToken.isBlank() || deviceLinkSpeaker.active) return
         scope.launch {
             ListenBrainzManager.submitPlayingNow(lbToken, song, positionMs, durationMs, AppSettings.listenBrainzPrimaryArtistOnly.value)
         }
@@ -7836,6 +7847,9 @@ class PlaybackService : MediaLibraryService() {
         audioManager?.unregisterAudioDeviceCallback(outputDeviceCallback)
         partySync?.stop()
         partySync = null
+        deviceLinkSync?.stop()
+        deviceLinkSync = null
+        deviceLinkSpeaker.stop()
         player?.let {
             saveQueueSnapshot(it)
             savePlaybackState(it)

@@ -37,7 +37,6 @@ import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.MusicNote
@@ -49,7 +48,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import com.nocturne.music.ui.components.IosSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -57,7 +55,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,7 +85,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.nocturne.music.R
-import com.nocturne.music.data.listentogether.JamInviteLink
+import com.nocturne.music.data.listentogether.RoomInviteLink
+import com.nocturne.music.ui.components.IosSwitch
 import com.nocturne.music.data.listentogether.ListenTogether
 import com.nocturne.music.data.listentogether.PartyActivity
 import com.nocturne.music.data.listentogether.PartyMember
@@ -155,8 +153,8 @@ fun ListenTogetherScreen(
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
     var nickname by remember { mutableStateOf(ListenTogether.nickname()) }
-    var maxMembers by remember { mutableIntStateOf(5) }
     var pendingServerSwitchInvite by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val pasteInvalid = stringResource(R.string.listen_together_paste_invalid)
     var sheet by remember { mutableStateOf<PartySheet?>(null) }
 
     // Hoisted so a sheet can be *animated* away rather than dropped out of the
@@ -187,22 +185,12 @@ fun ListenTogetherScreen(
         if (sheet == null) sheet = PartySheet.Invite
     }
 
-    /** The invite URL for a code, pointing at whichever server holds the party. */
-    val inviteLinkFor: (String) -> String = { partyCode ->
-        val host = ListenTogether.activePartyServerBase()
-        if (host == null || host == ListenTogether.defaultServer) {
-            JamInviteLink.url(partyCode, null)
-        } else {
-            JamInviteLink.url(partyCode, host)
-        }
-    }
-
-    /** The system chooser, with the link and the spoken-aloud code together. */
+    /** The system chooser, with the `CODE@host` invite and the room link together. */
     val shareInvite: () -> Unit = {
-        state.code?.let { partyCode ->
-            val message = inviteLinkFor(partyCode) +
+        ListenTogether.roomInvite()?.let { invite ->
+            val message = context.getString(R.string.listen_together_share_text, invite) +
                 System.lineSeparator() + System.lineSeparator() +
-                context.getString(R.string.listen_together_share_text, partyCode)
+                ListenTogether.roomLink().orEmpty()
             context.startActivity(
                 Intent.createChooser(
                     Intent(Intent.ACTION_SEND).apply {
@@ -218,24 +206,18 @@ fun ListenTogetherScreen(
     /**
      * Looks a party up and puts its faces on screen, rather than joining it.
      *
-     * Both doors in — a tapped link and six characters typed — come through
-     * here, so what the listener agrees to is the same picture either way.
+     * Every door in (a tapped link, a pasted invite, eight characters typed)
+     * comes through here, so what the listener agrees to is the same either way.
      */
     val openPartyPreview: (String, String?) -> Unit = { previewCode, previewServer ->
         busy = true
         failure = null
-        scope.launch {
-            ListenTogether.previewParty(previewCode, previewServer)
-                .onSuccess { sheet = PartySheet.Confirm(it, previewServer) }
-                .onFailure { failure = it.message }
-            busy = false
-        }
+        ListenTogether.previewParty(previewCode)
+            .onSuccess { sheet = PartySheet.Confirm(it, previewServer) }
+            .onFailure { failure = it.message }
+        busy = false
     }
 
-    // A membership outlives the process; the socket does not. Opening it when
-    // the screen is looked at — rather than on every cold start — is what keeps
-    // a feature nobody is currently using off the radio.
-    LaunchedEffect(Unit) { ListenTogether.ensureConnected() }
     DisposableEffect(Unit) {
         ListenTogether.setScreenActive(true)
         onDispose {
@@ -249,16 +231,10 @@ fun ListenTogetherScreen(
         val code = inviteCode ?: return@LaunchedEffect
         if (!signedIn || busy) return@LaunchedEffect
 
-        val activeServer = (ListenTogether.activePartyServerBase() ?: ListenTogether.effectiveIdleServerBase()).trim().trimEnd('/')
-        val targetServer = inviteServer?.trim()?.trimEnd('/')
-
-        if (!targetServer.isNullOrBlank()) {
-            if (!targetServer.equals(activeServer, ignoreCase = true)) {
-                pendingServerSwitchInvite = code to targetServer
-                return@LaunchedEffect
-            }
-        } else if (customServer.isNotBlank()) {
-            pendingServerSwitchInvite = code to ""
+        // Our own relays need no asking; any other is somebody else's server.
+        val targetServer = inviteServer?.takeUnless { ListenTogether.isOwnRelay(it) }
+        if (targetServer != null) {
+            pendingServerSwitchInvite = code to targetServer
             return@LaunchedEffect
         }
 
@@ -271,12 +247,11 @@ fun ListenTogetherScreen(
         // The confirm sheet is what actually joins — the same one a typed
         // code goes through, whether or not this device is already in a
         // party.
-        openPartyPreview(code, targetServer)
+        openPartyPreview(code, inviteServer)
         onInviteHandled()
     }
 
     pendingServerSwitchInvite?.let { (codeToJoin, serverToSet) ->
-        val isSwitchToOfficial = serverToSet.isBlank()
         AlertDialog(
             onDismissRequest = {
                 pendingServerSwitchInvite = null
@@ -284,27 +259,17 @@ fun ListenTogetherScreen(
             },
             title = {
                 Text(
-                    stringResource(
-                        if (isSwitchToOfficial) {
-                            R.string.listen_together_official_server_dialog_title
-                        } else {
-                            R.string.listen_together_custom_server_dialog_title
-                        }
-                    ),
+                    stringResource(R.string.listen_together_custom_server_dialog_title),
                     style = MaterialTheme.typography.titleLarge,
                 )
             },
             text = {
                 Text(
-                    if (isSwitchToOfficial) {
-                        stringResource(R.string.listen_together_official_server_dialog_message, codeToJoin)
-                    } else {
-                        stringResource(
-                            R.string.listen_together_custom_server_dialog_message,
-                            serverToSet,
-                            codeToJoin,
-                        )
-                    },
+                    stringResource(
+                        R.string.listen_together_custom_server_dialog_message,
+                        serverToSet.removePrefix("wss://").removePrefix("ws://").removeSuffix("/ws"),
+                        codeToJoin,
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -317,7 +282,7 @@ fun ListenTogetherScreen(
                         // Same next step as any other invite: the confirm
                         // sheet, not an immediate join. This dialog is only
                         // consent to talk to a different server at all.
-                        openPartyPreview(toJoin, toSet.ifBlank { null })
+                        openPartyPreview(toJoin, toSet)
                         onInviteHandled()
                     },
                 ) {
@@ -362,16 +327,14 @@ fun ListenTogetherScreen(
                         nickname = it.take(80)
                         ListenTogether.setNickname(nickname)
                     },
-                    maxMembers = maxMembers,
-                    onMaxMembersChange = { maxMembers = it.coerceIn(2, 10) },
                     busy = busy,
-                    enabled = signedIn && ListenTogether.hasServer,
+                    enabled = signedIn,
                     error = failure,
                     onCreate = {
                         busy = true
                         failure = null
                         scope.launch {
-                            failure = ListenTogether.createParty(nickname, maxMembers)
+                            failure = ListenTogether.createParty(nickname)
                                 .exceptionOrNull()?.message
                             busy = false
                             if (failure == null) showInviteAfterCreate()
@@ -391,9 +354,20 @@ fun ListenTogetherScreen(
                         failure = null
                     },
                     busy = busy,
-                    enabled = signedIn && ListenTogether.hasServer,
+                    enabled = signedIn,
                     error = failure,
                     onSubmit = { openPartyPreview(codeInput, null) },
+                    onPaste = {
+                        val invite = RoomInviteLink.parseInvite(clipboard.getText()?.text)
+                        if (invite == null) {
+                            failure = pasteInvalid
+                        } else if (invite.serverUrl != null && !ListenTogether.isOwnRelay(invite.serverUrl)) {
+                            sheet = null
+                            pendingServerSwitchInvite = invite.code to invite.serverUrl
+                        } else {
+                            openPartyPreview(invite.code, invite.serverUrl)
+                        }
+                    },
                 )
 
                 is PartySheet.Confirm -> JoinConfirmSheet(
@@ -405,8 +379,11 @@ fun ListenTogetherScreen(
                         ListenTogether.setNickname(nickname)
                     },
                     busy = busy,
+                    waitingForHost = state.pendingJoinCode != null,
                     error = failure,
                     onDismiss = {
+                        // Leaving while the host has not answered withdraws the request.
+                        if (busy) ListenTogether.cancelJoin()
                         sheet = null
                         failure = null
                     },
@@ -414,32 +391,12 @@ fun ListenTogetherScreen(
                         busy = true
                         failure = null
                         scope.launch {
-                            // A server named on the invite itself always wins,
-                            // whether this device is idle or already live: it
-                            // is the one place the target the preview came
-                            // from is actually known. Otherwise, already being
-                            // in a party means a switch, which keeps this
-                            // device where it is if the new party turns it
-                            // away.
-                            val problem = if (open.server != null || state.inParty) {
-                                val target = ListenTogether.resolveSwitchTarget(open.server, customServer)
-                                when (
-                                    val switched = ListenTogether.switchPartyWithRecovery(
-                                        target,
-                                        open.preview.code,
-                                        nickname,
-                                    )
-                                ) {
-                                    is ListenTogether.SwitchPartyResult.Success -> null
-                                    is ListenTogether.SwitchPartyResult.TargetFailedRecovered ->
-                                        switched.targetError
-                                    is ListenTogether.SwitchPartyResult.TargetFailedNoParty ->
-                                        switched.targetError
-                                }
-                            } else {
-                                ListenTogether.joinParty(open.preview.code, nickname)
-                                    .exceptionOrNull()?.message
-                            }
+                            // A server named on the invite itself is the one
+                            // tried; joining from inside a room leaves it first.
+                            val problem = ListenTogether.joinParty(open.preview.code, nickname, open.server)
+                                .exceptionOrNull()
+                                ?.takeUnless { (it as? ListenTogether.PartyException)?.code == ListenTogether.CANCELLED }
+                                ?.message
                             failure = problem
                             busy = false
                             if (problem == null) {
@@ -451,14 +408,14 @@ fun ListenTogetherScreen(
                 )
 
                 PartySheet.Invite -> InviteSheet(
-                    code = state.code.orEmpty(),
-                    link = inviteLinkFor(state.code.orEmpty()),
+                    code = ListenTogether.roomInvite().orEmpty(),
+                    link = ListenTogether.roomLink().orEmpty(),
                     onShareLink = {
                         sheet = null
                         shareInvite()
                     },
                     onCopyCode = {
-                        clipboard.setText(AnnotatedString(state.code.orEmpty()))
+                        clipboard.setText(AnnotatedString(ListenTogether.roomInvite().orEmpty()))
                         Toast.makeText(
                             context,
                             context.getString(R.string.copy_code),
@@ -492,7 +449,7 @@ fun ListenTogetherScreen(
         if (!state.inParty) {
             PartyLanding(
                 avatarUrl = ListenTogether.myAvatarUrl(),
-                enabled = signedIn && ListenTogether.hasServer && !busy,
+                enabled = signedIn && !busy,
                 // The last attempt's message does not belong on the next one.
                 onCreate = {
                     failure = null
@@ -506,12 +463,10 @@ fun ListenTogetherScreen(
         } else {
             InAParty(
                 state = state,
-                onCopy = { clipboard.setText(AnnotatedString(state.code.orEmpty())) },
+                onCopy = { clipboard.setText(AnnotatedString(ListenTogether.roomInvite().orEmpty())) },
                 onShare = { sheet = PartySheet.Invite },
                 onShareLink = shareInvite,
                 onLeave = { scope.launch { ListenTogether.leaveParty() } },
-                onSetCapacity = ListenTogether::setMaxMembers,
-                onSetHostOnlyControl = ListenTogether::setHostOnlyControl,
                 onKick = ListenTogether::kick,
             )
             // Inside the party branch on purpose. A log of who skipped what is
@@ -549,7 +504,6 @@ fun ListenTogetherScreen(
         // half-typed to explain — the same shape as the ListenBrainz token.
         SettingsGroup(
             header = stringResource(R.string.listen_together_custom_server),
-            footer = stringResource(R.string.listen_together_custom_server_footer),
         ) {
             SettingsRow(
                 icon = SfIcons.Dns,
@@ -577,54 +531,55 @@ fun ListenTogetherScreen(
                 onClick = onEditServer,
                 trailing = if (busy) ({ Spinner() }) else null,
             )
+            if (!state.inParty) {
+                val switchedToDefaultMsg = stringResource(R.string.listen_together_switched_to_default)
+                val customConnectedMsg = stringResource(R.string.listen_together_custom_server_connected)
+                val allOfflineMsg = stringResource(R.string.listen_together_status_all_offline)
+                val selectedRelayIndex = when {
+                    customServer.isBlank() -> 0
+                    customServer.equals(LIMUSIC_RELAY_URL, ignoreCase = true) -> 1
+                    else -> 2
+                }
+                SegmentedControl(
+                    options = listOf(
+                        stringResource(R.string.listen_together_relay_nocturne),
+                        stringResource(R.string.listen_together_relay_limusic),
+                        stringResource(R.string.listen_together_relay_custom),
+                    ),
+                    selectedIndex = selectedRelayIndex,
+                    onSelect = { index ->
+                        if (busy) return@SegmentedControl
+                        when (index) {
+                            0 -> if (customServer.isNotBlank()) {
+                                busy = true
+                                scope.launch {
+                                    ListenTogether.setCustomServerUrl("")
+                                    busy = false
+                                    Toast.makeText(context, switchedToDefaultMsg, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            1 -> if (!customServer.equals(LIMUSIC_RELAY_URL, ignoreCase = true)) {
+                                busy = true
+                                scope.launch {
+                                    val resolved = ListenTogether.setCustomServerUrl(LIMUSIC_RELAY_URL)
+                                    busy = false
+                                    val msg = if (resolved is ServerConnectionState.CustomOnline) {
+                                        customConnectedMsg
+                                    } else {
+                                        allOfflineMsg
+                                    }
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            else -> onEditServer()
+                        }
+                    },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
         }
 
         Spacer(Modifier.height(32.dp))
-    }
-}
-
-/**
- * Whether the party server is answering, before anything else on the screen.
- *
- * Every other failure in this feature looks the same from the outside — a code
- * that will not create, a join that sits there — and most of the time the
- * answer is simply that the server is asleep or unreachable. Saying so up front
- * is the difference between a feature that looks broken and one that is waiting.
- *
- * Deliberately says nothing about *where* the server is. The address this build
- * uses is not shown here, on the row below, or in any log — see
- * [ListenTogether.customServerUrl].
- */
-@Composable
-private fun ServerHealthRow(
-    status: ListenTogether.ServerStatus,
-    onRecheck: () -> Unit,
-) {
-    SettingsGroup {
-        SettingsRow(
-            icon = when (status.health) {
-                ListenTogether.Health.ONLINE -> SfIcons.CloudDone
-                ListenTogether.Health.OFFLINE -> SfIcons.CloudOff
-                else -> SfIcons.Cloud
-            },
-            title = stringResource(R.string.listen_together_server),
-            subtitle = when (status.health) {
-                ListenTogether.Health.ONLINE ->
-                    if (status.isFallback) {
-                        stringResource(R.string.listen_together_server_online_fallback, status.latencyMs)
-                    } else {
-                        stringResource(R.string.listen_together_server_online, status.latencyMs)
-                    }
-                ListenTogether.Health.OFFLINE ->
-                    stringResource(R.string.listen_together_server_offline)
-                ListenTogether.Health.CHECKING ->
-                    stringResource(R.string.listen_together_server_checking)
-                ListenTogether.Health.UNKNOWN ->
-                    stringResource(R.string.listen_together_server_unknown)
-            },
-            trailing = if (status.health == ListenTogether.Health.CHECKING) ({ Spinner() }) else null,
-            onClick = onRecheck,
-        )
     }
 }
 
@@ -649,11 +604,6 @@ private fun ServerConnectionLine(connection: ServerConnectionState) {
             SfIcons.CloudDone,
             MaterialTheme.colorScheme.primary,
             stringResource(R.string.listen_together_status_custom_online, connection.latencyMs),
-        )
-        is ServerConnectionState.CustomFallback -> Triple(
-            SfIcons.CloudOff,
-            MaterialTheme.colorScheme.error,
-            stringResource(R.string.listen_together_status_custom_fallback, connection.latencyMs),
         )
         ServerConnectionState.Offline -> Triple(
             SfIcons.CloudOff,
@@ -837,8 +787,6 @@ private fun InAParty(
     onShare: () -> Unit,
     onShareLink: () -> Unit,
     onLeave: () -> Unit,
-    onSetCapacity: (Int) -> Unit,
-    onSetHostOnlyControl: (Boolean) -> Unit,
     onKick: (String) -> Unit,
 ) {
     SettingsGroup(
@@ -871,6 +819,25 @@ private fun InAParty(
         )
     }
 
+    HostRequests(state)
+
+    if (state.isHost) {
+        SettingsGroup {
+            SettingsRow(
+                icon = SfIcons.Tune,
+                title = stringResource(R.string.listen_together_anyone_can_control),
+                subtitle = stringResource(R.string.listen_together_anyone_can_control_subtitle),
+                trailing = {
+                    IosSwitch(
+                        checked = !state.hostOnlyControl,
+                        onCheckedChange = { ListenTogether.setHostOnlyControl(!it) },
+                    )
+                },
+                onClick = { ListenTogether.setHostOnlyControl(!state.hostOnlyControl) },
+            )
+        }
+    }
+
     NowPlayingInTheParty(state)
 
     SettingsGroup(
@@ -881,41 +848,15 @@ private fun InAParty(
         ),
         footer = stringResource(R.string.listen_together_members_footer, state.maxMembers),
     ) {
-        if (state.you?.isHost == true) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.listen_together_party_size),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(stringResource(R.string.listen_together_host_controls), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TextButton(onClick = { onSetCapacity(state.maxMembers - 1) }, enabled = state.maxMembers > maxOf(2, state.members.size)) { Text("−", color = MaterialTheme.colorScheme.onSurface) }
-                Text("${state.maxMembers}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(28.dp), textAlign = TextAlign.Center)
-                TextButton(onClick = { onSetCapacity(state.maxMembers + 1) }, enabled = state.maxMembers < 10) { Text("+", color = MaterialTheme.colorScheme.onSurface) }
-            }
-            RowDivider()
-            SettingsRow(
-                icon = SfIcons.Lock,
-                title = stringResource(R.string.listen_together_host_only),
-                subtitle = stringResource(R.string.listen_together_host_only_subtitle),
-                trailing = {
-                    IosSwitch(
-                        checked = state.hostOnlyControl,
-                        onCheckedChange = onSetHostOnlyControl,
-                    )
-                },
-                onClick = { onSetHostOnlyControl(!state.hostOnlyControl) },
-            )
-            RowDivider()
-        }
         state.members.forEachIndexed { index, member ->
             if (index > 0) RowDivider()
-            MemberRow(member = member, isYou = member.memberId == state.you?.memberId, canKick = state.you?.isHost == true && !member.isHost, onKick = { onKick(member.memberId) })
+            MemberRow(
+                member = member,
+                isYou = member.memberId == state.you?.memberId,
+                canKick = state.isHost && !member.isHost,
+                onKick = { onKick(member.memberId) },
+                onMakeHost = { ListenTogether.transferHost(member.memberId) },
+            )
         }
     }
 
@@ -1018,7 +959,13 @@ private fun PartyAvatar(url: String?, size: Dp = ICON_SIZE) {
 }
 
 @Composable
-private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = false, onKick: () -> Unit = {}) {
+private fun MemberRow(
+    member: PartyMember,
+    isYou: Boolean,
+    canKick: Boolean = false,
+    onKick: () -> Unit = {},
+    onMakeHost: () -> Unit = {},
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1077,6 +1024,10 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
             Spacer(Modifier.width(8.dp))
             Badge(stringResource(R.string.listen_together_host))
         } else if (canKick) {
+            // Only someone connected can take the room over; the relay would hand it straight back.
+            if (member.connected) {
+                TextButton(onClick = onMakeHost) { Text(stringResource(R.string.listen_together_make_host)) }
+            }
             TextButton(onClick = onKick) { Text(stringResource(R.string.listen_together_remove)) }
         }
     }
@@ -1120,6 +1071,8 @@ private fun Spinner(modifier: Modifier = Modifier.size(18.dp)) {
         modifier = modifier,
     )
 }
+
+private const val LIMUSIC_RELAY_URL = "https://sync.limusic.app"
 
 private fun elapsed(ms: Long): String {
     val total = (ms / 1000).coerceAtLeast(0)

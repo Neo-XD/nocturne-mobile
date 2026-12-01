@@ -7,7 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.core.view.WindowCompat
-import com.nocturne.music.data.listentogether.JamInviteLink
+import com.nocturne.music.data.listentogether.RoomInviteLink
 import com.nocturne.music.playback.MusicLink
 import com.nocturne.music.playback.PlayerDeepLink
 import com.nocturne.music.playback.rememberMediaController
@@ -62,7 +62,7 @@ class TvActivity : ComponentActivity() {
 
     private fun consumeLinks(intent: Intent) {
         PlayerDeepLink.consume(intent)
-        JamInviteLink.consume(intent)
+        RoomInviteLink.consume(intent)
         MusicLink.consume(intent)
     }
 

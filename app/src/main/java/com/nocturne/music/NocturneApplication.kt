@@ -26,13 +26,17 @@ import com.nocturne.music.data.canvas.CanvasCache
 import com.nocturne.music.data.smb.SmbCoverFetcher
 import com.nocturne.music.data.webdav.WebDavCoilAuth
 import com.nocturne.music.data.canvas.SpotifyToken
+import com.nocturne.music.data.spotify.SpotifyAuth
+import com.nocturne.music.data.spotify.SpotifyImporter
 import com.nocturne.music.data.spotify.SpotifyLibrary
+import com.nocturne.music.data.spotify.SpotifyMatchOverrides
 import com.nocturne.music.playback.AudioCache
 import com.nocturne.music.playback.LastPlayed
 import com.nocturne.music.playback.BoundedContextPersistence
 import com.nocturne.music.playback.OriginalVersion
 import com.nocturne.music.data.innertube.Innertube
 import com.nocturne.music.data.innertube.AndroidStreamHooks
+import com.nocturne.music.data.devicelink.DeviceLink
 import com.nocturne.music.data.listentogether.ListenTogether
 import com.nocturne.music.data.scrobbling.LastFM
 import com.nocturne.music.data.settings.AppSettings
@@ -95,6 +99,9 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
         SpotifyLibrary.auth = SpotifyLibrary.Auth {
             SpotifyToken.accessToken()?.let { SpotifyLibrary.Tokens(it, SpotifyToken.clientToken()) }
         }
+        SpotifyLibrary.oauthToken = { SpotifyAuth.accessToken() }
+        SpotifyMatchOverrides.init(this)
+        SpotifyImporter.overrideLookup = { SpotifyMatchOverrides.get(it) }
         // The per-app language picker, which YouTube Music's `hl` follows.
         // Full tag (zh-Hant / zh-Hans preserved); Innertube maps to hl/gl.
         Innertube.appLanguage = { AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag() }
@@ -104,6 +111,7 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
         // PlaybackService shares this process, so seeding the cookie here means
         // stream resolution is authenticated from the first play onwards.
         authStore = AuthStore(this)
+        SpotifyAuth.init(authStore)
         // Opened off the main thread, alongside everything below: none of these
         // reads a setting or the session, and between them they are the slowest
         // opens at startup — SourceRegistry's encrypted store most of all.
@@ -154,6 +162,7 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
         // and the clock offset are not restored — both are re-established on
         // the next connect, which is the only way to be sure they are current.
         ListenTogether.init(this)
+        DeviceLink.init(this, authStore)
         SearchHistory.init(this)
         LastPlayed.init(this)
         BoundedContextPersistence.init(this)
@@ -199,7 +208,6 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
         }
         // Initialize LastFM with saved settings if available
         initLastfm()
-        com.nocturne.music.sync.NocturneSyncManager.init(this)
         // The public "apps open right now" count; see Presence.
         com.nocturne.music.data.presence.AndroidPresence.install(this)
         backgroundInit.join()
