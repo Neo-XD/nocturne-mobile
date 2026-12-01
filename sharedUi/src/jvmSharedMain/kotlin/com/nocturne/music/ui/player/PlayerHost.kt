@@ -133,10 +133,6 @@ interface PlayerHost {
     /** Make the watch the speaker. */
     fun selectWatchOutput() = Unit
 
-    /** Nocturne Sync PC state */
-    val nocturneSync: StateFlow<NocturneSyncUi> get() = NoSync
-    fun toggleNocturneSync() = Unit
-
     /** Play Anywhere (device link) state for the output picker and remote player mode. */
     val deviceLink: StateFlow<DeviceLinkUi> get() = NoDeviceLink
     fun playOnLinkedDevice(deviceId: String) = Unit
@@ -209,7 +205,6 @@ internal fun MusicVideoSurface(
 ) = PlayerPlatform.host.MusicVideo(videoId, fit, onRenderedChanged, modifier)
 
 private val NoWatch = MutableStateFlow(WatchOutputUi())
-private val NoSync = MutableStateFlow(NocturneSyncUi())
 private val NoDeviceLink = MutableStateFlow(DeviceLinkUi())
 
 data class LinkedDeviceUi(
@@ -225,13 +220,6 @@ data class DeviceLinkUi(
     val remoteActive: Boolean = false,
     val activeDeviceName: String? = null,
     val peers: List<LinkedDeviceUi> = emptyList(),
-)
-
-data class NocturneSyncUi(
-    val connected: Boolean = false,
-    val hostName: String = "",
-    val active: Boolean = false,
-    val status: String = "",
 )
 
 /** What the output drawer needs to draw the watch's row. */

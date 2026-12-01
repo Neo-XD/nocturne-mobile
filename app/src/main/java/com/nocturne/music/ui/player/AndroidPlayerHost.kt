@@ -149,11 +149,10 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         val outputs = rememberAndroidAudioOutputs()
         val cast by CastController.state.collectAsStateWithLifecycle()
         val watch by WearBridge.watchOutput.collectAsStateWithLifecycle()
-        val sync by nocturneSync.collectAsStateWithLifecycle()
         val link by deviceLink.collectAsStateWithLifecycle()
         // While a receiver or remote device is the speaker no output of this phone is
         // playing, so none of them is lit; the remote row is.
-        return if (cast.casting || watch.active || sync.active || link.remoteActive) {
+        return if (cast.casting || watch.active || link.remoteActive) {
             outputs.map { it.copy(isActive = false) }
         } else {
             outputs
@@ -169,9 +168,6 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         if (CastController.state.value.casting) CastController.disconnect(resumeHere = true)
         AudioRouting.select(id)
         WearBridge.leaveWatchOutput()
-        if (com.nocturne.music.sync.NocturneSyncManager.playbackTarget.value == com.nocturne.music.sync.NocturnePlaybackTarget.REMOTE_PC) {
-            com.nocturne.music.sync.NocturneSyncManager.requestTransferToPhone()
-        }
         if (DeviceLink.state.value.isRemoteDeviceActive()) {
             DeviceLink.continueHere()
         }
@@ -181,42 +177,6 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         WearBridge.watchOutput
             .map { WatchOutputUi(available = it.available, name = it.name, active = it.active) }
             .stateIn(scope, SharingStarted.Eagerly, WatchOutputUi())
-    }
-
-    override val nocturneSync: StateFlow<NocturneSyncUi> by lazy {
-        combine(
-            com.nocturne.music.sync.NocturneSyncManager.connectionState,
-            com.nocturne.music.sync.NocturneSyncManager.statusMessage,
-            com.nocturne.music.sync.NocturneSyncManager.playbackTarget,
-            com.nocturne.music.sync.NocturneSyncManager.activeConnectedDevice,
-        ) { conn, status, target, dev ->
-            val isConnected = conn == com.nocturne.music.sync.NocturneSyncState.CONNECTED
-            val isActive = isConnected && target == com.nocturne.music.sync.NocturnePlaybackTarget.REMOTE_PC
-            val name = dev?.name ?: com.nocturne.music.sync.NocturneSyncManager.discoveredDevice.value?.substringBefore(" (")?.ifBlank { null } ?: "Nocturne PC"
-            NocturneSyncUi(
-                connected = isConnected,
-                hostName = name,
-                active = isActive,
-                status = status,
-            )
-        }.stateIn(scope, SharingStarted.Eagerly, NocturneSyncUi())
-    }
-
-    override fun toggleNocturneSync() {
-        if (com.nocturne.music.sync.NocturneSyncManager.connectionState.value == com.nocturne.music.sync.NocturneSyncState.CONNECTED) {
-            if (com.nocturne.music.sync.NocturneSyncManager.playbackTarget.value == com.nocturne.music.sync.NocturnePlaybackTarget.REMOTE_PC) {
-                com.nocturne.music.sync.NocturneSyncManager.requestTransferToPhone()
-            } else {
-                com.nocturne.music.sync.NocturneSyncManager.requestTransferToDesktop()
-            }
-        } else {
-            val mostRecent = com.nocturne.music.sync.NocturneSyncManager.savedDevices.value.maxByOrNull { it.lastConnectedMs }
-            if (mostRecent != null) {
-                com.nocturne.music.sync.NocturneSyncManager.connectToSaved(mostRecent)
-            } else {
-                com.nocturne.music.sync.NocturneSyncManager.startConnect()
-            }
-        }
     }
 
     override val deviceLink: StateFlow<DeviceLinkUi> by lazy {

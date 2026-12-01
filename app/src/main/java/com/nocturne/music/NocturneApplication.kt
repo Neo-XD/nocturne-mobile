@@ -200,7 +200,6 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
         }
         // Initialize LastFM with saved settings if available
         initLastfm()
-        com.nocturne.music.sync.NocturneSyncManager.init(this)
         // The public "apps open right now" count; see Presence.
         com.nocturne.music.data.presence.AndroidPresence.install(this)
         backgroundInit.join()
