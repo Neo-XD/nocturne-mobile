@@ -234,7 +234,7 @@ internal const val SEEK_SETTLE_TIMEOUT_MS = 4_000L
 
 private val THUMB_SIZE = 54.dp
 private val HEADER_HEIGHT = 60.dp
-private val ART_TITLE_GAP = 20.dp
+private val ART_TITLE_GAP = 28.dp
 /**
  * How long the sleeve takes to travel the whole way between the full player and
  * the queue's header.
@@ -4219,19 +4219,19 @@ fun NowPlayingScreen(
                         }
                     }
                     if (!hideVolumeBar) {
-                        Spacer(Modifier.height(2.dp))
-                        transport()
                         Spacer(Modifier.height(4.dp))
+                        transport()
+                        Spacer(Modifier.height(6.dp))
                         VolumeRow(
                             value = { volume.level.value },
                             onValueChange = onVolumeChange,
                             onValueChangeFinished = onVolumeChangeFinished,
                         )
-                        Spacer(Modifier.height(2.dp))
-                    } else {
-                        Spacer(Modifier.height(2.dp))
-                        transport()
                         Spacer(Modifier.height(8.dp))
+                    } else {
+                        Spacer(Modifier.height(4.dp))
+                        transport()
+                        Spacer(Modifier.height(14.dp))
                     }
 
                     if (isSquareStyle) {
@@ -4286,7 +4286,7 @@ fun NowPlayingScreen(
                     } else {
                         playerActions()
                     }
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(24.dp))
                     }
                     }
                     }
