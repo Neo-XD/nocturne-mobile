@@ -504,7 +504,6 @@ fun ListenTogetherScreen(
         // half-typed to explain — the same shape as the ListenBrainz token.
         SettingsGroup(
             header = stringResource(R.string.listen_together_custom_server),
-            footer = stringResource(R.string.listen_together_custom_server_footer),
         ) {
             SettingsRow(
                 icon = SfIcons.Dns,
