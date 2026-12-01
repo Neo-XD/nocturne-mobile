@@ -766,8 +766,12 @@ class PlaybackService : MediaLibraryService() {
         WearBridge.createSpeaker(this, scope, localPlayer = { player }, onChanged = { publishWidgetState() })
     }
 
+    private val deviceLinkSpeaker by lazy {
+        DeviceLinkSpeaker(scope, localPlayer = { player }, onChanged = { publishWidgetState() })
+    }
+
     /** Every remote speaker, as the one the session player reports. */
-    private val speakers by lazy { Speakers(listOf(castPlayback, watchSpeaker)) }
+    private val speakers by lazy { Speakers(listOf(castPlayback, watchSpeaker, deviceLinkSpeaker)) }
 
     /**
      * Binds playback to a Listen Together party, when there is one.
@@ -1817,6 +1821,7 @@ class PlaybackService : MediaLibraryService() {
         // session's wrapper reports the user's actions to it.
         partySync = PartySync(scope) { player }.also { it.start() }
         deviceLinkSync = DeviceLinkSync(scope) { player }.also { it.start() }
+        deviceLinkSpeaker.start()
         // AutoPlay has one shared supplier in a party. The host supplies it
         // while connected; if they disappear, the lowest stable connected member
         // ID takes over. That election is deterministic on every phone, so two
@@ -7847,6 +7852,9 @@ class PlaybackService : MediaLibraryService() {
         audioManager?.unregisterAudioDeviceCallback(outputDeviceCallback)
         partySync?.stop()
         partySync = null
+        deviceLinkSync?.stop()
+        deviceLinkSync = null
+        deviceLinkSpeaker.stop()
         player?.let {
             saveQueueSnapshot(it)
             savePlaybackState(it)

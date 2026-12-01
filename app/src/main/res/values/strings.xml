@@ -1356,4 +1356,35 @@
     <string name="diwali_title" translatable="false">Nocturne wishes you a Happy Diwali</string>
     <string name="diwali_subtitle" translatable="false">May this festival of lights fill your home with joy and your days with music.</string>
     <string name="diwali_cta" translatable="false">Let\'s Celebrate</string>
+    <string name="device_link_title">Linked devices</string>
+    <string name="device_link_subtitle">Play Anywhere across your devices</string>
+    <string name="device_link_connected_count">Online: %1$d</string>
+    <string name="device_link_playing_on">Playing on %1$s</string>
+    <string name="device_link_status_not_linked">Not linked to any devices yet</string>
+    <string name="device_link_status_connecting">Connecting to relay…</string>
+    <string name="device_link_status_connected">Connected</string>
+    <string name="device_link_status_unsupported">This relay does not support device linking</string>
+    <string name="device_link_this_device">This device</string>
+    <string name="device_link_rename_title">Rename device</string>
+    <string name="device_link_rename_hint">Device name</string>
+    <string name="device_link_pair_section">Link a device</string>
+    <string name="device_link_show_code">Show pairing code</string>
+    <string name="device_link_generating_code">Generating code…</string>
+    <string name="device_link_code_hint">Enter this code on your other device (expires in %1$d min)</string>
+    <string name="device_link_code_copied">Pairing code copied</string>
+    <string name="device_link_enter_code_label">Enter 6-character code</string>
+    <string name="device_link_link_button">Link</string>
+    <string name="device_link_paired_ok">Device linked</string>
+    <string name="device_link_invalid_code">Invalid or expired pairing code</string>
+    <string name="device_link_unreachable">Could not reach relay</string>
+    <string name="device_link_devices_section">Linked devices</string>
+    <string name="device_link_no_peers">No other devices linked yet</string>
+    <string name="device_link_online">Online</string>
+    <string name="device_link_offline">Offline</string>
+    <string name="device_link_playing_badge">Playing</string>
+    <string name="device_link_play_here">Continue here</string>
+    <string name="device_link_play_on">Play on this device</string>
+    <string name="device_link_unlink_device">Unlink</string>
+    <string name="device_link_unlink_self">Unlink this device</string>
+    <string name="device_link_unlink_self_subtitle">Leave the link group and clear saved credentials</string>
 </resources>

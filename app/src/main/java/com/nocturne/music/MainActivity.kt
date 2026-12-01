@@ -188,6 +188,7 @@ import com.nocturne.music.ui.screens.libraryDeviceItems
 import com.nocturne.music.ui.screens.SPOTIFY_BROWSE_ID
 import com.nocturne.music.ui.screens.libraryLinks
 import com.nocturne.music.ui.screens.CACHE_FOLDER_BROWSE_ID
+import com.nocturne.music.ui.screens.DeviceLinkScreen
 import com.nocturne.music.ui.screens.ListenTogetherScreen
 import com.nocturne.music.ui.screens.PartyServerEditor
 import com.nocturne.music.ui.screens.SignatureApiEditor
@@ -3277,6 +3278,8 @@ private fun BitChordApp(
                             )
                         } else if (pageRoute == AppRoute.WearOs) {
                             WearOsScreen(contentPadding = listPadding)
+                        } else if (pageRoute == AppRoute.DeviceLink) {
+                            DeviceLinkScreen(contentPadding = listPadding)
                         } else if (pageRoute == AppRoute.ListenTogether) {
                             ListenTogetherScreen(
                                 signedIn = signedIn,
@@ -3335,6 +3338,7 @@ private fun BitChordApp(
                                 onTranslationLanguage = { showTranslationLanguage = true },
                                 onSources = { navigator.push(AppRoute.Sources) },
                                 onListenTogether = { navigator.push(AppRoute.ListenTogether) },
+                                onDeviceLink = { navigator.push(AppRoute.DeviceLink) },
                                 onWearOs = { navigator.push(AppRoute.WearOs) },
                                 onSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
                                 onAppLanguage = { showAppLanguage = true },
@@ -4060,6 +4064,7 @@ private fun BitChordApp(
                         AppRoute.AccountScrobbling -> stringResource(R.string.account_scrobbling)
                         AppRoute.Sources -> stringResource(R.string.sources)
                         AppRoute.ListenTogether -> stringResource(R.string.listen_together)
+                        AppRoute.DeviceLink -> stringResource(R.string.device_link_title)
                         AppRoute.WearOs -> stringResource(R.string.wear_os_page_title)
                         AppRoute.Equalizer -> stringResource(R.string.equalizer)
                         AppRoute.Settings -> stringResource(R.string.settings)

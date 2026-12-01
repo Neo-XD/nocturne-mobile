@@ -61,7 +61,9 @@ class DeviceLinkSync(
     /** Called from [PlaybackService] when the user drives playback locally. */
     fun onLocalIntent() {
         if (ListenTogether.state.value.inParty) return
-        if (DeviceLink.state.value.connection != LinkConnection.CONNECTED) return
+        val current = DeviceLink.state.value
+        if (current.connection != LinkConnection.CONNECTED) return
+        if (current.isRemoteDeviceActive()) return
         scope.launch(Dispatchers.Main) {
             publishLocalPlayerState()
         }

@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.ScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Animation
@@ -156,7 +157,10 @@ import com.nocturne.music.data.model.Account
 import com.nocturne.music.data.LocalMediaRepository
 import com.nocturne.music.data.NerdStats
 import com.nocturne.music.data.scrobbling.LastFM
+import com.nocturne.music.data.devicelink.DeviceLink
 import com.nocturne.music.data.listentogether.ListenTogether
+import com.nocturne.music.data.listentogether.limusic.LinkConnection
+import com.nocturne.music.playback.isRemoteDeviceActive
 import com.nocturne.music.data.settings.AppSettings
 import com.nocturne.music.data.settings.OutputPcmMode
 import com.nocturne.music.data.settings.BitPerfectMode
@@ -203,6 +207,7 @@ fun SettingsScreen(
     onTranslationLanguage: () -> Unit,
     onSources: () -> Unit,
     onListenTogether: () -> Unit,
+    onDeviceLink: () -> Unit,
     onWearOs: () -> Unit,
     onSpotifyCanvasAuth: () -> Unit,
     onAppLanguage: () -> Unit,
@@ -338,6 +343,7 @@ fun SettingsScreen(
     // Read here so the row can say "In a party · ABC123" rather than making
     // somebody open the screen to find out whether they are still in one.
     val party by ListenTogether.state.collectAsStateWithLifecycle()
+    val linkState by DeviceLink.state.collectAsStateWithLifecycle()
 
     // Filters the rows below — see [SettingsSearch]. Blank shows everything,
     // exactly as if the field weren't there.
@@ -502,6 +508,27 @@ fun SettingsScreen(
                         } ?: stringResource(R.string.listen_together_subtitle),
                         badge = party.members.size.takeIf { party.inParty && it > 1 }?.toString(),
                         onClick = onListenTogether,
+                    )
+                }
+                val deviceLinkTitle = stringResource(R.string.device_link_title)
+                val onlinePeers = linkState.users.count { it.userId != linkState.selfId && it.isConnected }
+                val activeRemoteName = if (linkState.isRemoteDeviceActive()) {
+                    linkState.users.firstOrNull { it.userId == linkState.hostId }?.username?.ifBlank { null }
+                } else {
+                    null
+                }
+                row(deviceLinkTitle, "devices", "play anywhere", "link", "sync", "remote") {
+                    SettingsRow(
+                        icon = Icons.Rounded.Devices,
+                        title = deviceLinkTitle,
+                        subtitle = when {
+                            activeRemoteName != null -> stringResource(R.string.device_link_playing_on, activeRemoteName)
+                            linkState.connection == LinkConnection.CONNECTED && onlinePeers > 0 ->
+                                stringResource(R.string.device_link_connected_count, onlinePeers)
+                            else -> stringResource(R.string.device_link_subtitle)
+                        },
+                        badge = onlinePeers.takeIf { linkState.connection == LinkConnection.CONNECTED && it > 0 }?.toString(),
+                        onClick = onDeviceLink,
                     )
                 }
             }
