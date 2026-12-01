@@ -262,8 +262,11 @@ import com.nocturne.music.ui.SearchSource
 import com.nocturne.music.ui.components.BottomFadeScrim
 import com.nocturne.music.ui.components.TopFadeBlur
 import com.nocturne.music.ui.components.FloatingBarsTapGuard
+import com.nocturne.music.ui.components.ADAPTIVE_MINI_PLAYER_MAX_WIDTH
+import com.nocturne.music.ui.components.AdaptiveNavigationRail
 import com.nocturne.music.ui.components.BottomTab
 import com.nocturne.music.ui.components.FLOATING_BAR_MAX_WIDTH
+import com.nocturne.music.ui.components.useAdaptiveRail
 import com.nocturne.music.ui.components.FloatingBottomBar
 import com.nocturne.music.ui.components.GlassNavBar
 import com.nocturne.music.ui.components.M3EFloatingNavDock
@@ -2483,9 +2486,15 @@ private fun BitChordApp(
     // under the status bar inset, and that inset varies by device and by window,
     // so a fixed number only ever lines up on the one device it was picked on.
     // See [topBarContentPadding].
+    val useRail = useAdaptiveRail(windowWidth)
     val listPadding = PaddingValues(
         top = topBarContentPadding(),
-        bottom = if (activeTrack != null) 210.dp else 140.dp,
+        bottom = when {
+            useRail && activeTrack != null -> 128.dp
+            useRail -> 36.dp
+            activeTrack != null -> 210.dp
+            else -> 140.dp
+        },
     )
 
     // What colour the page currently under the bars is. The fades either end
@@ -2875,11 +2884,30 @@ private fun BitChordApp(
         // Everything a page's menu floats over, and so what [pageBackdrop]
         // takes its still of; the menus themselves are drawn outside it. On the
         // window's background, which the pages don't paint: see `paintBackdrop`.
+        // One tab handler, shared by both the tablet navigation rail and phone bottom bars.
+        val onTabSelected: (Int) -> Unit = { index ->
+            navigator.clear()
+            viewModel.closeMoodGenre()
+            if (index == TAB_SEARCH) {
+                if (selectedTab == TAB_SEARCH) {
+                    searchFocusRequested = true
+                }
+            }
+            selectedTab = index
+        }
+
         Row(
             Modifier
                 .fillMaxSize()
                 .snapshotBackdropSource(pageBackdrop, floor = MaterialTheme.colorScheme.background),
         ) {
+            if (useRail) {
+                AdaptiveNavigationRail(
+                    tabs = tabs,
+                    selectedIndex = selectedTab,
+                    onTabSelected = onTabSelected,
+                )
+            }
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 // The artwork and the pages share one recorded layer: the glass samples both, and its
                 // opaque floor sits under the artwork instead of painting over it.
@@ -4199,21 +4227,40 @@ private fun BitChordApp(
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
 
-                // One tab handler, whichever bar is drawing it.
-                // A tab is a fresh start: everything pushed over the old one —
-                // routes and release pages alike — goes with it.
-                val onTabSelected: (Int) -> Unit = { index ->
-                    navigator.clear()
-                    viewModel.closeMoodGenre()
-                    if (index == TAB_SEARCH) {
-                        if (selectedTab == TAB_SEARCH) {
-                            searchFocusRequested = true
-                        }
+                if (useRail) Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .widthIn(max = ADAPTIVE_MINI_PLAYER_MAX_WIDTH)
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .navigationBarsPadding()
+                        .padding(bottom = 12.dp)
+                        .onSizeChanged { floatingBarsHeight.intValue = it.height },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    QueueActionNoticeHost(queueNotice)
+                    activeTrack?.let { song ->
+                        MiniPlayer(
+                            song = song,
+                            isPlaying = effectiveIsPlaying,
+                            isLoading = playPauseBusy,
+                            hazeState = hazeState,
+                            onPlayPause = { togglePlayPause() },
+                            onNext = { controller?.seekToNextMediaItem() },
+                            onPrevious = { controller?.seekToPrevious() },
+                            onExpand = if (reducePlayerMotion) {
+                                { showNowPlaying = true }
+                            } else {
+                                playerSheetMotion::open
+                            },
+                            controlsLocked = controlsLocked,
+                            onBlockedControl = showHostOnlyNotice,
+                            dock = activeDock,
+                            pull = playerSheetMotion.takeIf { !reducePlayerMotion },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
-                    selectedTab = index
-                }
-
-                if (uiStyle == UiStyle.M3E) Column(
+                } else if (uiStyle == UiStyle.M3E) Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .widthIn(max = FLOATING_BAR_MAX_WIDTH)

@@ -297,6 +297,9 @@ fun SettingsScreen(
     val wifiOnlyDownloads by AppSettings.wifiOnlyDownloads.collectAsStateWithLifecycle()
     val exportDownloads by AppSettings.exportDownloads.collectAsStateWithLifecycle()
     val syncDownloadedPlaylists by AppSettings.syncDownloadedPlaylists.collectAsStateWithLifecycle()
+    val autoDownloadTopSongs by AppSettings.autoDownloadTopSongs.collectAsStateWithLifecycle()
+    val autoDownloadTopCount by AppSettings.autoDownloadTopCount.collectAsStateWithLifecycle()
+    val autoDownloadWifiOnly by AppSettings.autoDownloadWifiOnly.collectAsStateWithLifecycle()
     val stopOnTaskRemoved by AppSettings.stopOnTaskRemoved.collectAsStateWithLifecycle()
     val hideVolumeBar by AppSettings.hideVolumeBar.collectAsStateWithLifecycle()
     val hideStatusBarInPlayer by AppSettings.hideStatusBarInPlayer.collectAsStateWithLifecycle()
@@ -593,6 +596,45 @@ fun SettingsScreen(
                     onCheckedChange = AppSettings::setSyncDownloadedPlaylists,
                     subtitle = stringResource(R.string.sync_downloaded_playlists_subtitle),
                 )
+            }
+            val autoDownloadTopTitle = stringResource(R.string.auto_download_top_songs)
+            row(autoDownloadTopTitle, "most listened", "smart download", "top songs", "automatic", "offline") {
+                SettingsSubRow(
+                    title = autoDownloadTopTitle,
+                    checked = autoDownloadTopSongs,
+                    onCheckedChange = AppSettings::setAutoDownloadTopSongs,
+                    subtitle = stringResource(R.string.auto_download_top_songs_subtitle, autoDownloadTopCount),
+                )
+            }
+            if (autoDownloadTopSongs) {
+                val countOptions = AppSettings.AUTO_DOWNLOAD_TOP_COUNT_OPTIONS
+                val countLabels = countOptions.map { it.toString() }
+                val selectedCountIndex = countOptions.indexOf(autoDownloadTopCount).coerceAtLeast(0)
+                val topLimitTitle = stringResource(R.string.auto_download_top_limit)
+                row(topLimitTitle, "limit", "songs", "count", divided = false) {
+                    Column(modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, top = 4.dp, bottom = 10.dp)) {
+                        Text(
+                            text = topLimitTitle,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
+                        SegmentedControl(
+                            options = countLabels,
+                            selectedIndex = selectedCountIndex,
+                            onSelect = { idx -> AppSettings.setAutoDownloadTopCount(countOptions[idx]) },
+                        )
+                    }
+                }
+                val autoWifiTitle = stringResource(R.string.auto_download_wifi_only)
+                row(autoWifiTitle, "wi-fi", "cellular", "smart download", divided = false) {
+                    SettingsSubRow(
+                        title = autoWifiTitle,
+                        checked = autoDownloadWifiOnly,
+                        onCheckedChange = AppSettings::setAutoDownloadWifiOnly,
+                        badge = stringResource(R.string.blocking).takeIf { autoDownloadWifiOnly && metered == true },
+                    )
+                }
             }
         }
 

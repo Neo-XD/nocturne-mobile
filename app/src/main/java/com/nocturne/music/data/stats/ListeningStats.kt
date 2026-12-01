@@ -234,6 +234,9 @@ object ListeningStats {
             bucket.days[day] = (bucket.days[day] ?: 0L) + playedMs
             dirty = true
         }
+        if (countsAsPlay) {
+            com.nocturne.music.download.SmartDownloads.onTrackPlayed()
+        }
     }
 
     /**

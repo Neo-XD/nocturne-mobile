@@ -1430,4 +1430,8 @@
     <string name="spotify_rename_playlist">Rename playlist</string>
     <string name="spotify_playlist_name">Playlist name</string>
     <string name="spotify_create">Create</string>
+    <string name="auto_download_top_songs">Auto-download most listened</string>
+    <string name="auto_download_top_songs_subtitle">Keeps your most-played songs offline (limit: %1$d) and removes older auto-downloads</string>
+    <string name="auto_download_top_limit">Song limit</string>
+    <string name="auto_download_wifi_only">Auto-download on Wi-Fi only</string>
 </resources>

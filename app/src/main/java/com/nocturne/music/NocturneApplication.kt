@@ -46,6 +46,7 @@ import com.nocturne.music.data.stats.ArtistFacts
 import com.nocturne.music.data.stats.ListeningStats
 import com.nocturne.music.download.Downloads
 import com.nocturne.music.download.PlaylistSync
+import com.nocturne.music.download.SmartDownloads
 import androidx.work.Configuration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -176,6 +177,7 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
         Downloads.init(this)
         // After both of the things a check reads: the setting and the record.
         PlaylistSync.init(this)
+        SmartDownloads.init(this)
         // The device's own listening record. Opened here rather than in
         // PlaybackService because the Replay page reads it from the UI side and
         // both live in this process — one owner, one directory.

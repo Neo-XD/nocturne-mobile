@@ -248,6 +248,15 @@ object AppSettings {
      */
     val syncDownloadedPlaylists = MutableStateFlow(false)
 
+    /** Automatically download the listener's most-played tracks for offline playback. */
+    val autoDownloadTopSongs = MutableStateFlow(false)
+
+    /** How many top-played tracks [com.nocturne.music.download.SmartDownloads] keeps offline. */
+    val autoDownloadTopCount = MutableStateFlow(DEFAULT_AUTO_DOWNLOAD_TOP_COUNT)
+
+    /** Restrict automatic most-listened downloads to unmetered Wi-Fi connections. */
+    val autoDownloadWifiOnly = MutableStateFlow(true)
+
     /** Whether the active network charges for data. `null` while offline. */
     val meteredConnection = MutableStateFlow<Boolean?>(null)
 
@@ -948,6 +957,10 @@ object AppSettings {
     val downloadsAllowedNow: Boolean
         get() = !wifiOnlyDownloads.value || meteredConnection.value != true
 
+    /** Whether automatic most-listened downloads may run on the current connection. */
+    val autoDownloadsAllowedNow: Boolean
+        get() = !autoDownloadWifiOnly.value || meteredConnection.value != true
+
     /**
      * [authStore] is the application's own, passed in rather than opened again:
      * each open of the encrypted store is a keystore round trip, and a second
@@ -994,6 +1007,11 @@ object AppSettings {
         wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
         exportDownloads.value = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, false)
         syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, false)
+        autoDownloadTopSongs.value = prefs.getBoolean(KEY_AUTO_DOWNLOAD_TOP_SONGS, false)
+        autoDownloadTopCount.value = prefs.getInt(KEY_AUTO_DOWNLOAD_TOP_COUNT, DEFAULT_AUTO_DOWNLOAD_TOP_COUNT)
+            .takeIf { it in AUTO_DOWNLOAD_TOP_COUNT_OPTIONS }
+            ?: DEFAULT_AUTO_DOWNLOAD_TOP_COUNT
+        autoDownloadWifiOnly.value = prefs.getBoolean(KEY_AUTO_DOWNLOAD_WIFI_ONLY, true)
         crossfadeSeconds.value = prefs.getInt(KEY_CROSSFADE, 0)
         smartFadeEnabled.value = prefs.getBoolean(KEY_SMART_FADE, false)
         automixPerformanceMode.value = runCatching {
@@ -1931,7 +1949,24 @@ object AppSettings {
 
     fun setSyncDownloadedPlaylists(value: Boolean) {
         syncDownloadedPlaylists.value = value
-        prefs.edit().putBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, value).apply()
+        prefs.edit { putBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, value) }
+    }
+
+    fun setAutoDownloadTopSongs(value: Boolean) {
+        autoDownloadTopSongs.value = value
+        prefs.edit { putBoolean(KEY_AUTO_DOWNLOAD_TOP_SONGS, value) }
+    }
+
+    fun setAutoDownloadTopCount(value: Int) {
+        val clamped = value.takeIf { it in AUTO_DOWNLOAD_TOP_COUNT_OPTIONS }
+            ?: DEFAULT_AUTO_DOWNLOAD_TOP_COUNT
+        autoDownloadTopCount.value = clamped
+        prefs.edit { putInt(KEY_AUTO_DOWNLOAD_TOP_COUNT, clamped) }
+    }
+
+    fun setAutoDownloadWifiOnly(value: Boolean) {
+        autoDownloadWifiOnly.value = value
+        prefs.edit { putBoolean(KEY_AUTO_DOWNLOAD_WIFI_ONLY, value) }
     }
 
     fun setLastfmPrimaryArtistOnly(value: Boolean) {
@@ -2352,6 +2387,11 @@ object AppSettings {
     private const val KEY_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"
     private const val KEY_EXPORT_DOWNLOADS = "export_downloads"
     private const val KEY_SYNC_DOWNLOADED_PLAYLISTS = "sync_downloaded_playlists"
+    private const val KEY_AUTO_DOWNLOAD_TOP_SONGS = "auto_download_top_songs"
+    private const val KEY_AUTO_DOWNLOAD_TOP_COUNT = "auto_download_top_count"
+    private const val KEY_AUTO_DOWNLOAD_WIFI_ONLY = "auto_download_wifi_only"
+    const val DEFAULT_AUTO_DOWNLOAD_TOP_COUNT = 25
+    val AUTO_DOWNLOAD_TOP_COUNT_OPTIONS = listOf(10, 25, 50, 100)
     private const val KEY_CROSSFADE = "crossfade_seconds"
     private const val KEY_SMART_FADE = "smart_fade_enabled"
     private const val KEY_AUTOMIX_PERFORMANCE_MODE = "automix_performance_mode"

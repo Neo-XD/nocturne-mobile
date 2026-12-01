@@ -281,7 +281,12 @@ object Downloads {
      *   listener, or already in flight from a tap. A track that failed, or was
      *   never reached, is not among them.
      */
-    internal suspend fun downloadNow(context: Context, songs: List<Song>, from: String?): Set<String> {
+    internal suspend fun downloadNow(
+        context: Context,
+        songs: List<Song>,
+        from: String?,
+        allowDownload: () -> Boolean = { AppSettings.downloadsAllowedNow },
+    ): Set<String> {
         val handled = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         val claimed = synchronized(lock) {
             songs.filter { song ->
@@ -310,7 +315,7 @@ object Downloads {
                                 handled += id
                                 return@withPermit
                             }
-                            if (!AppSettings.downloadsAllowedNow) return@withPermit
+                            if (!allowDownload()) return@withPermit
                             val job = launch { run(context, song) }
                             onRunning(id, job)
                             job.join()
