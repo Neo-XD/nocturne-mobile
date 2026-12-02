@@ -264,11 +264,14 @@ import com.nocturne.music.ui.components.TopFadeBlur
 import com.nocturne.music.ui.components.FloatingBarsTapGuard
 import com.nocturne.music.ui.components.ADAPTIVE_MINI_PLAYER_MAX_WIDTH
 import com.nocturne.music.ui.components.AdaptiveNavigationRail
+import com.nocturne.music.ui.components.AdaptiveTabletSidebar
 import com.nocturne.music.ui.components.BottomTab
 import com.nocturne.music.ui.components.FLOATING_BAR_MAX_WIDTH
 import com.nocturne.music.ui.components.useAdaptiveRail
+import com.nocturne.music.ui.components.useAdaptiveSidebar
 import com.nocturne.music.ui.components.FloatingBottomBar
 import com.nocturne.music.ui.components.GlassNavBar
+import com.nocturne.music.ui.components.NavBarSurfaceStyle
 import com.nocturne.music.ui.components.M3EFloatingNavDock
 import com.nocturne.music.ui.components.floatingtabbar.rememberFloatingTabBarScrollConnection
 import com.nocturne.music.ui.components.FrostedTopBar
@@ -444,37 +447,27 @@ class MainActivity : AppCompatActivity() {
                 // the floor the pages have always been drawn against, so it is
                 // laid down here too and the recording is opaque like the screen.
                 val windowBackground = MaterialTheme.colorScheme.background
-                val paintBackdrop: ContentDrawScope.() -> Unit = remember(windowBackground) {
-                    {
-                        drawRect(windowBackground)
-                        drawContent()
-                    }
-                }
-                val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-                CompositionLocalProvider(
-                    LocalOverscrollFactory provides iosOverscrollFactory,
-                    LocalLiquidGlassEnabled provides liquidGlassEnabled,
-                    LocalAppBackdrop provides appBackdrop,
-                ) {
-                // The window's width, measured rather than asked for.
-                //
-                // `Configuration.screenWidthDp` is the wrong question here: in a
-                // freeform or desktop window it can report the display rather
-                // than the window it is actually in, and it lands a beat late
-                // when that window is dragged. The layout downstream splits in
-                // two on the strength of this number and sizes both halves from
-                // it, so a stale one is a player pane sized for a window that no
-                // longer exists and a page squeezed to a sliver to pay for it.
-                // A measured constraint cannot be stale — it is the very width
-                // the split is about to be laid out in.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    BitChordApp(
-                        darkTheme = darkTheme,
-                        windowWidth = maxWidth,
-                        windowHeight = maxHeight,
-                        appBackdrop = appBackdrop,
-                    )
-                }
+                    val isTabletRail = useAdaptiveRail(maxWidth)
+                    val paintBackdrop: ContentDrawScope.() -> Unit = remember(windowBackground, isTabletRail) {
+                        {
+                            if (!isTabletRail) drawRect(windowBackground)
+                            drawContent()
+                        }
+                    }
+                    val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+                    CompositionLocalProvider(
+                        LocalOverscrollFactory provides iosOverscrollFactory,
+                        LocalLiquidGlassEnabled provides liquidGlassEnabled,
+                        LocalAppBackdrop provides appBackdrop,
+                    ) {
+                        BitChordApp(
+                            darkTheme = darkTheme,
+                            windowWidth = maxWidth,
+                            windowHeight = maxHeight,
+                            appBackdrop = appBackdrop,
+                        )
+                    }
                 }
             }
         }
@@ -2487,6 +2480,7 @@ private fun BitChordApp(
     // so a fixed number only ever lines up on the one device it was picked on.
     // See [topBarContentPadding].
     val useRail = useAdaptiveRail(windowWidth)
+    val useSidebar = useAdaptiveSidebar(windowWidth)
     val listPadding = PaddingValues(
         top = topBarContentPadding(),
         bottom = when {
@@ -2896,30 +2890,61 @@ private fun BitChordApp(
             selectedTab = index
         }
 
-        Row(
+        Box(
             Modifier
                 .fillMaxSize()
                 .snapshotBackdropSource(pageBackdrop, floor = MaterialTheme.colorScheme.background),
         ) {
+            // Single continuous full-bleed album wash spanning beneath both sidebar and content.
             if (useRail) {
-                AdaptiveNavigationRail(
-                    tabs = tabs,
-                    selectedIndex = selectedTab,
-                    onTabSelected = onTabSelected,
-                )
-            }
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                // The artwork and the pages share one recorded layer: the glass samples both, and its
-                // opaque floor sits under the artwork instead of painting over it.
-                ArtworkPageLayer(
+                AppArtworkBackdrop(
                     artUrlOrNull = (activeTrack ?: playerSong)?.thumbnailUrl,
                     darkTheme = darkTheme,
                     reduceDynamicBlur = reduceDynamicBlur,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .hazeSource(hazeState)
-                        .then(if (glassActive && glassSamplesBackdrop) Modifier.layerBackdrop(appBackdrop) else Modifier),
-                ) {
+                )
+            }
+            Row(Modifier.fillMaxSize()) {
+                AdaptiveLeftChrome(
+                    useSidebar = useSidebar,
+                    useRail = useRail,
+                    tabs = tabs,
+                    selectedTab = selectedTab,
+                    onTabSelected = onTabSelected,
+                    libraryLinks = libraryLinks(),
+                    libraryShelves = (libraryState as? UiState.Success)?.data?.shelves.orEmpty(),
+                    onLibraryItemClick = onLibraryItemClick,
+                    onNewPlaylist = { creatingPlaylist = true },
+                    signedIn = signedIn,
+                    accountName = account?.name,
+                    channelName = selectedChannelName,
+                    avatarUrl = account?.thumbnailUrl,
+                    accounts = googleAccounts,
+                    activeAccountId = activeAccountId,
+                    activeProfileId = activeProfileId,
+                    onSelectProfile = { accId, profId -> viewModel.selectProfile(accId, profId) },
+                    onLoadChannels = { viewModel.loadChannels() },
+                    onSwitchProfile = {
+                        viewModel.loadChannels()
+                        showAccountSelector = true
+                    },
+                    onSignIn = {
+                        navigator.clear()
+                        webSession = WebSessionMode.SIGN_IN
+                    },
+                    onOpenSettings = { navigator.push(AppRoute.Settings) },
+                )
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    // The artwork and the pages share one recorded layer: the glass samples both, and its
+                    // opaque floor sits under the artwork instead of painting over it.
+                    ArtworkPageLayer(
+                        artUrlOrNull = if (useRail) null else (activeTrack ?: playerSong)?.thumbnailUrl,
+                        darkTheme = darkTheme,
+                        reduceDynamicBlur = reduceDynamicBlur,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .hazeSource(hazeState)
+                            .then(if (glassActive && glassSamplesBackdrop) Modifier.layerBackdrop(appBackdrop) else Modifier),
+                    ) {
                     AnimatedContent(
                         // Whatever is on top of the back stack — see [AppNavigator].
                         targetState = when {
@@ -2966,12 +2991,8 @@ private fun BitChordApp(
                         },
                         modifier = Modifier
                             .then(
-                                if (glassActive) {
-                                    Modifier
-                                        // Every page's scroll passes through here, so
-                                        // the glass bar collapses on all of them
-                                        // without each one having to know about it.
-                                        .nestedScroll(navBarScroll)
+                                if (!useRail) {
+                                    Modifier.nestedScroll(navBarScroll)
                                 } else {
                                     Modifier
                                 },
@@ -4047,12 +4068,14 @@ private fun BitChordApp(
                         // Only worth surfacing where there's room for it and it won't
                         // be mistaken for a per-page action — Home, at rest.
                         if (route == null && detail == null && selectedTab == TAB_HOME) {
-                            IconButton(onClick = { navigator.push(AppRoute.Settings) }) {
-                                Icon(
-                                    Icons.Rounded.Settings,
-                                    contentDescription = stringResource(R.string.settings),
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                )
+                            if (!useSidebar) {
+                                IconButton(onClick = { navigator.push(AppRoute.Settings) }) {
+                                    Icon(
+                                        Icons.Rounded.Settings,
+                                        contentDescription = stringResource(R.string.settings),
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
                             }
                             updateNotice?.let { update ->
                                 IconButton(onClick = { showUpdateDialog = true }) {
@@ -4209,12 +4232,9 @@ private fun BitChordApp(
                     },
                 )
 
-                // Drawn before the bars so their own glass reads on top of it.
-                BottomFadeScrim(
+                // Drawn before the bars on phone so their glass reads cleanly; omitted on tablet to avoid a cut-off edge shadow.
+                if (!useRail) BottomFadeScrim(
                     withMiniPlayer = activeTrack != null,
-                    // Not the wash: by the foot of the screen the page has finished
-                    // easing out of it and into this, so this is what is actually
-                    // under the tab bar.
                     pageColor = chromePageColor,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
@@ -4227,79 +4247,39 @@ private fun BitChordApp(
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
 
-                if (useRail) Column(
+                if (useRail) AdaptiveRailMiniPlayer(
+                    queueNotice = queueNotice,
+                    activeTrack = activeTrack,
+                    isPlaying = effectiveIsPlaying,
+                    isLoading = playPauseBusy,
+                    hazeState = hazeState,
+                    onPlayPause = { togglePlayPause() },
+                    onNext = { controller?.seekToNextMediaItem() },
+                    onPrevious = { controller?.seekToPrevious() },
+                    onExpand = if (reducePlayerMotion) {
+                        { showNowPlaying = true }
+                    } else {
+                        playerSheetMotion::open
+                    },
+                    controlsLocked = controlsLocked,
+                    onBlockedControl = showHostOnlyNotice,
+                    dock = activeDock,
+                    pull = playerSheetMotion.takeIf { !reducePlayerMotion },
+                    onHeightChanged = { floatingBarsHeight.intValue = it },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                ) else Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .widthIn(max = ADAPTIVE_MINI_PLAYER_MAX_WIDTH)
+                        .widthIn(max = FLOATING_BAR_MAX_WIDTH)
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .navigationBarsPadding()
-                        .padding(bottom = 12.dp)
                         .onSizeChanged { floatingBarsHeight.intValue = it.height },
-                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     QueueActionNoticeHost(queueNotice)
-                    activeTrack?.let { song ->
-                        MiniPlayer(
-                            song = song,
-                            isPlaying = effectiveIsPlaying,
-                            isLoading = playPauseBusy,
-                            hazeState = hazeState,
-                            onPlayPause = { togglePlayPause() },
-                            onNext = { controller?.seekToNextMediaItem() },
-                            onPrevious = { controller?.seekToPrevious() },
-                            onExpand = if (reducePlayerMotion) {
-                                { showNowPlaying = true }
-                            } else {
-                                playerSheetMotion::open
-                            },
-                            controlsLocked = controlsLocked,
-                            onBlockedControl = showHostOnlyNotice,
-                            dock = activeDock,
-                            pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                    val navSurfaceStyle = when {
+                        uiStyle == UiStyle.M3E -> NavBarSurfaceStyle.M3E
+                        glassActive -> NavBarSurfaceStyle.LIQUID_GLASS
+                        else -> NavBarSurfaceStyle.FROSTED
                     }
-                } else if (uiStyle == UiStyle.M3E) Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .widthIn(max = FLOATING_BAR_MAX_WIDTH)
-                        .fillMaxWidth()
-                        .onSizeChanged { floatingBarsHeight.intValue = it.height },
-                ) {
-                    QueueActionNoticeHost(queueNotice)
-                    M3EFloatingNavDock(
-                        tabs = tabs,
-                        selectedIndex = selectedTab,
-                        onTabSelected = onTabSelected,
-                        song = activeTrack,
-                        isPlaying = effectiveIsPlaying,
-                        isLoading = playPauseBusy,
-                        onPlayPause = { togglePlayPause() },
-                        onNext = {
-                            controller?.seekToNextMediaItem()
-                        },
-                        onExpand = if (reducePlayerMotion) {
-                            { showNowPlaying = true }
-                        } else {
-                            playerSheetMotion::open
-                        },
-                        controlsLocked = controlsLocked,
-                        onBlockedControl = showHostOnlyNotice,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else if (glassActive) Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .widthIn(max = FLOATING_BAR_MAX_WIDTH)
-                        .fillMaxWidth()
-                        .onSizeChanged { floatingBarsHeight.intValue = it.height },
-                ) {
-                    QueueActionNoticeHost(queueNotice)
-                    // Liquid glass replaces the two stacked bars with the single
-                    // component they are stacked to imitate: the now playing
-                    // controls dock into the tab bar rather than riding above it,
-                    // and the pair folds together on scroll. See [GlassNavBar].
                     GlassNavBar(
                         tabs = tabs,
                         selectedIndex = selectedTab,
@@ -4308,15 +4288,9 @@ private fun BitChordApp(
                         song = activeTrack,
                         isPlaying = effectiveIsPlaying,
                         isLoading = playPauseBusy,
-                        onPlayPause = {
-                            togglePlayPause()
-                        },
-                        onNext = {
-                            controller?.seekToNextMediaItem()
-                        },
-                        onPrevious = {
-                            controller?.seekToPrevious()
-                        },
+                        onPlayPause = { togglePlayPause() },
+                        onNext = { controller?.seekToNextMediaItem() },
+                        onPrevious = { controller?.seekToPrevious() },
                         onExpand = if (reducePlayerMotion) {
                             { showNowPlaying = true }
                         } else {
@@ -4326,60 +4300,14 @@ private fun BitChordApp(
                         onBlockedControl = showHostOnlyNotice,
                         dock = activeDock,
                         pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        // Capped and centred rather than run to the page's edges
-                        // — see [FLOATING_BAR_MAX_WIDTH]. It sits on the Column
-                        // rather than on each bar so the two are held to the same
-                        // width and keep the shared left and right edge they have
-                        // on a phone. Before fillMaxWidth, so the fill has
-                        // already been bounded by the time it is applied.
-                        .widthIn(max = FLOATING_BAR_MAX_WIDTH)
-                        .fillMaxWidth()
-                        .onSizeChanged { floatingBarsHeight.intValue = it.height },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    QueueActionNoticeHost(queueNotice)
-                    activeTrack?.let { song ->
-                        MiniPlayer(
-                            song = song,
-                            isPlaying = effectiveIsPlaying,
-                            isLoading = playPauseBusy,
-                            hazeState = hazeState,
-                            onPlayPause = {
-                                togglePlayPause()
-                            },
-                            onNext = {
-                                controller?.seekToNextMediaItem()
-                            },
-                            onPrevious = {
-                                controller?.seekToPrevious()
-                            },
-                            onExpand = if (reducePlayerMotion) {
-                                { showNowPlaying = true }
-                            } else {
-                                playerSheetMotion::open
-                            },
-                            controlsLocked = controlsLocked,
-                            onBlockedControl = showHostOnlyNotice,
-                            dock = activeDock,
-                            pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    FloatingBottomBar(
-                        tabs = tabs,
-                        selectedIndex = selectedTab,
+                        surfaceStyle = navSurfaceStyle,
                         hazeState = hazeState,
-                        onTabSelected = onTabSelected,
+                        reduceDynamicBlur = reduceDynamicBlur,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
-
+            }
         }
 
         val playerRaised = showNowPlaying && (activeTrack != null || playerSong != null)
@@ -6404,6 +6332,151 @@ private const val SNAPSHOT_RELEASE_DELAY_MS = 400L
 private object PlayerSheetShape : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
         Outline.Rectangle(Rect(0f, -size.height, size.width, size.height))
+}
+
+@Composable
+private fun AdaptiveLeftChrome(
+    useSidebar: Boolean,
+    useRail: Boolean,
+    tabs: List<BottomTab>,
+    selectedTab: Int,
+    onTabSelected: (Int) -> Unit,
+    libraryLinks: List<com.nocturne.music.ui.screens.LibraryLink>,
+    libraryShelves: List<com.nocturne.music.data.model.HomeShelf>,
+    onLibraryItemClick: (com.nocturne.music.data.model.ShelfItem) -> Unit,
+    onNewPlaylist: () -> Unit,
+    signedIn: Boolean,
+    accountName: String?,
+    channelName: String?,
+    avatarUrl: String?,
+    accounts: List<com.nocturne.music.auth.GoogleAccountSession>,
+    activeAccountId: String?,
+    activeProfileId: String?,
+    onSelectProfile: (String, String) -> Unit,
+    onLoadChannels: () -> Unit,
+    onSwitchProfile: () -> Unit,
+    onSignIn: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    if (useSidebar) {
+        AdaptiveTabletSidebar(
+            tabs = tabs,
+            selectedTab = selectedTab,
+            homeTabIndex = TAB_HOME,
+            libraryTabIndex = TAB_LIBRARY,
+            youTabIndex = TAB_YOU,
+            searchTabIndex = TAB_SEARCH,
+            onTabSelected = onTabSelected,
+            libraryLinks = libraryLinks,
+            libraryShelves = libraryShelves,
+            onLibraryItemClick = onLibraryItemClick,
+            onNewPlaylist = onNewPlaylist,
+            signedIn = signedIn,
+            accountName = accountName,
+            channelName = channelName,
+            avatarUrl = avatarUrl,
+            accounts = accounts,
+            activeAccountId = activeAccountId,
+            activeProfileId = activeProfileId,
+            onSelectProfile = onSelectProfile,
+            onLoadChannels = onLoadChannels,
+            onSwitchProfile = onSwitchProfile,
+            onSignIn = onSignIn,
+            onOpenSettings = onOpenSettings,
+        )
+    } else if (useRail) {
+        AdaptiveNavigationRail(
+            tabs = tabs,
+            selectedIndex = selectedTab,
+            onTabSelected = onTabSelected,
+        )
+    }
+}
+
+@Composable
+private fun AdaptiveRailMiniPlayer(
+    queueNotice: QueueActionNotice?,
+    activeTrack: Song?,
+    isPlaying: Boolean,
+    isLoading: Boolean,
+    hazeState: dev.chrisbanes.haze.HazeState,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onExpand: () -> Unit,
+    controlsLocked: Boolean,
+    onBlockedControl: () -> Unit,
+    dock: com.nocturne.music.ui.player.PlayerDock?,
+    pull: com.nocturne.music.ui.components.MiniPlayerPull?,
+    onHeightChanged: (Int) -> Unit,
+    showRightSidebarButton: Boolean = false,
+    rightSidebarOpen: Boolean = false,
+    onToggleRightSidebar: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .widthIn(max = ADAPTIVE_MINI_PLAYER_MAX_WIDTH)
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .navigationBarsPadding()
+            .padding(bottom = 12.dp)
+            .onSizeChanged { onHeightChanged(it.height) },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        QueueActionNoticeHost(queueNotice)
+        activeTrack?.let { song ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                MiniPlayer(
+                    song = song,
+                    isPlaying = isPlaying,
+                    isLoading = isLoading,
+                    hazeState = hazeState,
+                    onPlayPause = onPlayPause,
+                    onNext = onNext,
+                    onPrevious = onPrevious,
+                    onExpand = onExpand,
+                    controlsLocked = controlsLocked,
+                    onBlockedControl = onBlockedControl,
+                    dock = dock,
+                    pull = pull,
+                    modifier = Modifier.weight(1f),
+                )
+                if (showRightSidebarButton) {
+                    val activeTint = if (rightSidebarOpen) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (rightSidebarOpen) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                } else {
+                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.62f)
+                                },
+                            )
+                            .clickable(onClick = onToggleRightSidebar),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = com.nocturne.music.ui.icons.NocturneIcons.Queue,
+                            contentDescription = "Now Playing sidebar",
+                            tint = activeTint,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 private const val TAB_HOME = 0

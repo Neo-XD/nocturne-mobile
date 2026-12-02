@@ -2,6 +2,7 @@ package com.nocturne.music.ui.player
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -11,19 +12,30 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.tanh
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,7 +59,11 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +74,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,6 +93,7 @@ import com.nocturne.music.sharedui.resources.pause
 import com.nocturne.music.sharedui.resources.play
 import com.nocturne.music.sharedui.resources.widget_next
 import com.nocturne.music.sharedui.resources.widget_previous
+import com.nocturne.music.ui.components.liquidGlassPress
 import com.nocturne.music.ui.haptics.Haptic
 import com.nocturne.music.ui.haptics.rememberHaptics
 import com.nocturne.music.ui.icons.NocturneIcons
@@ -278,6 +296,103 @@ internal fun SquareTransportRow(
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberHaptics()
+    val density = LocalDensity.current
+
+    // Unified metaball cluster geometry: 3 liquid-glass droplets (Prev, Play, Next).
+    val clusterWidth = 224.dp
+    val clusterHeight = 92.dp
+    val restPrevX = with(density) { 36.dp.toPx() }
+    val restPlayX = with(density) { 112.dp.toPx() }
+    val restNextX = with(density) { 188.dp.toPx() }
+    val restY = with(density) { 46.dp.toPx() }
+    val restSideR = with(density) { 28.dp.toPx() }
+    val restPlayR = with(density) { 34.dp.toPx() }
+    val maxPullX = with(density) { 7.dp.toPx() }
+    val maxPullY = with(density) { 2.5.dp.toPx() }
+    val blendMaxPx = with(density) { 4.5.dp.toPx() }
+
+    // Active drag state across the 3-button cluster (-1 = none, 0 = prev, 1 = play, 2 = next).
+    var pressedSlot by remember { mutableIntStateOf(-1) }
+    var hoveredSlot by remember { mutableIntStateOf(-1) }
+    var dragOrigin by remember { mutableStateOf(Offset(restPlayX, restY)) }
+    var dragPos by remember { mutableStateOf(Offset(restPlayX, restY)) }
+
+    val activePullX = if (pressedSlot >= 0) {
+        tanh(((dragPos.x - dragOrigin.x) / (maxPullX * 1.4f)).toDouble()).toFloat() * maxPullX
+    } else 0f
+    val activePullY = if (pressedSlot >= 0) {
+        tanh(((dragPos.y - dragOrigin.y) / (maxPullY * 1.6f)).toDouble()).toFloat() * maxPullY
+    } else 0f
+
+    val blobSpring = spring<Float>(dampingRatio = 0.56f, stiffness = 360f)
+    val dragSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 920f)
+    val activeSpec = if (pressedSlot >= 0) dragSpring else blobSpring
+
+    val prevTargetX = restPrevX + when {
+        pressedSlot == 0 -> activePullX
+        pressedSlot == 1 && activePullX < -4f -> (-activePullX * 0.16f).coerceAtMost(with(density) { 6.dp.toPx() })
+        else -> 0f
+    }
+    val playTargetX = restPlayX + when {
+        pressedSlot == 1 -> activePullX
+        pressedSlot == 0 && activePullX > 4f -> (-activePullX * 0.14f)
+        pressedSlot == 2 && activePullX < -4f -> (-activePullX * 0.14f)
+        else -> 0f
+    }
+    val nextTargetX = restNextX + when {
+        pressedSlot == 2 -> activePullX
+        pressedSlot == 1 && activePullX > 4f -> (-activePullX * 0.16f).coerceAtLeast(-with(density) { 6.dp.toPx() })
+        else -> 0f
+    }
+
+    val prevCx by animateFloatAsState(prevTargetX, activeSpec, label = "mbPrevX")
+    val prevCy by animateFloatAsState(restY + if (pressedSlot == 0) activePullY else 0f, activeSpec, label = "mbPrevY")
+    val playCx by animateFloatAsState(playTargetX, activeSpec, label = "mbPlayX")
+    val playCy by animateFloatAsState(restY + if (pressedSlot == 1) activePullY else 0f, activeSpec, label = "mbPlayY")
+    val nextCx by animateFloatAsState(nextTargetX, activeSpec, label = "mbNextX")
+    val nextCy by animateFloatAsState(restY + if (pressedSlot == 2) activePullY else 0f, activeSpec, label = "mbNextY")
+
+    val prevR by animateFloatAsState(
+        targetValue = restSideR + when {
+            pressedSlot == 0 -> with(density) { 6.5.dp.toPx() }
+            hoveredSlot == 0 && pressedSlot >= 0 -> with(density) { 4.5.dp.toPx() }
+            else -> 0f
+        },
+        animationSpec = blobSpring,
+        label = "mbPrevR",
+    )
+    val playR by animateFloatAsState(
+        targetValue = restPlayR + when {
+            pressedSlot == 1 -> with(density) { 8.dp.toPx() }
+            hoveredSlot == 1 && pressedSlot >= 0 -> with(density) { 4.dp.toPx() }
+            else -> 0f
+        },
+        animationSpec = blobSpring,
+        label = "mbPlayR",
+    )
+    val nextR by animateFloatAsState(
+        targetValue = restSideR + when {
+            pressedSlot == 2 -> with(density) { 6.5.dp.toPx() }
+            hoveredSlot == 2 && pressedSlot >= 0 -> with(density) { 4.5.dp.toPx() }
+            else -> 0f
+        },
+        animationSpec = blobSpring,
+        label = "mbNextR",
+    )
+    val dragProximity = if (pressedSlot >= 0 && maxPullX > 0f) {
+        (abs(activePullX) / maxPullX).coerceIn(0f, 1f)
+    } else 0f
+    val blendK by animateFloatAsState(
+        targetValue = blendMaxPx * dragProximity,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
+        label = "mbBlendK",
+    )
+    val pressAmt by animateFloatAsState(
+        targetValue = if (pressedSlot >= 0) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 450f),
+        label = "mbPressAmt",
+    )
+
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -294,38 +409,155 @@ internal fun SquareTransportRow(
             },
         )
 
-        SquareGlassDisc(
-            size = 54.dp,
-            enabled = previousEnabled,
-            transparent = transparentButtons,
-            onClick = {
-                haptics.play(Haptic.SkipPrevious)
-                onPrevious()
-            },
-        ) {
-            SquareDrawableIcon(
-                icon = Res.drawable.ic_player_previous,
-                contentDescription = stringResource(Res.string.widget_previous),
-                size = 24.dp,
-                alpha = if (previousEnabled) 1f else 0.35f,
-            )
-        }
+        Box(
+            modifier = Modifier
+                .width(clusterWidth)
+                .height(clusterHeight)
+                .pointerInput(previousEnabled, nextEnabled, isPlaying) {
+                    val slotCenters = listOf(
+                        Offset(restPrevX, restY),
+                        Offset(restPlayX, restY),
+                        Offset(restNextX, restY),
+                    )
+                    fun nearestSlot(pos: Offset): Int {
+                        if (abs(pos.y - restY) > restPlayR * 1.9f) return -1
+                        if (pos.x < -restSideR * 0.5f || pos.x > size.width + restSideR * 0.5f) return -1
+                        var best = -1
+                        var bestDist = Float.MAX_VALUE
+                        slotCenters.forEachIndexed { idx, c ->
+                            val d = hypot(pos.x - c.x, pos.y - c.y)
+                            if (d < bestDist) {
+                                bestDist = d
+                                best = idx
+                            }
+                        }
+                        return if (bestDist <= restPlayR * 1.75f) best else -1
+                    }
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val startSlot = nearestSlot(down.position)
+                        if (startSlot < 0) return@awaitEachGesture
+                        pressedSlot = startSlot
+                        hoveredSlot = startSlot
+                        dragOrigin = slotCenters[startSlot]
+                        dragPos = down.position
+                        down.consume()
 
-        SquareGlassDisc(
-            size = 66.dp,
-            highlighted = true,
-            transparent = transparentButtons,
-            onClick = {
-                haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
-                onPlayPause()
-            },
+                        var pointerId = down.id
+                        var released = false
+                        var targetSlot = startSlot
+                        var maxDragDist = 0f
+                        val tapSlopPx = 14.dp.toPx()
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == pointerId }
+                                    ?: event.changes.firstOrNull()
+                                    ?: break
+                                pointerId = change.id
+                                if (!change.pressed) {
+                                    released = true
+                                    change.consume()
+                                    break
+                                }
+                                dragPos = change.position
+                                val dist = hypot(change.position.x - down.position.x, change.position.y - down.position.y)
+                                if (dist > maxDragDist) maxDragDist = dist
+                                val nowHover = nearestSlot(change.position)
+                                if (nowHover != hoveredSlot) {
+                                    hoveredSlot = nowHover
+                                    if (nowHover >= 0) haptics.play(Haptic.Select)
+                                }
+                                targetSlot = hoveredSlot
+                                change.consume()
+                            }
+                        } finally {
+                            // Always reset even if a parent scroll/sheet cancels the gesture.
+                            pressedSlot = -1
+                            hoveredSlot = -1
+                        }
+                        val wasDragged = maxDragDist > tapSlopPx
+                        if (released && targetSlot >= 0) {
+                            when (targetSlot) {
+                                0 -> if (previousEnabled && (!wasDragged || startSlot != 0)) {
+                                    haptics.play(Haptic.SkipPrevious)
+                                    onPrevious()
+                                }
+                                // Only a clean tap triggers Play/Pause; dragging Play around never toggles it.
+                                1 -> if (!wasDragged) {
+                                    haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
+                                    onPlayPause()
+                                }
+                                2 -> if (nextEnabled && (!wasDragged || startSlot != 2)) {
+                                    haptics.play(Haptic.SkipNext)
+                                    onNext()
+                                }
+                            }
+                        }
+                    }
+                },
         ) {
-            Box(contentAlignment = Alignment.Center) {
+            if (!transparentButtons) {
+                MetaballTransportGlassLayer(
+                    prevCenter = Offset(prevCx, prevCy),
+                    playCenter = Offset(playCx, playCy),
+                    nextCenter = Offset(nextCx, nextCy),
+                    prevRadius = prevR,
+                    playRadius = playR,
+                    nextRadius = nextR,
+                    blendRadiusPx = blendK,
+                    touchPos = dragPos,
+                    pressAmount = pressAmt,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            // Crisp un-distorted icons floating cleanly over each liquid droplet.
+            val prevIconScale = 1f + ((prevR - restSideR) / restSideR) * 0.25f
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            (prevCx - 24.dp.toPx()).roundToInt(),
+                            (prevCy - 24.dp.toPx()).roundToInt(),
+                        )
+                    }
+                    .size(48.dp)
+                    .graphicsLayer {
+                        scaleX = prevIconScale
+                        scaleY = prevIconScale
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                SquareDrawableIcon(
+                    icon = Res.drawable.ic_player_previous,
+                    contentDescription = stringResource(Res.string.widget_previous),
+                    size = 24.dp,
+                    alpha = if (previousEnabled) 1f else 0.35f,
+                )
+            }
+
+            val playIconScale = 1f + ((playR - restPlayR) / restPlayR) * 0.22f
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            (playCx - 28.dp.toPx()).roundToInt(),
+                            (playCy - 28.dp.toPx()).roundToInt(),
+                        )
+                    }
+                    .size(56.dp)
+                    .graphicsLayer {
+                        scaleX = playIconScale
+                        scaleY = playIconScale
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
                 if (isLoading) {
                     CircularProgressIndicator(
                         color = Color.White.copy(alpha = 0.6f),
                         strokeWidth = 2.5.dp,
-                        modifier = Modifier.size(54.dp),
+                        modifier = Modifier.size(52.dp),
                     )
                 }
                 Crossfade(
@@ -341,23 +573,30 @@ internal fun SquareTransportRow(
                     )
                 }
             }
-        }
 
-        SquareGlassDisc(
-            size = 54.dp,
-            enabled = nextEnabled,
-            transparent = transparentButtons,
-            onClick = {
-                haptics.play(Haptic.SkipNext)
-                onNext()
-            },
-        ) {
-            SquareDrawableIcon(
-                icon = Res.drawable.ic_player_next,
-                contentDescription = stringResource(Res.string.widget_next),
-                size = 24.dp,
-                alpha = if (nextEnabled) 1f else 0.35f,
-            )
+            val nextIconScale = 1f + ((nextR - restSideR) / restSideR) * 0.25f
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            (nextCx - 24.dp.toPx()).roundToInt(),
+                            (nextCy - 24.dp.toPx()).roundToInt(),
+                        )
+                    }
+                    .size(48.dp)
+                    .graphicsLayer {
+                        scaleX = nextIconScale
+                        scaleY = nextIconScale
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                SquareDrawableIcon(
+                    icon = Res.drawable.ic_player_next,
+                    contentDescription = stringResource(Res.string.widget_next),
+                    size = 24.dp,
+                    alpha = if (nextEnabled) 1f else 0.35f,
+                )
+            }
         }
 
         SquareToggleGlyph(
@@ -385,68 +624,181 @@ internal fun SquareBottomPanelPill(
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberHaptics()
-    Row(
+    val stages = remember {
+        listOf(
+            Triple(SquareStage.COVER, Icons.Rounded.Album, "Cover"),
+            Triple(SquareStage.LYRICS, NocturneIcons.LyricsQuote, "Lyrics"),
+            Triple(SquareStage.QUEUE, NocturneIcons.Queue, "Queue"),
+            Triple(SquareStage.EFFECTS, Icons.Rounded.Tune, "Effects"),
+            Triple(SquareStage.INFO, Icons.Rounded.Info, "Info"),
+        )
+    }
+    val selectedIndex = stages.indexOfFirst { it.first == stage }.coerceAtLeast(0)
+    var dragging by remember { mutableStateOf(false) }
+    var dragFraction by remember { mutableFloatStateOf(selectedIndex.toFloat()) }
+    var lastHapticIndex by remember { mutableIntStateOf(selectedIndex) }
+
+    val animatedIndex by animateFloatAsState(
+        targetValue = if (dragging) dragFraction else selectedIndex.toFloat(),
+        animationSpec = if (dragging) {
+            spring(dampingRatio = 0.9f, stiffness = 1400f)
+        } else {
+            spring(dampingRatio = 0.68f, stiffness = 360f)
+        },
+        label = "squarePillSlide",
+    )
+    val density = LocalDensity.current
+    val activeAmt by animateFloatAsState(
+        targetValue = if (dragging) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 440f),
+        label = "squarePillActiveAmt",
+    )
+    val lensScaleX by animateFloatAsState(
+        targetValue = if (dragging) 1.18f else 1f,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = 420f),
+        label = "squarePillLensScaleX",
+    )
+    val lensScaleY by animateFloatAsState(
+        targetValue = if (dragging) 1.38f else 1f,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 420f),
+        label = "squarePillLensScaleY",
+    )
+
+    // Extra vertical headroom (52dp container around slender 38dp pill) for the AGSL RenderEffect lens.
+    BoxWithConstraints(
         modifier = modifier
-            .fillMaxWidth(0.88f)
-            .height(40.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.13f))
-            .border(0.75.dp, Color.White.copy(alpha = 0.22f), CircleShape)
-            .padding(horizontal = 4.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
+            .fillMaxWidth(0.90f)
+            .height(52.dp)
+            .pointerInput(stages, stage) {
+                val count = stages.size
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val widthPx = size.width.coerceAtLeast(1).toFloat()
+                    fun fractionFor(x: Float): Float =
+                        ((x / widthPx) * count - 0.5f).coerceIn(0f, (count - 1).toFloat())
+                    val startFrac = fractionFor(down.position.x)
+                    val startIdx = startFrac.roundToInt().coerceIn(0, count - 1)
+                    dragging = true
+                    dragFraction = startFrac
+                    lastHapticIndex = startIdx
+                    haptics.play(Haptic.Select)
+                    down.consume()
+
+                    var moved = false
+                    var pointerId = down.id
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == pointerId }
+                            ?: event.changes.firstOrNull()
+                            ?: break
+                        pointerId = change.id
+                        if (!change.pressed) {
+                            change.consume()
+                            break
+                        }
+                        if (abs(change.position.x - down.position.x) > 8f) moved = true
+                        val f = fractionFor(change.position.x)
+                        dragFraction = f
+                        val hovered = f.roundToInt().coerceIn(0, count - 1)
+                        if (hovered != lastHapticIndex) {
+                            lastHapticIndex = hovered
+                            haptics.play(Haptic.Select)
+                        }
+                        change.consume()
+                    }
+
+                    val chosen = dragFraction.roundToInt().coerceIn(0, count - 1)
+                    dragging = false
+                    val target = stages[chosen].first
+                    if (!moved && target == stage && target != SquareStage.COVER) {
+                        onSelectStage(SquareStage.COVER)
+                    } else {
+                        onSelectStage(target)
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
     ) {
-        SquarePillTab(
-            icon = Icons.Rounded.Album,
-            label = "Cover",
-            selected = stage == SquareStage.COVER,
-            onClick = {
-                haptics.play(Haptic.Select)
-                onSelectStage(SquareStage.COVER)
-            },
-            modifier = Modifier.weight(1f),
-        )
-        SquarePillTab(
-            icon = NocturneIcons.LyricsQuote,
-            label = "Lyrics",
-            selected = stage == SquareStage.LYRICS,
-            onClick = {
-                haptics.play(Haptic.Select)
-                onSelectStage(if (stage == SquareStage.LYRICS) SquareStage.COVER else SquareStage.LYRICS)
-            },
-            modifier = Modifier.weight(1f),
-        )
-        SquarePillTab(
-            icon = NocturneIcons.Queue,
-            label = "Queue",
-            selected = stage == SquareStage.QUEUE,
-            onClick = {
-                haptics.play(Haptic.Select)
-                onSelectStage(if (stage == SquareStage.QUEUE) SquareStage.COVER else SquareStage.QUEUE)
-            },
-            modifier = Modifier.weight(1f),
-        )
-        SquarePillTab(
-            icon = Icons.Rounded.Tune,
-            label = "Effects",
-            selected = stage == SquareStage.EFFECTS,
-            marked = effectsActive,
-            onClick = {
-                haptics.play(Haptic.Select)
-                onSelectStage(if (stage == SquareStage.EFFECTS) SquareStage.COVER else SquareStage.EFFECTS)
-            },
-            modifier = Modifier.weight(1f),
-        )
-        SquarePillTab(
-            icon = Icons.Rounded.Info,
-            label = "Info",
-            selected = stage == SquareStage.INFO,
-            onClick = {
-                haptics.play(Haptic.Select)
-                onSelectStage(if (stage == SquareStage.INFO) SquareStage.COVER else SquareStage.INFO)
-            },
-            modifier = Modifier.weight(1f),
-        )
+        val innerPadPx = with(density) { 4.dp.toPx() }
+        val pillHeightPx = with(density) { 38.dp.toPx() }
+        val totalWidthPx = with(density) { maxWidth.toPx() }
+        val totalHeightPx = with(density) { maxHeight.toPx() }
+        val slotWidthPx = ((totalWidthPx - innerPadPx * 2f) / stages.size).coerceAtLeast(1f)
+        val lensCenterX = innerPadPx + (animatedIndex + 0.5f) * slotWidthPx
+        val lensCenterY = totalHeightPx * 0.5f
+        val lensHalfW = (slotWidthPx * 0.5f) * lensScaleX
+        val lensHalfH = ((pillHeightPx - innerPadPx * 2f) * 0.5f) * lensScaleY
+
+        // Entire pill + icons sit inside the real AGSL RenderEffect liquid-glass lens so
+        // the curved bubble physically refracts & chromatically disperses the icons beneath it.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .liquidGlassPillLens(
+                    lensCenterPx = Offset(lensCenterX, lensCenterY),
+                    lensHalfSizePx = Offset(lensHalfW, lensHalfH),
+                    refractionStrength = with(density) { 16.dp.toPx() },
+                    activeAmount = activeAmt,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            // Slender frosted capsule track
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(38.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.13f))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(38.dp)
+                    .padding(horizontal = 4.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                stages.forEachIndexed { idx, (target, icon, label) ->
+                    val isSelected = if (dragging) {
+                        dragFraction.roundToInt().coerceIn(0, stages.lastIndex) == idx
+                    } else {
+                        target == stage
+                    }
+                    val marked = target == SquareStage.EFFECTS && effectsActive
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (marked && !isSelected) {
+                        Box(
+                            Modifier
+                                .size(28.dp)
+                                .background(
+                                    Brush.radialGradient(
+                                        listOf(Color.White.copy(alpha = 0.26f), Color.Transparent),
+                                    ),
+                                    CircleShape,
+                                ),
+                        )
+                    }
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = when {
+                            isSelected -> Color.White
+                            marked -> Color.White.copy(alpha = 0.88f)
+                            else -> Color.White.copy(alpha = 0.62f)
+                        },
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+            }
+        }
+        }
     }
 }
 
@@ -462,6 +814,7 @@ private fun SquarePillTab(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .liquidGlassPress(inflateScale = 1.08f, maxLeanPx = 4f, glowAlpha = 0.24f, washAlpha = 0.10f)
             .clip(CircleShape)
             .background(if (selected) Color.White.copy(alpha = 0.22f) else Color.Transparent)
             .clickable(
@@ -497,7 +850,7 @@ private fun SquarePillTab(
 }
 
 @Composable
-private fun SquareGlassDisc(
+internal fun SquareGlassDisc(
     size: Dp,
     enabled: Boolean = true,
     highlighted: Boolean = false,
@@ -506,22 +859,16 @@ private fun SquareGlassDisc(
     content: @Composable () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.91f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "squareDiscScale",
-    )
     Box(
         modifier = Modifier
             .size(size)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
+            .liquidGlassPress(
+                enabled = enabled,
+                shape = CircleShape,
+                maxLeanPx = 11f,
+                glowAlpha = if (highlighted) 0.34f else 0.26f,
+                washAlpha = if (highlighted) 0.16f else 0.11f,
+            )
             .clip(CircleShape)
             .then(
                 if (transparent) {

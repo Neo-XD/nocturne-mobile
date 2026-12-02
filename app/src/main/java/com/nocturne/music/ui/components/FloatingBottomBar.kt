@@ -373,7 +373,15 @@ fun FloatingBottomBar(
                         selectedTint = adaptiveTint,
                         unselectedTint = adaptiveTint?.copy(alpha = 0.65f),
                         onClick = { onTabSelected(index) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .then(
+                                if (useGlass && !reduceDynamicBlur) {
+                                    Modifier.liquidGlassPress(inflateScale = 1.07f, maxLeanPx = 3f, glowAlpha = 0.22f)
+                                } else {
+                                    Modifier.pressShrink(pressedScale = 0.92f)
+                                },
+                            ),
                     )
                 }
             }
@@ -405,6 +413,13 @@ fun FloatingBottomBar(
                 modifier = Modifier
                     .fillMaxHeight()
                     .aspectRatio(1f)
+                    .then(
+                        if (useGlass && !reduceDynamicBlur) {
+                            Modifier.liquidGlassPress(inflateScale = 1.12f, maxLeanPx = 5f, glowAlpha = 0.26f)
+                        } else {
+                            Modifier.pressShrink(pressedScale = 0.92f)
+                        },
+                    )
                     .clip(CircleShape)
                     .then(
                         if (reduceDynamicBlur) {

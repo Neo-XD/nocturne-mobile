@@ -152,6 +152,7 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
+        com.nocturne.music.data.settings.BlockedArtists.init(this)
         // Restores the addon token, so the first search after a process restart
         // doesn't have to attest the device again.
         com.nocturne.music.data.sources.addon.AddonAuth.init(this)

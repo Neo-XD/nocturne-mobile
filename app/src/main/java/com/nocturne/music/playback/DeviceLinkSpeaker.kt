@@ -147,6 +147,7 @@ class DeviceLinkSpeaker(
         val ids = queueTracks.map { it.id }
         val targetIndex = queueTracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
 
+        val startPos = DeviceLink.positionNow().coerceAtLeast(0L)
         mirroring = true
         try {
             if (exo.playWhenReady || exo.isPlaying) {
@@ -154,13 +155,14 @@ class DeviceLinkSpeaker(
             }
             if (ids != lastMirroredIds) {
                 val items = queueTracks.map { it.toPartyTrack().toSong().toMediaItem() }
-                exo.setMediaItems(items, targetIndex, 0L)
-                exo.prepare()
+                // Avoid exo.prepare() while mirroring a remote speaker: it buffers the stream
+                // unnecessarily and fires async STATE_BUFFERING/isPlaying=false to MediaController.
+                exo.setMediaItems(items, targetIndex, startPos)
                 exo.pause()
                 lastMirroredIds = ids
                 lastMirroredTrackId = track.id
             } else if (track.id != lastMirroredTrackId && targetIndex in 0 until exo.mediaItemCount) {
-                exo.seekToDefaultPosition(targetIndex)
+                exo.seekTo(targetIndex, startPos)
                 exo.pause()
                 lastMirroredTrackId = track.id
             }

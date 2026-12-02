@@ -16,6 +16,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -47,6 +48,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import com.nocturne.music.ui.player.rememberArtworkColors
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,6 +66,9 @@ import com.nocturne.music.ui.components.floatingtabbar.FloatingTabBarScrollConne
 import com.nocturne.music.ui.haptics.Haptic
 import com.nocturne.music.ui.haptics.rememberHaptics
 import com.nocturne.music.playback.MusicOnlyPlayback
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
+import dev.chrisbanes.haze.materials.HazeMaterials
 import com.nocturne.music.ui.player.PlayerDock
 import com.nocturne.music.ui.player.AndroidMusicVideo
 import androidx.compose.animation.core.animateDpAsState
@@ -88,6 +94,14 @@ import androidx.compose.foundation.layout.fillMaxSize
  * [song] null means nothing is playing, and the accessory is simply absent: the
  * bar is then the tab pill and Search alone, and the collapse still works.
  */
+/** Surface rendering style for the unified scroll-collapsing floating nav bar. */
+enum class NavBarSurfaceStyle {
+    LIQUID_GLASS,
+    FROSTED,
+    M3E,
+}
+
+@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun GlassNavBar(
     tabs: List<BottomTab>,
@@ -108,33 +122,71 @@ fun GlassNavBar(
     dock: PlayerDock? = null,
     /** Dragging the bar's player up into the full player. */
     pull: MiniPlayerPull? = null,
+    surfaceStyle: NavBarSurfaceStyle = NavBarSurfaceStyle.LIQUID_GLASS,
+    hazeState: HazeState? = null,
+    reduceDynamicBlur: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     // Held for the same reason [tabs] is. The glass factory below closes over
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
     // lambda, which the tab bar sees as a changed argument and recomposes on.
     val pillShape = remember { RoundedCornerShape(percent = 50) }
-    val contentColor = glassContentColor()
-    val selectedColor = contentColor
+    val contentColor = when (surfaceStyle) {
+        NavBarSurfaceStyle.M3E -> MaterialTheme.colorScheme.onSurface
+        NavBarSurfaceStyle.FROSTED -> MaterialTheme.colorScheme.onSurface
+        NavBarSurfaceStyle.LIQUID_GLASS -> glassContentColor()
+    }
+    val selectedColor = when (surfaceStyle) {
+        NavBarSurfaceStyle.M3E -> MaterialTheme.colorScheme.primary
+        else -> contentColor
+    }
     val unselectedColor = contentColor.copy(alpha = 0.65f)
     val haptics = rememberHaptics()
 
-    // The tab content lambdas below are captured once per contentKey and held
-    // until it changes, so a click handler that reached back to this call's
-    // `onTabSelected` would go stale the moment anything it closes over moved.
-    // Held through a state that is always current instead, which also keeps the
-    // handler out of the key.
     val currentOnTabSelected by rememberUpdatedState(onTabSelected)
-
-    // Search is the odd one out in the iOS 26 layout: a circle of its own beside
-    // the pill rather than a quarter of it. It is the last tab in BitChord's
-    // order, which is where the shape wants it anyway.
     val standaloneIndex = tabs.lastIndex
 
-    // A factory, not a value — see the note in FloatingTabBar's header. Each of
-    // the three surfaces gets its own glass modifier and so its own shape cache.
-    // The theme's own glass tint, as the liquid top bar has it — no white wash.
-    val glassSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = pillShape) }
+    val frostedContainer = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+    val m3eArtSeed = if (surfaceStyle == NavBarSurfaceStyle.M3E) {
+        rememberArtworkColors(song?.thumbnailUrl).colors.firstOrNull()
+    } else {
+        null
+    }
+    val m3eBase = MaterialTheme.colorScheme.surfaceContainerHigh
+    val m3eContainer = (m3eArtSeed?.let { lerp(m3eBase, it, 0.24f) } ?: m3eBase).copy(alpha = 0.90f)
+    val m3eBorder = (m3eArtSeed?.copy(alpha = 0.32f)
+        ?: MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f))
+    val glassSurface: @Composable () -> Modifier = {
+        when (surfaceStyle) {
+            NavBarSurfaceStyle.LIQUID_GLASS -> Modifier.liquidGlass(shape = pillShape)
+            NavBarSurfaceStyle.FROSTED -> Modifier
+                .clip(pillShape)
+                .then(
+                    if (hazeState != null && !reduceDynamicBlur) {
+                        Modifier.optimizedHazeEffect(
+                            state = hazeState,
+                            style = HazeMaterials.regular(frostedContainer),
+                        )
+                    } else {
+                        Modifier.background(frostedContainer)
+                    },
+                )
+                .border(0.75.dp, Color.White.copy(alpha = 0.18f), pillShape)
+            NavBarSurfaceStyle.M3E -> Modifier
+                .clip(pillShape)
+                .then(
+                    if (hazeState != null && !reduceDynamicBlur) {
+                        Modifier.optimizedHazeEffect(
+                            state = hazeState,
+                            style = HazeMaterials.ultraThin(m3eContainer),
+                        )
+                    } else {
+                        Modifier.background(m3eContainer)
+                    },
+                )
+                .border(0.75.dp, m3eBorder, pillShape)
+        }
+    }
 
     FloatingTabBar(
         selectedTabKey = selectedIndex,

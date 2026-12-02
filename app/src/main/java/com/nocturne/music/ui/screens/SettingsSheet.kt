@@ -14,6 +14,7 @@ import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -365,6 +367,9 @@ fun SettingsScreen(
     var confirmClearSongCache by remember { mutableStateOf(false) }
     var showPerformanceWarning by remember { mutableStateOf(false) }
     var showPerformanceConfirmation by remember { mutableStateOf(false) }
+    var themeCompatMessage by remember { mutableStateOf<String?>(null) }
+    var showBlockedArtistsDialog by remember { mutableStateOf(false) }
+    val blockedArtists by com.nocturne.music.data.settings.BlockedArtists.artists.collectAsStateWithLifecycle()
     val backupScope = rememberCoroutineScope()
 
     val batterySettingsLauncher = rememberLauncherForActivityResult(
@@ -439,9 +444,12 @@ fun SettingsScreen(
     // A category page shows all of its rows, so it searches for nothing. The
     // main page searches every category at once: typed into, it lays out the
     // rows that answer from all of them, as the single page Settings once was.
-    val search = SettingsSearch(if (section == null) searchQuery else "", inPage = section != null)
+    val twoPane = section == null && windowWidth >= 680.dp
+    var selectedTabletSection by rememberSaveable { mutableStateOf(SettingsCategory.APPEARANCE) }
+    val activeSection = if (twoPane) selectedTabletSection else section
+    val search = SettingsSearch(if (section == null) searchQuery else "", inPage = !twoPane && section != null)
     val searching = section == null && searchQuery.isNotBlank()
-    fun shows(category: SettingsCategory) = section == category || searching
+    fun shows(category: SettingsCategory) = activeSection == category || searching
     val watchAvailable = remember { WatchInstaller.available(context) }
 
     // What is left after a keystroke is a different list, and the offset the
@@ -459,15 +467,58 @@ fun SettingsScreen(
             scrollState.scrollTo(0)
         }
     }
+    LaunchedEffect(selectedTabletSection) {
+        if (twoPane) scrollState.scrollTo(0)
+    }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(scrollState)
-            .padding(contentPadding),
-    ) {
-        SettingsPageTitle(stringResource(section?.title ?: R.string.settings))
-        if (section == null) {
+    Row(modifier = modifier.fillMaxSize()) {
+        if (twoPane) {
+            TabletSettingsLeftPane(
+                searchQuery = searchQuery,
+                onSearchQueryChange = { searchQuery = it },
+                selectedCategory = selectedTabletSection,
+                searching = searching,
+                onSelectCategory = {
+                    searchQuery = ""
+                    selectedTabletSection = it
+                },
+                signedIn = signedIn,
+                account = account,
+                partyCode = party.code,
+                partyCount = party.members.size.takeIf { party.inParty && it > 1 },
+                deviceLinkCount = linkState.users.count { it.userId != linkState.selfId && it.isConnected }
+                    .takeIf { linkState.connection == LinkConnection.CONNECTED && it > 0 },
+                watchAvailable = watchAvailable,
+                onAccountScrobbling = onAccountScrobbling,
+                onListenTogether = onListenTogether,
+                onDeviceLink = onDeviceLink,
+                onWearOs = onWearOs,
+                contentPadding = contentPadding,
+            )
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .width(0.75.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.24f)),
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .verticalScroll(scrollState)
+                .padding(contentPadding),
+        ) {
+        SettingsPageTitle(
+            stringResource(
+                when {
+                    twoPane && !searching -> selectedTabletSection.title
+                    else -> section?.title ?: R.string.settings
+                },
+            ),
+        )
+        if (section == null && !twoPane) {
             SearchField(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
@@ -1056,9 +1107,24 @@ fun SettingsScreen(
                     onClick = { AppSettings.setSquareVideoThumbnails(!squareVideoThumbnails) },
                 )
             }
+            val blockedArtistsTitle = stringResource(R.string.blocked_artists)
+            row(blockedArtistsTitle, "block", "hide", "artist", "filter", "mute") {
+                SettingsRow(
+                    icon = SfIcons.VisibilityOff,
+                    title = blockedArtistsTitle,
+                    subtitle = stringResource(R.string.blocked_artists_subtitle),
+                    value = if (blockedArtists.isEmpty()) {
+                        stringResource(R.string.off)
+                    } else {
+                        blockedArtists.size.toString()
+                    },
+                    onClick = { showBlockedArtistsDialog = true },
+                )
+            }
         }
 
-        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
+        if (shows(SettingsCategory.APPEARANCE)) {
+        SearchableSettingsGroup(search, header = stringResource(R.string.appearance_group_theme)) {
             val themeTitle = stringResource(R.string.theme)
             row(themeTitle, "dark mode", "light mode") {
                 SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)
@@ -1083,7 +1149,15 @@ fun SettingsScreen(
                 SegmentedControl(
                     options = UiStyle.entries.map { it.localizedLabel() },
                     selectedIndex = UiStyle.entries.indexOf(uiStyle),
-                    onSelect = { AppSettings.setUiStyle(UiStyle.entries[it]) },
+                    onSelect = { idx ->
+                        val chosen = UiStyle.entries[idx]
+                        AppSettings.setUiStyle(chosen)
+                        if (chosen == UiStyle.DEFAULT && android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
+                            themeCompatMessage = context.getString(R.string.theme_compat_frosted_glass)
+                        } else if (chosen == UiStyle.M3E && (AppSettings.reduceAnimation.value || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S)) {
+                            themeCompatMessage = context.getString(R.string.theme_compat_m3e_simple)
+                        }
+                    },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
@@ -1101,6 +1175,8 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
+        }
+        SearchableSettingsGroup(search, header = stringResource(R.string.appearance_group_player)) {
             val playerStyleTitle = stringResource(R.string.player_style)
             row(playerStyleTitle, "player", "nocturne", "classic", "layout") {
                 SettingsRow(
@@ -1111,7 +1187,15 @@ fun SettingsScreen(
                 SegmentedControl(
                     options = PlayerStyle.entries.map { it.localizedLabel() },
                     selectedIndex = PlayerStyle.entries.indexOf(playerStyle),
-                    onSelect = { AppSettings.setPlayerStyle(PlayerStyle.entries[it]) },
+                    onSelect = { idx ->
+                        val chosen = PlayerStyle.entries[idx]
+                        AppSettings.setPlayerStyle(chosen)
+                        if (chosen == PlayerStyle.SQUARE && android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
+                            themeCompatMessage = context.getString(R.string.theme_compat_frosted_glass)
+                        } else if (chosen == PlayerStyle.M3E && (AppSettings.reduceAnimation.value || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S)) {
+                            themeCompatMessage = context.getString(R.string.theme_compat_m3e_simple)
+                        }
+                    },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
@@ -1130,6 +1214,8 @@ fun SettingsScreen(
                     onClick = { AppSettings.setTransparentPlayerButtons(!transparentPlayerButtons) },
                 )
             }
+        }
+        SearchableSettingsGroup(search, header = stringResource(R.string.appearance_group_effects)) {
             val appBackdropTitle = stringResource(R.string.app_backdrop)
             row(appBackdropTitle, "background", "artwork", "album art", "blur", "backdrop", "wallpaper") {
                 SettingsRow(
@@ -1474,6 +1560,7 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
         }
 
         if (shows(SettingsCategory.PERFORMANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.performance)) {
@@ -1976,6 +2063,7 @@ fun SettingsScreen(
         )
         }
     }
+    }
 
     // Everything in the Cached songs folder goes with it, so say so first.
     if (confirmClearSongCache) {
@@ -2074,6 +2162,94 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(onClick = { showPerformanceConfirmation = false }) {
                     Text(stringResource(R.string.not_yet))
+                }
+            },
+        )
+    }
+
+    themeCompatMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { themeCompatMessage = null },
+            title = { Text(stringResource(R.string.theme_compat_title)) },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = { themeCompatMessage = null }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+        )
+    }
+
+    if (showBlockedArtistsDialog) {
+        var newArtistName by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showBlockedArtistsDialog = false },
+            title = { Text(stringResource(R.string.blocked_artists)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(R.string.blocked_artists_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        androidx.compose.material3.OutlinedTextField(
+                            value = newArtistName,
+                            onValueChange = { newArtistName = it },
+                            placeholder = { Text(stringResource(R.string.blocked_artists_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = {
+                                if (newArtistName.isNotBlank()) {
+                                    com.nocturne.music.data.settings.BlockedArtists.block(null, newArtistName)
+                                    newArtistName = ""
+                                }
+                            },
+                            enabled = newArtistName.isNotBlank(),
+                        ) {
+                            Text(stringResource(R.string.save))
+                        }
+                    }
+                    if (blockedArtists.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.blocked_artists_empty),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            blockedArtists.forEach { entry ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = entry.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(
+                                        onClick = {
+                                            com.nocturne.music.data.settings.BlockedArtists.unblock(entry)
+                                        },
+                                    ) {
+                                        Text(stringResource(R.string.remove))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showBlockedArtistsDialog = false }) {
+                    Text(stringResource(android.R.string.ok))
                 }
             },
         )
@@ -2284,6 +2460,7 @@ private fun PlayerStyle.localizedLabel(): String = stringResource(
     when (this) {
         PlayerStyle.SQUARE -> R.string.player_style_square
         PlayerStyle.CLASSIC -> R.string.player_style_classic
+        PlayerStyle.M3E -> R.string.player_style_m3e
     },
 )
 
@@ -2292,6 +2469,7 @@ private fun PlayerStyle.description(): String = stringResource(
     when (this) {
         PlayerStyle.SQUARE -> R.string.player_style_square_subtitle
         PlayerStyle.CLASSIC -> R.string.player_style_classic_subtitle
+        PlayerStyle.M3E -> R.string.player_style_m3e_subtitle
     },
 )
 
@@ -2711,7 +2889,8 @@ internal fun SettingsGroup(
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
             .clip(GroupShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
+            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.24f), GroupShape),
     ) {
         content()
     }
@@ -3085,6 +3264,235 @@ private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
                     onClick = { onOpen(category) },
                 )
             }
+        }
+    }
+}
+
+/** Accent tint for each category's rounded-square badge in the tablet two-pane sidebar. */
+private fun SettingsCategory.badgeColor(): Color = when (this) {
+    SettingsCategory.APPEARANCE -> Color(0xFF8B5CF6)
+    SettingsCategory.PLAYBACK -> Color(0xFF3B82F6)
+    SettingsCategory.CONTENT_PREFERENCES -> Color(0xFF14B8A6)
+    SettingsCategory.DOWNLOADS -> Color(0xFF22C55E)
+    SettingsCategory.LOCAL_MUSIC -> Color(0xFF0EA5E9)
+    SettingsCategory.STORAGE -> Color(0xFF6366F1)
+    SettingsCategory.PERFORMANCE -> Color(0xFFF59E0B)
+    SettingsCategory.YOUR_DATA -> Color(0xFF06B6D4)
+    SettingsCategory.LANGUAGE -> Color(0xFFEC4899)
+    SettingsCategory.MISCELLANEOUS -> Color(0xFF64748B)
+}
+
+/**
+ * Left category column for two-pane tablet Settings:
+ * Search pill, profile card, quick sync destinations, and grouped colored-icon category rows.
+ */
+@Composable
+private fun TabletSettingsLeftPane(
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    selectedCategory: SettingsCategory,
+    searching: Boolean,
+    onSelectCategory: (SettingsCategory) -> Unit,
+    signedIn: Boolean,
+    account: Account?,
+    partyCode: String?,
+    partyCount: Int?,
+    deviceLinkCount: Int?,
+    watchAvailable: Boolean,
+    onAccountScrobbling: () -> Unit,
+    onListenTogether: () -> Unit,
+    onDeviceLink: () -> Unit,
+    onWearOs: () -> Unit,
+    contentPadding: PaddingValues,
+) {
+    val scroll = rememberScrollState()
+    val groups = remember {
+        listOf(
+            listOf(SettingsCategory.APPEARANCE, SettingsCategory.PLAYBACK, SettingsCategory.CONTENT_PREFERENCES),
+            listOf(SettingsCategory.DOWNLOADS, SettingsCategory.LOCAL_MUSIC, SettingsCategory.STORAGE),
+            listOf(SettingsCategory.PERFORMANCE, SettingsCategory.YOUR_DATA, SettingsCategory.LANGUAGE, SettingsCategory.MISCELLANEOUS),
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .width(276.dp)
+            .fillMaxHeight()
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.36f))
+            .verticalScroll(scroll)
+            .padding(
+                top = contentPadding.calculateTopPadding() + 8.dp,
+                bottom = contentPadding.calculateBottomPadding() + 16.dp,
+                start = 12.dp,
+                end = 12.dp,
+            ),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        SearchField(
+            query = searchQuery,
+            onQueryChange = onSearchQueryChange,
+            onSubmit = {},
+            placeholder = stringResource(R.string.settings_search_hint),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+        )
+
+        // Profile / Account & Scrobbling row
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onAccountScrobbling)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
+            if (avatarUrl != null) {
+                AsyncImage(
+                    model = avatarUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(36.dp).clip(CircleShape),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = SfIcons.Person,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = account?.name?.takeIf { signedIn && it.isNotBlank() }
+                        ?: stringResource(R.string.account_integrations),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = account?.email?.takeIf { signedIn && it.isNotBlank() }
+                        ?: stringResource(if (signedIn) R.string.signed_in else R.string.not_signed_in),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        TabletSettingsNavItem(
+            icon = Icons.Rounded.Devices,
+            badgeColor = Color(0xFF0EA5E9),
+            title = stringResource(R.string.device_link_title),
+            badge = deviceLinkCount?.toString(),
+            selected = false,
+            onClick = onDeviceLink,
+        )
+        TabletSettingsNavItem(
+            icon = SfIcons.Groups,
+            badgeColor = Color(0xFFEC4899),
+            title = stringResource(R.string.listen_together),
+            badge = partyCount?.toString() ?: partyCode,
+            selected = false,
+            onClick = onListenTogether,
+        )
+
+        groups.forEach { group ->
+            Spacer(Modifier.height(8.dp))
+            group.forEach { category ->
+                TabletSettingsNavItem(
+                    icon = category.icon,
+                    badgeColor = category.badgeColor(),
+                    title = stringResource(category.title),
+                    badge = null,
+                    selected = !searching && selectedCategory == category,
+                    onClick = { onSelectCategory(category) },
+                )
+            }
+        }
+
+        if (watchAvailable) {
+            Spacer(Modifier.height(8.dp))
+            TabletSettingsNavItem(
+                icon = Icons.Rounded.Devices,
+                badgeColor = Color(0xFF10B981),
+                title = "Wear OS",
+                badge = null,
+                selected = false,
+                onClick = onWearOs,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TabletSettingsNavItem(
+    icon: ImageVector,
+    badgeColor: Color,
+    title: String,
+    badge: String?,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val bg = if (selected) {
+        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
+    } else {
+        Color.Transparent
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(badgeColor),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (!badge.isNullOrBlank()) {
+            Text(
+                text = badge,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                    .padding(horizontal = 7.dp, vertical = 2.dp),
+            )
         }
     }
 }

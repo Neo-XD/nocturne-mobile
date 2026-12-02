@@ -46,6 +46,9 @@ enum class PlayerStyle {
 
     /** Classic player layout. */
     CLASSIC,
+
+    /** Material 3 Expressive player layout with wavy seekbar, morphing squircle controls, and tonal surfaces. */
+    M3E,
 }
 
 /** Overall app design language. */

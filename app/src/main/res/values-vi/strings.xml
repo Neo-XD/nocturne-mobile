@@ -1434,4 +1434,16 @@
     <string name="auto_download_top_songs_subtitle">Keeps your most-played songs offline (limit: %1$d) and removes older auto-downloads</string>
     <string name="auto_download_top_limit">Song limit</string>
     <string name="auto_download_wifi_only">Auto-download on Wi-Fi only</string>
+    <string name="player_style_m3e">Material 3 Expressive</string>
+    <string name="player_style_m3e_subtitle">Expressive wavy seekbar, morphing squircle controls, and artwork-tinted tonal surfaces</string>
+    <string name="theme_compat_title">Simplified theme active</string>
+    <string name="theme_compat_frosted_glass">This device runs below Android 13, so Liquid Glass will automatically use Frosted Glass with spring shrink animations.</string>
+    <string name="theme_compat_m3e_simple">For smooth performance on this device or with Reduce Motion enabled, Material 3 Expressive will use a clean flat seekbar and lighter blur effects.</string>
+    <string name="appearance_group_theme">Theme &amp; Layout</string>
+    <string name="appearance_group_player">Player</string>
+    <string name="appearance_group_effects">Backdrop, Typography &amp; Effects</string>
+    <string name="blocked_artists">Blocked artists</string>
+    <string name="blocked_artists_subtitle">Hide songs by specific artists from feeds and autoplay</string>
+    <string name="blocked_artists_hint">Artist name</string>
+    <string name="blocked_artists_empty">No blocked artists yet.</string>
 </resources>

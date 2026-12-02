@@ -66,6 +66,7 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.Icon
@@ -1000,7 +1001,8 @@ fun NowPlayingScreen(
     val transparentPlayerButtons by PlayerSettings.transparentPlayerButtons.collectAsStateWithLifecycle()
     val playbackSpeed by PlayerSettings.playbackSpeed.collectAsStateWithLifecycle()
     val playbackPitch by PlayerSettings.playbackPitch.collectAsStateWithLifecycle()
-    val isSquareStyle = playerStyle == com.nocturne.music.data.settings.PlayerStyle.SQUARE
+    val isM3EStyle = playerStyle == com.nocturne.music.data.settings.PlayerStyle.M3E
+    val isSquareStyle = playerStyle == com.nocturne.music.data.settings.PlayerStyle.SQUARE || isM3EStyle
     // Only the default artwork mesh follows a playing clip's colours.
     val tintsOffClip = playerTheme == PlayerTheme.DEFAULT
     // How often those colours are re-read — see CanvasArtworkPlayer's
@@ -2185,7 +2187,87 @@ fun NowPlayingScreen(
                             )
                         }
                     },
-                    actions = playerActions,
+                    actions = {
+                        if (isSquareStyle || isM3EStyle) {
+                            val currentStage = when {
+                                lyricsOpen -> SquareStage.LYRICS
+                                queueOpen -> SquareStage.QUEUE
+                                effectsOpen -> SquareStage.EFFECTS
+                                infoOpen -> SquareStage.INFO
+                                else -> SquareStage.COVER
+                            }
+                            val selectStage: (SquareStage) -> Unit = { target ->
+                                when (target) {
+                                    SquareStage.COVER -> {
+                                        closeLyrics()
+                                        queueOpen = false
+                                        infoOpen = false
+                                        effectsOpen = false
+                                    }
+                                    SquareStage.LYRICS -> openLyrics()
+                                    SquareStage.QUEUE -> {
+                                        if (!queueOpen) toggleQueue()
+                                        else {
+                                            queueOpen = false
+                                        }
+                                        infoOpen = false
+                                        effectsOpen = false
+                                    }
+                                    SquareStage.EFFECTS -> {
+                                        closeLyrics()
+                                        queueOpen = false
+                                        infoOpen = false
+                                        effectsOpen = !effectsOpen
+                                    }
+                                    SquareStage.INFO -> {
+                                        closeLyrics()
+                                        queueOpen = false
+                                        effectsOpen = false
+                                        infoOpen = !infoOpen
+                                    }
+                                }
+                            }
+                            val landscapeAccent = rememberArtworkColors(song.thumbnailUrl).colors.firstOrNull()
+                                ?: MaterialTheme.colorScheme.primary
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                            ) {
+                                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    if (isM3EStyle) {
+                                        M3EBottomPanelPill(
+                                            stage = currentStage,
+                                            accentColor = landscapeAccent,
+                                            effectsActive = playbackSpeed != 1.0f || playbackPitch != 1.0f,
+                                            onSelectStage = selectStage,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    } else {
+                                        SquareBottomPanelPill(
+                                            stage = currentStage,
+                                            effectsActive = playbackSpeed != 1.0f || playbackPitch != 1.0f,
+                                            onSelectStage = selectStage,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
+                                }
+                                SquareGlassDisc(
+                                    size = 44.dp,
+                                    onClick = openAudioOutput,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Headphones,
+                                        contentDescription = "Audio Output",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                        } else {
+                            playerActions()
+                        }
+                    },
                     mainPane = { compact ->
                         LandscapeMainPane(
                             compact = compact,
@@ -2241,17 +2323,57 @@ fun NowPlayingScreen(
                                 }
                             },
                             transport = {
-                                TransportRow(
-                                    isPlaying = isPlaying,
-                                    isLoading = isLoading || audioVersionSwitching,
-                                    previousEnabled = !controlsLocked &&
-                                        (hasPrevious || pastRestartPoint),
-                                    nextEnabled = !controlsLocked && hasNext,
-                                    onPrevious = onPrevious,
-                                    onPlayPause = onPlayPause,
-                                    onNext = onNext,
-                                    compact = compact,
-                                )
+                                val landscapeM3eAccent = if (isM3EStyle) {
+                                    rememberArtworkColors(song.thumbnailUrl).colors.firstOrNull()
+                                        ?: MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                }
+                                if (isM3EStyle) {
+                                    M3ETransportRow(
+                                        isPlaying = isPlaying,
+                                        isLoading = isLoading || audioVersionSwitching,
+                                        previousEnabled = !controlsLocked &&
+                                            (hasPrevious || pastRestartPoint),
+                                        nextEnabled = !controlsLocked && hasNext,
+                                        shuffleEnabled = shuffleEnabled,
+                                        repeatMode = repeatMode,
+                                        accentColor = landscapeM3eAccent,
+                                        onPrevious = onPrevious,
+                                        onPlayPause = onPlayPause,
+                                        onNext = onNext,
+                                        onToggleShuffle = onToggleShuffle,
+                                        onCycleRepeat = onCycleRepeat,
+                                    )
+                                } else if (isSquareStyle) {
+                                    SquareTransportRow(
+                                        isPlaying = isPlaying,
+                                        isLoading = isLoading || audioVersionSwitching,
+                                        previousEnabled = !controlsLocked &&
+                                            (hasPrevious || pastRestartPoint),
+                                        nextEnabled = !controlsLocked && hasNext,
+                                        shuffleEnabled = shuffleEnabled,
+                                        repeatMode = repeatMode,
+                                        transparentButtons = transparentPlayerButtons,
+                                        onPrevious = onPrevious,
+                                        onPlayPause = onPlayPause,
+                                        onNext = onNext,
+                                        onToggleShuffle = onToggleShuffle,
+                                        onCycleRepeat = onCycleRepeat,
+                                    )
+                                } else {
+                                    TransportRow(
+                                        isPlaying = isPlaying,
+                                        isLoading = isLoading || audioVersionSwitching,
+                                        previousEnabled = !controlsLocked &&
+                                            (hasPrevious || pastRestartPoint),
+                                        nextEnabled = !controlsLocked && hasNext,
+                                        onPrevious = onPrevious,
+                                        onPlayPause = onPlayPause,
+                                        onNext = onNext,
+                                        compact = compact,
+                                    )
+                                }
                             },
                             volume = if (hideVolumeBar) {
                                 null
@@ -2377,7 +2499,7 @@ fun NowPlayingScreen(
                 // blurred cover fading in over it for the lyrics and queue, which
                 // have no sleeve for a mesh to carry on from.
                 val m3eBackdrop = !tabletArtworkBackdrop && !spotifyCanvasPresentation &&
-                    playerTheme == PlayerTheme.M3E
+                    playerTheme == PlayerTheme.M3E || isM3EStyle
                 val artworkMeshBackdrop = !tabletArtworkBackdrop && playerTheme == PlayerTheme.DEFAULT
                 val fullArtworkBackdropAlpha by animateFloatAsState(
                     targetValue = if (
@@ -3002,7 +3124,11 @@ fun NowPlayingScreen(
                         // player and has to be centred in it; collapsed, it belongs
                         // hard against the left edge with the credits beside it.
                         fun artStart(): Dp = lerp((maxWidth - fullArt) / 2, 0.dp, p())
-                        fun regularTitleTop(): Dp = lerp(groupTop + fullArt + ART_TITLE_GAP, 0.dp, p())
+                        fun regularTitleTop(): Dp = lerp(
+                            (maxHeight - HEADER_HEIGHT + 8.dp).coerceAtLeast(groupTop + fullArt + ART_TITLE_GAP),
+                            0.dp,
+                            p(),
+                        )
                         // Once Spotify's control deck has left, keep the only remaining
                         // player chrome against the bottom edge instead of stranding it
                         // where the artwork's title normally sits near mid-screen.
@@ -4164,32 +4290,62 @@ fun NowPlayingScreen(
                     }
                     }
                     val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
-                    PlayerScrubber(
-                        shown = shown,
-                        durationMs = durationMs,
-                        loading = versionSwitching,
-                        mixing = mixing && !scrub.scrubbing,
-                        // Hidden while scrubbing: the planner is still describing
-                        // where the transition *would* be, and a marker sitting under
-                        // a finger that is moving the playhead invites reading it as
-                        // a drag target.
-                        transitionWindow = transitionWindow
-                            ?.takeIf { !scrub.scrubbing && it.end > it.start }
-                            ?.let { it.start..it.end },
-                        onScrub = onScrub,
-                        onScrubFinished = onScrubFinished,
-                    ) {
-                        PlaybackQualityLabel(
-                            song = song,
-                            isLoading = isLoading,
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .padding(horizontal = 8.dp),
+                    val m3ePalette = if (isM3EStyle) rememberArtworkColors(song.thumbnailUrl) else null
+                    val m3eAccent = m3ePalette?.colors?.firstOrNull() ?: MaterialTheme.colorScheme.primary
+                    if (isM3EStyle) {
+                        M3EWavyScrubber(
+                            shown = shown,
+                            durationMs = durationMs,
+                            isPlaying = isPlaying && position.advancing,
+                            wavy = !lyricsTranslation.reduceMotion,
+                            accentColor = m3eAccent,
+                            onScrub = onScrub,
+                            onScrubFinished = onScrubFinished,
                         )
+                    } else {
+                        PlayerScrubber(
+                            shown = shown,
+                            durationMs = durationMs,
+                            loading = versionSwitching,
+                            mixing = mixing && !scrub.scrubbing,
+                            // Hidden while scrubbing: the planner is still describing
+                            // where the transition *would* be, and a marker sitting under
+                            // a finger that is moving the playhead invites reading it as
+                            // a drag target.
+                            transitionWindow = transitionWindow
+                                ?.takeIf { !scrub.scrubbing && it.end > it.start }
+                                ?.let { it.start..it.end },
+                            onScrub = onScrub,
+                            onScrubFinished = onScrubFinished,
+                        ) {
+                            PlaybackQualityLabel(
+                                song = song,
+                                isLoading = isLoading,
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .padding(horizontal = 8.dp),
+                            )
+                        }
                     }
 
                     val transport: @Composable () -> Unit = {
-                        if (isSquareStyle) {
+                        if (isM3EStyle) {
+                            M3ETransportRow(
+                                isPlaying = isPlaying,
+                                isLoading = isLoading || audioVersionSwitching,
+                                previousEnabled = !controlsLocked &&
+                                    (hasPrevious || pastRestartPoint),
+                                nextEnabled = !controlsLocked && hasNext,
+                                shuffleEnabled = shuffleEnabled,
+                                repeatMode = repeatMode,
+                                accentColor = m3eAccent,
+                                onPrevious = onPrevious,
+                                onPlayPause = onPlayPause,
+                                onNext = onNext,
+                                onToggleShuffle = onToggleShuffle,
+                                onCycleRepeat = onCycleRepeat,
+                            )
+                        } else if (isSquareStyle) {
                             SquareTransportRow(
                                 isPlaying = isPlaying,
                                 isLoading = isLoading || audioVersionSwitching,
@@ -4242,39 +4398,49 @@ fun NowPlayingScreen(
                             infoOpen -> SquareStage.INFO
                             else -> SquareStage.COVER
                         }
-                        SquareBottomPanelPill(
-                            stage = currentStage,
-                            effectsActive = playbackSpeed != 1.0f || playbackPitch != 1.0f,
-                            onSelectStage = { target ->
-                                when (target) {
-                                    SquareStage.COVER -> {
-                                        closeLyrics()
-                                        queueOpen = false
-                                        infoOpen = false
-                                        effectsOpen = false
-                                    }
-                                    SquareStage.LYRICS -> openLyrics()
-                                    SquareStage.QUEUE -> {
-                                        if (!queueOpen) toggleQueue()
-                                    }
-                                    SquareStage.EFFECTS -> {
-                                        closeLyrics()
-                                        queueOpen = false
-                                        infoOpen = false
-                                        effectsOpen = true
-                                    }
-                                    SquareStage.INFO -> {
-                                        closeLyrics()
-                                        queueOpen = false
-                                        effectsOpen = false
-                                        infoOpen = true
-                                    }
+                        val selectStage: (SquareStage) -> Unit = { target ->
+                            when (target) {
+                                SquareStage.COVER -> {
+                                    closeLyrics()
+                                    queueOpen = false
+                                    infoOpen = false
+                                    effectsOpen = false
                                 }
-                            },
-                        )
-                        Spacer(Modifier.height(14.dp))
+                                SquareStage.LYRICS -> openLyrics()
+                                SquareStage.QUEUE -> {
+                                    if (!queueOpen) toggleQueue()
+                                }
+                                SquareStage.EFFECTS -> {
+                                    closeLyrics()
+                                    queueOpen = false
+                                    infoOpen = false
+                                    effectsOpen = true
+                                }
+                                SquareStage.INFO -> {
+                                    closeLyrics()
+                                    queueOpen = false
+                                    effectsOpen = false
+                                    infoOpen = true
+                                }
+                            }
+                        }
+                        if (isM3EStyle) {
+                            M3EBottomPanelPill(
+                                stage = currentStage,
+                                effectsActive = playbackSpeed != 1.0f || playbackPitch != 1.0f,
+                                accentColor = m3eAccent,
+                                onSelectStage = selectStage,
+                            )
+                        } else {
+                            SquareBottomPanelPill(
+                                stage = currentStage,
+                                effectsActive = playbackSpeed != 1.0f || playbackPitch != 1.0f,
+                                onSelectStage = selectStage,
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
                         Box(
-                            modifier = Modifier.fillMaxWidth().height(20.dp),
+                            modifier = Modifier.fillMaxWidth().height(18.dp),
                             contentAlignment = Alignment.TopCenter,
                         ) {
                             OutputCaption(

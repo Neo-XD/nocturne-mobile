@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
@@ -229,10 +230,13 @@ internal fun Modifier.miniPlayerGestures(
     // Read at draw only, in the layer below: a pull moves the bar without
     // recomposing it.
     val lift = remember { mutableFloatStateOf(0f) }
+    val swipeX = remember { mutableFloatStateOf(0f) }
     val settle = remember { arrayOfNulls<Job>(1) }
+    val swipeSettle = remember { arrayOfNulls<Job>(1) }
     return pointerInput(Unit) {
         val trackThreshold = TRACK_SWIPE_THRESHOLD.toPx()
         val liftEase = PULL_LIFT_EASE.toPx()
+        val maxSwipePx = 42.dp.toPx()
         val maxVelocity = viewConfiguration.maximumFlingVelocity
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
@@ -259,11 +263,27 @@ internal fun Modifier.miniPlayerGestures(
             val slopped = start ?: return@awaitEachGesture
 
             if (!vertical) {
+                swipeSettle[0]?.cancel()
                 var dragged = slopped.position.x - down.position.x
-                // Read before consuming: a consumed change reports no movement.
-                val finished = drag(pointer) { change ->
-                    dragged += change.positionChange().x
-                    change.consume()
+                swipeX.floatValue = (dragged * 0.42f).coerceIn(-maxSwipePx, maxSwipePx)
+                val finished = try {
+                    drag(pointer) { change ->
+                        dragged += change.positionChange().x
+                        swipeX.floatValue = (dragged * 0.42f).coerceIn(-maxSwipePx, maxSwipePx)
+                        change.consume()
+                    }
+                } finally {
+                    val fromX = swipeX.floatValue
+                    swipeSettle[0] = scope.launch {
+                        animate(
+                            initialValue = fromX,
+                            targetValue = 0f,
+                            animationSpec = spring(
+                                dampingRatio = 0.58f,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                        ) { value, _ -> swipeX.floatValue = value }
+                    }
                 }
                 if (!finished) return@awaitEachGesture
                 val crossed = dragged <= -trackThreshold || dragged >= trackThreshold
@@ -311,7 +331,10 @@ internal fun Modifier.miniPlayerGestures(
                 ) { value, _ -> lift.floatValue = value }
             }
         }
-    }.graphicsLayer { translationY = -lift.floatValue }
+    }.graphicsLayer {
+        translationY = -lift.floatValue
+        translationX = swipeX.floatValue
+    }
 }
 
 /**
@@ -481,7 +504,10 @@ fun MiniPlayer(
                         haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
                         onPlayPause()
                     },
-                    modifier = Modifier.size(GLYPH_SLOT),
+                    modifier = Modifier
+                        .size(GLYPH_SLOT)
+                        .clip(CircleShape)
+                        .liquidGlassPress(inflateScale = 1.14f, maxLeanPx = 5f, glowAlpha = 0.28f),
                 ) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -500,7 +526,10 @@ fun MiniPlayer(
                     onNext()
                 },
                 enabled = !controlsLocked,
-                modifier = Modifier.size(GLYPH_SLOT),
+                modifier = Modifier
+                    .size(GLYPH_SLOT)
+                    .clip(CircleShape)
+                    .liquidGlassPress(enabled = !controlsLocked, inflateScale = 1.12f, maxLeanPx = 4f, glowAlpha = 0.24f),
             ) {
                 MiniPlayerNextGlyph(
                     tint = MaterialTheme.colorScheme.onBackground

@@ -3241,6 +3241,7 @@ class PlaybackService : MediaLibraryService() {
                             (latestPlayer.currentMediaItemIndex + 1 until latestPlayer.mediaItemCount)
                                 .count { latestPlayer.getMediaItemAt(it).fromAutoplay }
                         val fresh = resolved
+                            .filterNot { com.nocturne.music.data.settings.BlockedArtists.isBlocked(it) }
                             .filterNot { song -> queuedNow.any { QueueBuilder.isSameRecording(it, song) } }
                             .take(room.coerceAtLeast(0))
                         if (fresh.isNotEmpty()) latestPlayer.addMediaItems(fresh.map { it.toMediaItem() })
@@ -8344,6 +8345,10 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onRemoteRouteChanged() {
+            // Force the next onRemotePlaybackChanged to re-emit play/state flags after route flips.
+            reportedPlayWhenReady = !getPlayWhenReady()
+            reportedPlaybackState = -1
+            reportedIsPlaying = !isPlaying()
             val info = getDeviceInfo()
             listeners.forEach { it.onDeviceInfoChanged(info) }
             val events = Player.Events(FlagSet.Builder().add(Player.EVENT_DEVICE_INFO_CHANGED).build())
