@@ -220,6 +220,13 @@ class MessageCodec {
                     put("kind", "set_volume")
                     put("volume", a.volume)
                 }
+                is RemoteAction.SetAudioFx -> {
+                    put("kind", "set_audio_fx")
+                    put("speed", a.speed)
+                    put("semitones", a.semitones)
+                    put("reverb", a.reverb)
+                    put("vocal_reduction", a.vocalReduction)
+                }
                 is RemoteAction.PlayTrack -> {
                     put("kind", "play_track")
                     put("track", a.track.toJson())
@@ -341,6 +348,12 @@ class MessageCodec {
             "previous" -> RemoteAction.Previous
             "seek" -> RemoteAction.Seek(long("position_ms"))
             "set_volume" -> RemoteAction.SetVolume(this["volume"]?.jsonPrimitive?.let { runCatching { it.double }.getOrNull() } ?: 1.0)
+            "set_audio_fx" -> RemoteAction.SetAudioFx(
+                speed = this["speed"]?.jsonPrimitive?.let { runCatching { it.double }.getOrNull() } ?: 1.0,
+                semitones = int("semitones"),
+                reverb = this["reverb"]?.jsonPrimitive?.let { runCatching { it.double }.getOrNull() } ?: 0.0,
+                vocalReduction = this["vocal_reduction"]?.jsonPrimitive?.let { runCatching { it.double }.getOrNull() } ?: 0.0,
+            )
             "play_track" -> obj("track")?.toTrack()?.let { RemoteAction.PlayTrack(it) }
             "play_tracks" ->
                 RemoteAction.PlayTracks(

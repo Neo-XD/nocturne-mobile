@@ -602,6 +602,10 @@ class PlaybackService : MediaLibraryService() {
     private val equalizerProcessorB = EqualizerProcessor()
     private val transitionFilterA = TransitionFilterProcessor()
     private val transitionFilterB = TransitionFilterProcessor()
+    private val vocalRemoverA = VocalRemoverProcessor()
+    private val vocalRemoverB = VocalRemoverProcessor()
+    private val reverbA = PlayerReverb()
+    private val reverbB = PlayerReverb()
 
     /**
      * Loudness normalization, one per player like the other stages — see
@@ -1768,6 +1772,7 @@ class PlaybackService : MediaLibraryService() {
             equalizerProcessorA,
             transitionFilterA,
             loudnessA,
+            vocalRemoverA,
             ownsSession = true,
         )
         val sparePlayer = buildPlayer(
@@ -1775,6 +1780,7 @@ class PlaybackService : MediaLibraryService() {
             equalizerProcessorB,
             transitionFilterB,
             loudnessB,
+            vocalRemoverB,
             ownsSession = false,
         )
         player = exoPlayer
@@ -3469,9 +3475,10 @@ class PlaybackService : MediaLibraryService() {
         equalizer: EqualizerProcessor,
         filter: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
+        vocalRemover: VocalRemoverProcessor,
         ownsSession: Boolean,
     ): ExoPlayer = ExoPlayer.Builder(this)
-        .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, filter, loudness))
+        .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, filter, loudness, vocalRemover))
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
         .setLoadControl(farBufferingLoadControl())
         .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ ownsSession)
@@ -3567,11 +3574,15 @@ class PlaybackService : MediaLibraryService() {
             sessionId != C.AUDIO_SESSION_ID_UNSET && sessionId > 0
 
         if (!shouldAdvertise) {
-            closeAudioEffectSession()
+            reverbA.release(player)
+        reverbB.release(spare)
+        closeAudioEffectSession()
             return
         }
         if (advertisedAudioEffectSessionId == sessionId) return
 
+        reverbA.release(player)
+        reverbB.release(spare)
         closeAudioEffectSession()
         advertisedAudioEffectSessionId = sessionId
         sendBroadcast(
@@ -6808,6 +6819,7 @@ class PlaybackService : MediaLibraryService() {
         equalizer: EqualizerProcessor,
         transition: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
+        vocalRemover: VocalRemoverProcessor,
     ) = object : FfmpegFallbackRenderersFactory(this) {
         init {
             // Do not force PCM_FLOAT onto an OEM speaker mixer merely because
@@ -6888,7 +6900,7 @@ class PlaybackService : MediaLibraryService() {
             // them for the same reason: it belongs to the listener and
             // the whole session, while the transition filter belongs to
             // one handoff and has to have the last word on it.
-            val dspChain = DspChain(spatial, equalizer, transition, loudness)
+            val dspChain = DspChain(spatial, equalizer, transition, loudness, vocalRemover)
             val precision = PrecisionAudioSink(
                 delegate = defaultSink,
                 dspChain = dspChain,
@@ -7137,6 +7149,7 @@ class PlaybackService : MediaLibraryService() {
             equalizerProcessorA,
             transitionFilterA,
             loudnessA,
+            vocalRemoverA,
             ownsSession = true,
         )
         val newSpare = buildPlayer(
@@ -7144,6 +7157,7 @@ class PlaybackService : MediaLibraryService() {
             equalizerProcessorB,
             transitionFilterB,
             loudnessB,
+            vocalRemoverB,
             ownsSession = false,
         )
         player = newActive
@@ -7339,6 +7353,18 @@ class PlaybackService : MediaLibraryService() {
         }
         scope.launch {
             AppSettings.spatialAudio.collect { applySpatialAudioEnabled() }
+        }
+        scope.launch {
+            AppSettings.vocalReduction.collect { level ->
+                vocalRemoverA.amount = level
+                vocalRemoverB.amount = level
+            }
+        }
+        scope.launch {
+            AppSettings.playbackReverb.collect { level ->
+                player?.let { reverbA.apply(it, level) }
+                spare?.let { reverbB.apply(it, level) }
+            }
         }
         scope.launch {
             AppSettings.loudnessNormalization.collect {
@@ -7843,6 +7869,8 @@ class PlaybackService : MediaLibraryService() {
         // stop, and the next one picks the session up where it was.
         CastController.detach(castPlayback)
         castPlayback.release()
+        reverbA.release(player)
+        reverbB.release(spare)
         closeAudioEffectSession()
         bluetoothTracker.stop()
         audioManager?.unregisterAudioDeviceCallback(outputDeviceCallback)

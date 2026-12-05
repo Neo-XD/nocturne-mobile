@@ -220,14 +220,6 @@ fun YouScreen(
                         modifier = Modifier.size(22.dp),
                     )
                 }
-
-                IconButton(onClick = onOpenSettings) {
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = stringResource(R.string.settings),
-                        tint = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
             }
         }
 

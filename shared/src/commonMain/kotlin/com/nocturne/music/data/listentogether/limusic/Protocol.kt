@@ -401,6 +401,14 @@ sealed interface RemoteAction {
         val volume: Double,
     ) : RemoteAction
 
+    /** Audio FX: tempo (0.5..2.0), pitch semitones (-12..12), reverb (0..1), vocal_reduction (0..1). */
+    data class SetAudioFx(
+        val speed: Double,
+        val semitones: Int,
+        val reverb: Double,
+        val vocalReduction: Double,
+    ) : RemoteAction
+
     /** One song, with its radio behind it. */
     data class PlayTrack(
         val track: TrackInfo,

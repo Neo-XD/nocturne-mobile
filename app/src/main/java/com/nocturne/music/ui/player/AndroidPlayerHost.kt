@@ -79,6 +79,8 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val transparentPlayerButtons get() = AppSettings.transparentPlayerButtons
         override val playbackSpeed get() = AppSettings.playbackSpeed
         override val playbackPitch get() = AppSettings.playbackPitch
+        override val playbackReverb get() = AppSettings.playbackReverb
+        override val vocalReduction get() = AppSettings.vocalReduction
         override val lyricsBlur get() = AppSettings.lyricsBlur
         override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs
         override val lyricsSourceOrder get() = AppSettings.lyricsSourceOrder
@@ -108,8 +110,37 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override fun setLastPlayerScreen(value: LastPlayerScreen) = AppSettings.setLastPlayerScreen(value)
         override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)
         override fun setFullBleedArtwork(value: Boolean) = AppSettings.setFullBleedArtwork(value)
-        override fun setPlaybackSpeed(value: Float) = AppSettings.setPlaybackSpeed(value)
-        override fun setPlaybackPitch(value: Float) = AppSettings.setPlaybackPitch(value)
+        private fun syncRemoteAudioFxIfMirroring() {
+            if (com.nocturne.music.data.devicelink.DeviceLink.state.value.isRemoteDeviceActive()) {
+                val pitch = AppSettings.playbackPitch.value.toDouble().coerceIn(0.5, 2.0)
+                val semitones = kotlin.math.round(12.0 * kotlin.math.ln(pitch) / kotlin.math.ln(2.0)).toInt().coerceIn(-12, 12)
+                com.nocturne.music.data.devicelink.DeviceLink.remote(
+                    com.nocturne.music.data.listentogether.limusic.RemoteAction.SetAudioFx(
+                        speed = AppSettings.playbackSpeed.value.toDouble(),
+                        semitones = semitones,
+                        reverb = AppSettings.playbackReverb.value.toDouble(),
+                        vocalReduction = AppSettings.vocalReduction.value.toDouble(),
+                    ),
+                )
+            }
+        }
+
+        override fun setPlaybackSpeed(value: Float) {
+            AppSettings.setPlaybackSpeed(value)
+            syncRemoteAudioFxIfMirroring()
+        }
+        override fun setPlaybackPitch(value: Float) {
+            AppSettings.setPlaybackPitch(value)
+            syncRemoteAudioFxIfMirroring()
+        }
+        override fun setPlaybackReverb(value: Float) {
+            AppSettings.setPlaybackReverb(value)
+            syncRemoteAudioFxIfMirroring()
+        }
+        override fun setVocalReduction(value: Float) {
+            AppSettings.setVocalReduction(value)
+            syncRemoteAudioFxIfMirroring()
+        }
         override fun setMixViewOpen(open: Boolean) {
             AppSettings.mixViewOpen.value = open
         }

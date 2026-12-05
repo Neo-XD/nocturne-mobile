@@ -5,33 +5,39 @@
  * BitChord's own tabs, song model, transport and haptics are wired through it in
  * place of Echo's Screens routing and PlayerConnection.
  */
-@file:OptIn(ExperimentalSharedTransitionApi::class)
-
 package com.nocturne.music.ui.components
 
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
+import android.os.Build
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,40 +46,84 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import com.nocturne.music.ui.player.rememberArtworkColors
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.fastCoerceIn
+import androidx.compose.ui.util.lerp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.nocturne.music.R
 import com.nocturne.music.data.model.ROW_ART_PX
 import com.nocturne.music.data.model.Song
 import com.nocturne.music.data.model.artworkAt
-import com.nocturne.music.ui.components.floatingtabbar.FloatingTabBar
-import com.nocturne.music.ui.components.floatingtabbar.FloatingTabBarDefaults
+import com.nocturne.music.data.settings.AppSettings
+import com.nocturne.music.playback.MusicOnlyPlayback
+import com.nocturne.music.ui.components.backdrop.Backdrop
+import com.nocturne.music.ui.components.backdrop.backdrops.layerBackdrop
+import com.nocturne.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.nocturne.music.ui.components.backdrop.drawBackdrop
+import com.nocturne.music.ui.components.backdrop.effects.lens
+import com.nocturne.music.ui.components.backdrop.highlight.Highlight
+import com.nocturne.music.ui.components.backdrop.shadow.Shadow
 import com.nocturne.music.ui.components.floatingtabbar.FloatingTabBarScrollConnection
 import com.nocturne.music.ui.haptics.Haptic
 import com.nocturne.music.ui.haptics.rememberHaptics
-import com.nocturne.music.playback.MusicOnlyPlayback
+import com.nocturne.music.ui.player.AndroidMusicVideo
+import com.nocturne.music.ui.player.PlayerDock
+import com.nocturne.music.ui.player.rememberArtworkColors
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
-import com.nocturne.music.ui.player.PlayerDock
-import com.nocturne.music.ui.player.AndroidMusicVideo
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
+import com.nocturne.music.ui.squareglass.GlassWarmUp
+import com.nocturne.music.ui.squareglass.LiquidBottomTab
+import com.nocturne.music.ui.squareglass.LiquidBottomTabs
+import com.nocturne.music.ui.squareglass.LocalAppBackdrop as SquareAppBackdrop
+import com.nocturne.music.ui.squareglass.LocalGlassEffectConfig as SquareGlassConfig
+import com.nocturne.music.ui.squareglass.LocalLightTheme as SquareLightTheme
+import com.nocturne.music.ui.squareglass.LocalLiquidBottomTabsReplica
+import com.nocturne.music.ui.squareglass.floatingtabbar.FloatingTabBar as SquareFloatingTabBar
+import com.nocturne.music.ui.squareglass.floatingtabbar.FloatingTabBarDefaults as SquareFloatingTabBarDefaults
+import com.nocturne.music.ui.squareglass.floatingtabbar.LocalFloatingTabBarInline
+import com.nocturne.music.ui.squareglass.floatingtabbar.LocalGeometricFloatingTabBar
+import com.nocturne.music.ui.squareglass.floatingtabbar.sharedSearchTab
+import com.nocturne.music.ui.squareglass.isGlassAllowed as isSquareGlassAllowed
+import com.nocturne.music.ui.squareglass.liquidGlass as squareLiquidGlass
+import com.nocturne.music.ui.squareglass.rememberSquareGlassConfig
+import com.nocturne.music.ui.squareglass.shapes.ContinuousCapsule
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * The liquid glass navigation bar: the iOS 26 shape where the now playing
@@ -125,6 +175,7 @@ fun GlassNavBar(
     surfaceStyle: NavBarSurfaceStyle = NavBarSurfaceStyle.LIQUID_GLASS,
     hazeState: HazeState? = null,
     reduceDynamicBlur: Boolean = false,
+    onCreateClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Held for the same reason [tabs] is. The glass factory below closes over
@@ -188,129 +239,108 @@ fun GlassNavBar(
         }
     }
 
-    FloatingTabBar(
-        selectedTabKey = selectedIndex,
-        scrollConnection = scrollConnection,
+    if (surfaceStyle == NavBarSurfaceStyle.LIQUID_GLASS && !reduceDynamicBlur && isSquareGlassAllowed()) {
+        SquareExactGlassNavBar(
+            tabs = tabs,
+            selectedIndex = selectedIndex,
+            onTabSelected = onTabSelected,
+            scrollConnection = scrollConnection,
+            song = song,
+            isPlaying = isPlaying,
+            isLoading = isLoading,
+            onPlayPause = onPlayPause,
+            onNext = onNext,
+            onPrevious = onPrevious,
+            onExpand = onExpand,
+            controlsLocked = controlsLocked,
+            onBlockedControl = onBlockedControl,
+            dock = dock,
+            pull = pull,
+            onCreateClick = onCreateClick,
+            modifier = modifier,
+        )
+        return
+    }
+
+    val foldAnim = remember { Animatable(if (scrollConnection.isInline) 1f else 0f) }
+    LaunchedEffect(scrollConnection.isInline) {
+        foldAnim.animateTo(
+            targetValue = if (scrollConnection.isInline) 1f else 0f,
+            animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow),
+        )
+    }
+
+    val capsuleTabs = remember(tabs) { if (tabs.size > 1) tabs.dropLast(1) else tabs }
+    val standaloneTabItem = remember(tabs) { if (tabs.size > 1) tabs.last() else null }
+    val capsuleSelectedIndex = if (selectedIndex < capsuleTabs.size) selectedIndex else 0
+    val capsuleIndicatorVisible = selectedIndex < capsuleTabs.size
+    val standaloneSelected = standaloneTabItem != null && selectedIndex == standaloneIndex
+    val indicatorColor = when (surfaceStyle) {
+        NavBarSurfaceStyle.M3E -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.88f)
+        NavBarSurfaceStyle.FROSTED -> contentColor.copy(alpha = 0.22f)
+        NavBarSurfaceStyle.LIQUID_GLASS -> glassIndicatorColor()
+    }
+    val glassBackdrop: Backdrop? = if (
+        surfaceStyle == NavBarSurfaceStyle.LIQUID_GLASS && isGlassSupported() && !reduceDynamicBlur
+    ) {
+        LocalAppBackdrop.current
+    } else {
+        null
+    }
+
+    SquareBottomBar(
+        fold = foldAnim.asState(),
+        accessoryVisible = song != null,
+        standaloneVisible = standaloneTabItem != null,
         modifier = modifier
             .windowInsetsPadding(floatingBarInsets)
             .padding(horizontal = NAV_BAR_GUTTER)
             .padding(bottom = NAV_BAR_LIFT)
             .fillMaxWidth(),
-        tabBarContentModifier = glassSurface,
-        inlineAccessory = song?.let { current ->
-            { accessoryModifier, _ ->
-                GlassNowPlaying(
-                    song = current,
-                    isInline = true,
-                    isPlaying = isPlaying,
-                    isLoading = isLoading,
-                    contentColor = contentColor,
-                    onPlayPause = onPlayPause,
-                    onNext = onNext,
-                    onPrevious = onPrevious,
-                    onExpand = onExpand,
-                    controlsLocked = controlsLocked,
-                    onBlockedControl = onBlockedControl,
-                    dock = dock,
-                    pull = pull,
-                    modifier = accessoryModifier.then(glassSurface()),
-                )
-            }
-        },
-        expandedAccessory = song?.let { current ->
-            { accessoryModifier, _ ->
-                GlassNowPlaying(
-                    song = current,
-                    isInline = false,
-                    isPlaying = isPlaying,
-                    isLoading = isLoading,
-                    contentColor = contentColor,
-                    onPlayPause = onPlayPause,
-                    onNext = onNext,
-                    onPrevious = onPrevious,
-                    onExpand = onExpand,
-                    controlsLocked = controlsLocked,
-                    onBlockedControl = onBlockedControl,
-                    dock = dock,
-                    pull = pull,
-                    modifier = accessoryModifier.fillMaxWidth().then(glassSurface()),
-                )
-            }
-        },
-        // Transparent: the glass surface underneath is the background, and a
-        // colour over it would be the thing you saw instead of the backdrop.
-        colors = FloatingTabBarDefaults.colors(
-            backgroundColor = Color.Transparent,
-            accessoryBackgroundColor = Color.Transparent,
-            indicatorColor = glassIndicatorColor(),
-        ),
-        // Flat, because the glass is not. Every surface here already draws its
-        // own [Shadow.Default] as part of the backdrop pass, and the library's
-        // Modifier.shadow on top of that is a second offscreen layer and a
-        // second shadow render for each of them — three at rest, six mid-fold,
-        // paying twice for a shadow you can only see once.
-        elevations = FloatingTabBarDefaults.elevations(
-            inlineElevation = 0.dp,
-            expandedElevation = 0.dp,
-        ),
-        // Expanded, this is meant to be the plain [FloatingBottomBar] with a
-        // different material — same outer width, same pill inset, same tab
-        // padding, same glyph — so the two bars measure identically and the
-        // toggle changes the surface rather than the layout. The horizontal tab
-        // padding is gone with it: the tabs divide the pill by weight now, the
-        // way the plain bar's do, so a per-tab horizontal padding would only
-        // inset the ripple.
-        sizes = FloatingTabBarDefaults.sizes(
-            tabBarContentPadding = PaddingValues(PILL_INSET),
-            tabExpandedContentPadding = PaddingValues(vertical = TAB_VERTICAL_PADDING),
-            // Collapsed, Apple's row is narrower and more spaced: 48pt circles
-            // 28pt in from the screen's sides, 14pt apart, centred on the line
-            // the expanded bar's middle runs along.
-            inlineComponentSpacing = INLINE_SPACING,
-            inlineBarPadding = PaddingValues(
-                start = INLINE_GUTTER - NAV_BAR_GUTTER,
-                end = INLINE_GUTTER - NAV_BAR_GUTTER,
-                bottom = INLINE_LIFT,
-            ),
-        ),
-        // Held too: this is declared `Any?`, so a fresh list every pass is a
-        // changed argument by identity and defeats skipping on its own.
-        contentKey = remember(selectedIndex, tabs, contentColor) {
-            listOf(selectedIndex, tabs, contentColor)
-        },
-    ) {
-        tabs.forEachIndexed { index, tab ->
-            val isSelected = index == selectedIndex
-            val tint = if (isSelected) selectedColor else unselectedColor
-            val onClick = {
-                if (!isSelected) haptics.play(Haptic.Select)
-                currentOnTabSelected(index)
-            }
-            if (index == standaloneIndex) {
-                standaloneTab(
-                    key = index,
-                    icon = {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = tab.label,
-                            tint = tint,
-                            modifier = Modifier.size(TAB_ICON_SIZE),
-                        )
-                    },
-                    onClick = onClick,
-                )
-            } else {
-                tab(
-                    key = index,
-                    icon = {
+        capsule = { readFold ->
+            SquareLiquidCapsuleTabs(
+                fold = readFold,
+                selectedIndex = capsuleSelectedIndex,
+                onTabSelected = { target ->
+                    if (target != selectedIndex) haptics.play(Haptic.Select)
+                    currentOnTabSelected(target)
+                },
+                tabsCount = capsuleTabs.size,
+                indicatorVisible = capsuleIndicatorVisible,
+                indicatorColor = indicatorColor,
+                accentColor = selectedColor,
+                pillShape = pillShape,
+                backdrop = glassBackdrop,
+                glassShell = glassSurface,
+                padding = PILL_INSET,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                capsuleTabs.forEachIndexed { index, tab ->
+                    val isSelected = index == selectedIndex
+                    val tint = if (isSelected) selectedColor else unselectedColor
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(pillShape)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {
+                                    if (!isSelected) haptics.play(Haptic.Select)
+                                    currentOnTabSelected(index)
+                                },
+                            ),
+                    ) {
                         if (tab.avatarUrl != null) {
-                            coil3.compose.AsyncImage(
+                            AsyncImage(
                                 model = tab.avatarUrl,
                                 contentDescription = tab.label,
-                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .size(TAB_ICON_SIZE)
-                                    .clip(androidx.compose.foundation.shape.CircleShape),
+                                    .clip(CircleShape),
                             )
                         } else {
                             Icon(
@@ -320,24 +350,448 @@ fun GlassNavBar(
                                 modifier = Modifier.size(TAB_ICON_SIZE),
                             )
                         }
-                    },
-                    title = {
                         Text(
                             text = tab.label,
                             style = tabLabelStyle(),
                             color = tint,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            // The library's Tab stacks the glyph and the label
-                            // with nothing between them; the plain bar spaces
-                            // them, and this is where that gap goes.
-                            modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
+                            modifier = Modifier
+                                .foldHeight(readFold)
+                                .foldAlpha(readFold)
+                                .padding(top = TAB_ICON_LABEL_GAP),
                         )
-                    },
-                    onClick = onClick,
+                    }
+                }
+            }
+        },
+        standalone = {
+            if (standaloneTabItem != null) {
+                val tint = if (standaloneSelected) selectedColor else unselectedColor
+                val standaloneAlpha by animateFloatAsState(
+                    targetValue = if (standaloneSelected) 1f else 0f,
+                    animationSpec = tween(200),
+                    label = "standaloneSelectedAlpha",
+                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(glassSurface())
+                        .clip(pillShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {
+                                if (!standaloneSelected) haptics.play(Haptic.Select)
+                                currentOnTabSelected(standaloneIndex)
+                            },
+                        ),
+                ) {
+                    if (standaloneAlpha > 0.01f) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .padding(PILL_INSET)
+                                .graphicsLayer { alpha = standaloneAlpha }
+                                .background(indicatorColor, pillShape),
+                        )
+                    }
+                    Icon(
+                        imageVector = standaloneTabItem.icon,
+                        contentDescription = standaloneTabItem.label,
+                        tint = tint,
+                        modifier = Modifier.size(TAB_ICON_SIZE),
+                    )
+                }
+            }
+        },
+        accessory = {
+            if (song != null) {
+                GlassNowPlaying(
+                    song = song,
+                    isInline = scrollConnection.isInline,
+                    isPlaying = isPlaying,
+                    isLoading = isLoading,
+                    contentColor = contentColor,
+                    onPlayPause = onPlayPause,
+                    onNext = onNext,
+                    onPrevious = onPrevious,
+                    onExpand = onExpand,
+                    controlsLocked = controlsLocked,
+                    onBlockedControl = onBlockedControl,
+                    dock = dock,
+                    pull = pull,
+                    modifier = Modifier.fillMaxSize().then(glassSurface()),
+                )
+            }
+        },
+    )
+}
+
+private const val SlotCapsule = "capsule"
+private const val SlotStandalone = "standalone"
+private const val SlotAccessory = "accessory"
+
+/** Single-pass folding bottom bar adapted from Square's SquareBottomBar: zero recomposition per fold frame. */
+@Composable
+private fun SquareBottomBar(
+    fold: State<Float>,
+    accessoryVisible: Boolean,
+    standaloneVisible: Boolean,
+    modifier: Modifier = Modifier,
+    tabSpacing: Dp = 8.dp,
+    openHeight: Dp = 56.dp,
+    foldedHeight: Dp = 46.dp,
+    accessoryHeight: Dp = 44.dp,
+    accessoryGap: Dp = 8.dp,
+    capsule: @Composable (fold: () -> Float) -> Unit,
+    standalone: @Composable () -> Unit,
+    accessory: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    val spacingPx = with(density) { tabSpacing.roundToPx() }
+    val openPx = with(density) { openHeight.roundToPx() }
+    val foldedPx = with(density) { foldedHeight.roundToPx() }
+    val accessoryPx = with(density) { accessoryHeight.roundToPx() }
+    val gapPx = with(density) { accessoryGap.roundToPx() }
+
+    val foldState = rememberUpdatedState(fold.value)
+    val readFold = remember { { foldState.value } }
+
+    Layout(
+        modifier = modifier,
+        content = {
+            Box(Modifier.layoutId(SlotCapsule)) { capsule(readFold) }
+            if (standaloneVisible) {
+                Box(Modifier.layoutId(SlotStandalone)) { standalone() }
+            }
+            if (accessoryVisible) {
+                Box(Modifier.layoutId(SlotAccessory)) { accessory() }
+            }
+        },
+    ) { measurables, constraints ->
+        val f = readFold()
+        val width = constraints.maxWidth
+        val rowHeight = lerp(openPx, foldedPx, f)
+
+        val standaloneNode = measurables.firstOrNull { it.layoutId == SlotStandalone }
+        val standalonePlaceable = standaloneNode?.measure(Constraints.fixed(rowHeight, rowHeight))
+        val standaloneWidth = standalonePlaceable?.width ?: 0
+        val standaloneGap = if (standalonePlaceable != null) spacingPx else 0
+
+        val capsuleNode = measurables.first { it.layoutId == SlotCapsule }
+        val capsuleOpen = (width - standaloneWidth - standaloneGap).coerceAtLeast(rowHeight)
+        val capsuleWidth = lerp(capsuleOpen, rowHeight, f)
+        val capsulePlaceable = capsuleNode.measure(Constraints.fixed(capsuleWidth, rowHeight))
+
+        val accessoryNode = measurables.firstOrNull { it.layoutId == SlotAccessory }
+        val accessoryFoldedWidth =
+            (width - capsuleWidth - standaloneWidth - spacingPx - standaloneGap).coerceAtLeast(0)
+        val accessoryWidth = lerp(width, accessoryFoldedWidth, f)
+        val accessoryPlaceable = accessoryNode?.measure(
+            Constraints.fixed(accessoryWidth.coerceAtLeast(1), lerp(accessoryPx, rowHeight, f)),
+        )
+
+        val totalHeight = if (accessoryPlaceable != null) {
+            lerp(accessoryPx + gapPx + openPx, foldedPx, f)
+        } else {
+            rowHeight
+        }
+
+        layout(width, totalHeight) {
+            val rowTop = totalHeight - rowHeight
+            capsulePlaceable.place(0, rowTop)
+            standalonePlaceable?.place(width - standalonePlaceable.width, rowTop)
+            accessoryPlaceable?.place(
+                x = lerp(0, capsuleWidth + spacingPx, f),
+                y = lerp(0, rowTop, f),
+            )
+        }
+    }
+}
+
+private fun Modifier.foldAlpha(fold: () -> Float, until: Float = 0.45f): Modifier =
+    graphicsLayer { alpha = (1f - fold() / until).coerceIn(0f, 1f) }
+
+private fun Modifier.foldHeight(fold: () -> Float, until: Float = 0.45f): Modifier =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val keep = (1f - fold() / until).coerceIn(0f, 1f)
+        val height = (placeable.height * keep).roundToInt()
+        layout(placeable.width, height) { placeable.place(0, 0) }
+    }
+
+/** Tabs inside the folding capsule with an expanding above-bar liquid-glass lens selector that refracts icons & text. */
+@Composable
+private fun FoldingTabs(
+    fold: () -> Float,
+    selectedIndex: Int,
+    indicatorVisible: Boolean,
+    padding: Dp = 4.dp,
+    puckColor: Color,
+    puckShape: RoundedCornerShape,
+    backdrop: Backdrop?,
+    shellBackdrop: Backdrop,
+    tabCount: Int,
+    onTabSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    tabs: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    val paddingPx = with(density) { padding.roundToPx() }
+    val selected = rememberUpdatedState(selectedIndex)
+    val puck = remember { Animatable(selectedIndex.toFloat()) }
+    val pressAnim = remember { Animatable(0f) }
+    val dragVel = remember { Animatable(0f) }
+    var dragging by remember { mutableStateOf(false) }
+
+    val customRefraction by AppSettings.glassRefraction.collectAsStateWithLifecycle()
+    val customChroma by AppSettings.glassChromaticAberration.collectAsStateWithLifecycle()
+    val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val tabsBackdrop = rememberLayerBackdrop()
+
+    LaunchedEffect(selectedIndex) {
+        if (!dragging) {
+            // Brief expand pop while gliding to a tapped tab, then settle cleanly.
+            launch {
+                pressAnim.animateTo(0.65f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium))
+                pressAnim.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow))
+            }
+            puck.animateTo(
+                selectedIndex.toFloat(),
+                spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+            )
+        }
+    }
+
+    val indicatorAlpha by animateFloatAsState(
+        targetValue = if (indicatorVisible) 1f else 0f,
+        animationSpec = tween(200),
+        label = "foldingPuckAlpha",
+    )
+
+    val scope = rememberCoroutineScope()
+    val dragCallback = rememberUpdatedState(onTabSelected)
+    val puckDrag = if (tabCount > 1) {
+        Modifier.pointerInput(tabCount) {
+            detectHorizontalDragGestures(
+                onDragStart = {
+                    dragging = true
+                    scope.launch {
+                        pressAnim.animateTo(1f, spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium))
+                    }
+                },
+                onDragCancel = {
+                    dragging = false
+                    scope.launch {
+                        launch { pressAnim.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)) }
+                        launch { dragVel.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium)) }
+                        puck.animateTo(selected.value.toFloat())
+                    }
+                },
+                onHorizontalDrag = { _, amount ->
+                    val step = ((size.width - paddingPx * 2) / tabCount.toFloat()).coerceAtLeast(1f)
+                    val deltaTab = amount / step
+                    scope.launch {
+                        puck.snapTo((puck.value + deltaTab).coerceIn(0f, (tabCount - 1).toFloat()))
+                        dragVel.snapTo((deltaTab * 3.5f).fastCoerceIn(-0.22f, 0.22f))
+                    }
+                },
+                onDragEnd = {
+                    dragging = false
+                    val nearest = puck.value.roundToInt().coerceIn(0, tabCount - 1)
+                    scope.launch {
+                        launch { pressAnim.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)) }
+                        launch { dragVel.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium)) }
+                        puck.animateTo(
+                            nearest.toFloat(),
+                            spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+                        )
+                    }
+                    if (nearest != selected.value) dragCallback.value(nearest)
+                },
+            )
+        }
+    } else {
+        Modifier
+    }
+
+    val expandedPuckLayout = Modifier
+        .puckLayout(
+            fold = fold,
+            position = { puck.value },
+            count = tabCount,
+            paddingPx = paddingPx,
+            pressProgress = { pressAnim.value },
+            velocityStretch = { dragVel.value },
+        )
+        .graphicsLayer { alpha = indicatorAlpha }
+
+    val pressTouch = Modifier.pointerInput(tabCount) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            scope.launch {
+                pressAnim.animateTo(1f, spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium))
+            }
+            try {
+                waitForUpOrCancellation()
+            } finally {
+                if (!dragging) {
+                    scope.launch {
+                        pressAnim.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow))
+                    }
+                }
+            }
+        }
+    }
+
+    Box(modifier.then(pressTouch).then(puckDrag)) {
+        // 1. Resting opaque-enough selector pill behind the icons (fades out as the floating glass lens lifts above).
+        if (indicatorAlpha > 0.01f) {
+            val restingAlpha = (1f - pressAnim.value * 0.92f).coerceIn(0f, 1f)
+            if (restingAlpha > 0.01f) {
+                Box(
+                    Modifier
+                        .puckLayout(
+                            fold = fold,
+                            position = { puck.value },
+                            count = tabCount,
+                            paddingPx = paddingPx,
+                            pressProgress = { pressAnim.value * 0.35f },
+                            velocityStretch = { 0f },
+                        )
+                        .graphicsLayer { alpha = indicatorAlpha * restingAlpha }
+                        .background(puckColor, puckShape),
                 )
             }
         }
+
+        // 2. Tab row (icons + labels) recorded into tabsBackdrop so the above-bar lens can refract them!
+        Layout(
+            modifier = Modifier.layerBackdrop(tabsBackdrop),
+            content = tabs,
+        ) { measurables, constraints ->
+            val f = fold()
+            val width = constraints.maxWidth
+            val height = constraints.maxHeight
+            val inner = (width - paddingPx * 2).coerceAtLeast(1)
+            val count = measurables.size
+            val open = if (count > 0) inner / count else inner
+            val chosen = selected.value.coerceIn(0, (count - 1).coerceAtLeast(0))
+
+            val widths = IntArray(count) { index ->
+                lerp(open, if (index == chosen) inner else 0, f)
+            }
+            val placeables = measurables.mapIndexed { index, measurable ->
+                measurable.measure(
+                    Constraints.fixed(
+                        widths[index].coerceAtLeast(1),
+                        (height - paddingPx * 2).coerceAtLeast(1),
+                    ),
+                )
+            }
+
+            layout(width, height) {
+                var x = paddingPx
+                placeables.forEachIndexed { index, placeable ->
+                    if (widths[index] > 1) {
+                        placeable.place(x, paddingPx)
+                    }
+                    x += widths[index]
+                }
+            }
+        }
+
+        // 3. Above-the-navbar expanding liquid-glass lens (refracts the navbar's glass shell + icons/text while keeping the bar frosted).
+        val lift = pressAnim.value
+        if (indicatorAlpha > 0.01f && lift > 0.01f && backdrop != null) {
+            val lensScale = (0.4f + customRefraction * 1.2f) * lift
+            val compositeBackdrop = remember(backdrop, shellBackdrop) {
+                object : Backdrop {
+                    override val isCoordinatesDependent = true
+                    override fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBackdrop(
+                        density: androidx.compose.ui.unit.Density,
+                        coordinates: androidx.compose.ui.layout.LayoutCoordinates?,
+                        layerBlock: (androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit)?,
+                    ) {
+                        with(backdrop) { drawBackdrop(density, coordinates, layerBlock) }
+                        with(shellBackdrop) { drawBackdrop(density, coordinates, layerBlock) }
+                    }
+                }
+            }
+            // Layer A: refracts the navbar's own glass shell (not a transparent hole) with rim highlight + shadow.
+            Box(
+                expandedPuckLayout.drawBackdrop(
+                    backdrop = compositeBackdrop,
+                    shape = { puckShape },
+                    effects = {
+                        if (!glassPerformance && customRefraction > 0.01f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            lens(
+                                refractionHeight = 11f.dp.toPx() * lensScale,
+                                refractionAmount = 16f.dp.toPx() * lensScale,
+                                depthEffect = true,
+                                chromaticAberration = customChroma,
+                            )
+                        }
+                    },
+                    highlight = { Highlight.Default.copy(alpha = 0.85f * lift) },
+                    shadow = { Shadow.Default.copy(alpha = 0.55f * lift) },
+                    onDrawSurface = { drawRect(puckColor, alpha = 0.24f * lift) },
+                ),
+            )
+            // Layer B: refracts the navbar's own icons & labels right through the floating lens!
+            Box(
+                expandedPuckLayout.drawBackdrop(
+                    backdrop = tabsBackdrop,
+                    shape = { puckShape },
+                    effects = {
+                        if (!glassPerformance && customRefraction > 0.01f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            lens(
+                                refractionHeight = 11f.dp.toPx() * lensScale,
+                                refractionAmount = 16f.dp.toPx() * lensScale,
+                                depthEffect = true,
+                                chromaticAberration = customChroma,
+                            )
+                        }
+                    },
+                    highlight = null,
+                    shadow = null,
+                ),
+            )
+        }
+    }
+}
+
+private fun Modifier.puckLayout(
+    fold: () -> Float,
+    position: () -> Float,
+    count: Int,
+    paddingPx: Int,
+    pressProgress: () -> Float,
+    velocityStretch: () -> Float,
+): Modifier = layout { measurable, constraints ->
+    val f = fold()
+    val width = constraints.maxWidth
+    val height = constraints.maxHeight
+    val inner = (width - paddingPx * 2).coerceAtLeast(1)
+    val open = if (count > 0) inner / count else inner
+    val baseW = lerp(open, inner, f)
+    val baseH = (height - paddingPx * 2).coerceAtLeast(1)
+
+    val p = pressProgress().coerceIn(0f, 1.15f)
+    val vel = kotlin.math.abs(velocityStretch())
+    val scaleX = lerp(1f, 1.26f, p) * (1f + vel * 0.5f)
+    val scaleY = lerp(1f, 1.44f, p) * (1f - vel * 0.25f)
+    val expandedW = (baseW * scaleX).roundToInt().coerceAtLeast(1)
+    val expandedH = (baseH * scaleY).roundToInt().coerceAtLeast(1)
+
+    val placeable = measurable.measure(Constraints.fixed(expandedW, expandedH))
+    layout(width, height) {
+        val baseX = paddingPx + lerp((position() * open).roundToInt(), 0, f)
+        val x = baseX - (expandedW - baseW) / 2
+        val y = paddingPx - (expandedH - baseH) / 2
+        placeable.place(x, y)
     }
 }
 
@@ -581,3 +1035,275 @@ private val ACCESSORY_ART_CORNER = 5.7.dp
 
 /** The expanded play glyph: its triangle about Apple's 15pt tall. */
 private val EXPANDED_GLYPH_SIZE = 29.dp
+
+private const val SQUARE_SEARCH_CIRCLE_KEY = "square_search_circle"
+private val SQUARE_BAR_HEIGHT = 54.dp
+private val SQUARE_TAB_ICON_SIZE = 20.dp
+
+/**
+ * 3-piece split liquid glass navbar powered by Square's verbatim `LiquidBottomTabs` + iOS 27 AGSL glass:
+ * - Left pill: Home | Library
+ * - Center floating circular `+` button: Create sheet (Auto Playlist, Taste Match / Blend, Listen Together)
+ * - Right pill: Search | You (with full-color PFP inside the glass selector)
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun SquareExactGlassNavBar(
+    tabs: List<BottomTab>,
+    selectedIndex: Int,
+    onTabSelected: (Int) -> Unit,
+    scrollConnection: FloatingTabBarScrollConnection,
+    song: Song?,
+    isPlaying: Boolean,
+    isLoading: Boolean,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onExpand: () -> Unit,
+    controlsLocked: Boolean,
+    onBlockedControl: () -> Unit,
+    dock: PlayerDock?,
+    pull: MiniPlayerPull?,
+    onCreateClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val pageBackdrop = SquareAppBackdrop.current
+    val lightPage = SquareLightTheme.current
+    val barConfig = rememberSquareGlassConfig()
+    val haptics = rememberHaptics()
+    val currentOnTabSelected by rememberUpdatedState(onTabSelected)
+
+    // Pre-warm Square's AGSL shader before the first drag.
+    GlassWarmUp(pageBackdrop)
+
+    val barInk = if (lightPage) Color(0xFF1A1A1A) else Color.White
+    val tabAccent = MaterialTheme.colorScheme.primary
+    val glassFilm = Color.Transparent
+    val puckWash = if (lightPage) {
+        Color.Black.copy(alpha = (barConfig.puckOpacity.coerceIn(0f, 1f) * 0.13f).coerceAtMost(0.11f))
+    } else {
+        val slider = barConfig.puckOpacity.coerceIn(0f, 1f)
+        val sink = (slider * 1.3f).coerceAtMost(0.5f)
+        val lift = 0.07f * (slider * 2.5f).coerceAtMost(1f)
+        val alpha = 1f - (1f - sink) * (1f - lift)
+        val grey = if (alpha > 0f) lift / alpha else 0f
+        Color(grey, grey, grey, alpha)
+    }
+
+    val barGlass = Modifier.squareLiquidGlass(
+        config = barConfig,
+        shape = ContinuousCapsule(),
+        blurRadiusDp = barConfig.blurRadius,
+        highlightAlpha = 0.3f,
+    )
+
+    // Tabs order from MainActivity: 0=Home, 1=Library, 2=You, 3=Search.
+    // Left pill: [Home (0), Library (1)]; Right pill: [Search (3), You (2)].
+    val leftIndices = remember(tabs.size) {
+        listOf(0, 1).filter { it in tabs.indices }
+    }
+    val rightIndices = remember(tabs.size) {
+        if (tabs.size >= 4) listOf(3, 2)
+        else tabs.indices.drop(2).toList()
+    }
+
+    val leftLocalSelected = leftIndices.indexOf(selectedIndex)
+    val rightLocalSelected = rightIndices.indexOf(selectedIndex)
+    val leftHereState = rememberUpdatedState(leftLocalSelected.coerceAtLeast(0))
+    val rightHereState = rememberUpdatedState(rightLocalSelected.coerceAtLeast(0))
+    val leftSelectedProvider = remember { { leftHereState.value } }
+    val rightSelectedProvider = remember { { rightHereState.value } }
+
+    CompositionLocalProvider(SquareGlassConfig provides barConfig) {
+        Column(
+            modifier = modifier
+                .windowInsetsPadding(floatingBarInsets)
+                .padding(horizontal = 12.dp)
+                .padding(bottom = 4.dp)
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (song != null) {
+                GlassNowPlaying(
+                    song = song,
+                    isInline = false,
+                    isPlaying = isPlaying,
+                    isLoading = isLoading,
+                    contentColor = barInk,
+                    onPlayPause = onPlayPause,
+                    onNext = onNext,
+                    onPrevious = onPrevious,
+                    onExpand = onExpand,
+                    controlsLocked = controlsLocked,
+                    onBlockedControl = onBlockedControl,
+                    dock = dock,
+                    pull = pull,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .then(barGlass),
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Left glass pill: Home | Library
+                if (leftIndices.isNotEmpty()) {
+                    LiquidBottomTabs(
+                        selectedTabIndex = leftSelectedProvider,
+                        onTabSelected = { localIdx ->
+                            val globalIdx = leftIndices.getOrNull(localIdx) ?: return@LiquidBottomTabs
+                            if (globalIdx != selectedIndex) haptics.play(Haptic.Select)
+                            currentOnTabSelected(globalIdx)
+                        },
+                        backdrop = pageBackdrop,
+                        tabsCount = leftIndices.size,
+                        accentColor = tabAccent,
+                        containerColor = glassFilm,
+                        indicatorColor = puckWash,
+                        height = SQUARE_BAR_HEIGHT,
+                        lensDepth = 18.dp,
+                        indicatorVisible = leftLocalSelected >= 0,
+                        modifier = Modifier.weight(1f),
+                        drawContainer = true,
+                        tintReplica = false,
+                    ) {
+                        val isReplica = LocalLiquidBottomTabsReplica.current
+                        leftIndices.forEach { globalIdx ->
+                            val tab = tabs[globalIdx]
+                            val isSelected = globalIdx == selectedIndex
+                            val tint = if (isReplica || isSelected) tabAccent else barInk
+                            LiquidBottomTab(
+                                onClick = {
+                                    if (!isSelected) haptics.play(Haptic.Select)
+                                    currentOnTabSelected(globalIdx)
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = tab.icon,
+                                    contentDescription = tab.label,
+                                    tint = tint,
+                                    modifier = Modifier.size(SQUARE_TAB_ICON_SIZE),
+                                )
+                                Text(
+                                    text = tab.label,
+                                    fontSize = 9.sp,
+                                    lineHeight = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = LocalTextStyle.current.copy(
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        lineHeightStyle = LineHeightStyle(
+                                            alignment = LineHeightStyle.Alignment.Center,
+                                            trim = LineHeightStyle.Trim.Both,
+                                        ),
+                                    ),
+                                    fontWeight = FontWeight.Bold,
+                                    color = tint,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Center floating circular (+) Create button
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(SQUARE_BAR_HEIGHT)
+                        .then(barGlass)
+                        .clip(CircleShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {
+                                haptics.play(Haptic.Select)
+                                onCreateClick()
+                            },
+                        ),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = "Create",
+                        tint = barInk,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+
+                // Right glass pill: Search | You
+                if (rightIndices.isNotEmpty()) {
+                    LiquidBottomTabs(
+                        selectedTabIndex = rightSelectedProvider,
+                        onTabSelected = { localIdx ->
+                            val globalIdx = rightIndices.getOrNull(localIdx) ?: return@LiquidBottomTabs
+                            if (globalIdx != selectedIndex) haptics.play(Haptic.Select)
+                            currentOnTabSelected(globalIdx)
+                        },
+                        backdrop = pageBackdrop,
+                        tabsCount = rightIndices.size,
+                        accentColor = tabAccent,
+                        containerColor = glassFilm,
+                        indicatorColor = puckWash,
+                        height = SQUARE_BAR_HEIGHT,
+                        lensDepth = 18.dp,
+                        indicatorVisible = rightLocalSelected >= 0,
+                        modifier = Modifier.weight(1f),
+                        drawContainer = true,
+                        tintReplica = false,
+                    ) {
+                        val isReplica = LocalLiquidBottomTabsReplica.current
+                        rightIndices.forEach { globalIdx ->
+                            val tab = tabs[globalIdx]
+                            val isSelected = globalIdx == selectedIndex
+                            val tint = if (isReplica || isSelected) tabAccent else barInk
+                            LiquidBottomTab(
+                                onClick = {
+                                    if (!isSelected) haptics.play(Haptic.Select)
+                                    currentOnTabSelected(globalIdx)
+                                },
+                            ) {
+                                if (tab.avatarUrl != null) {
+                                    AsyncImage(
+                                        model = tab.avatarUrl,
+                                        contentDescription = tab.label,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(SQUARE_TAB_ICON_SIZE)
+                                            .clip(CircleShape),
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = tab.label,
+                                        tint = tint,
+                                        modifier = Modifier.size(SQUARE_TAB_ICON_SIZE),
+                                    )
+                                }
+                                Text(
+                                    text = tab.label,
+                                    fontSize = 9.sp,
+                                    lineHeight = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = LocalTextStyle.current.copy(
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        lineHeightStyle = LineHeightStyle(
+                                            alignment = LineHeightStyle.Alignment.Center,
+                                            trim = LineHeightStyle.Trim.Both,
+                                        ),
+                                    ),
+                                    fontWeight = FontWeight.Bold,
+                                    color = tint,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

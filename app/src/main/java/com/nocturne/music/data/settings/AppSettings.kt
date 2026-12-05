@@ -511,6 +511,10 @@ object AppSettings {
      * option, honoured only while [liquidGlass] is on.
      */
     val glassPerformance = MutableStateFlow(false)
+    val glassBlurRadius = MutableStateFlow(8f)
+    val glassSurfaceOpacity = MutableStateFlow(0.36f)
+    val glassRefraction = MutableStateFlow(0.55f)
+    val glassChromaticAberration = MutableStateFlow(true)
 
     /**
      * Blurs what scrolls under the status bar and the top controls, easing out
@@ -636,6 +640,12 @@ object AppSettings {
 
     /** Playback pitch multiplier (0.5f..2.0f, default 1.0f). */
     val playbackPitch = MutableStateFlow(1.0f)
+
+    /** Session-scoped room reverb send level (0f..1f, default 0f = dry). */
+    val playbackReverb = MutableStateFlow(0.0f)
+
+    /** Session-scoped karaoke vocal remover strength (0f..1f, default 0f = off). */
+    val vocalReduction = MutableStateFlow(0.0f)
 
     /** Restores the expanded player to the surface the listener left open. */
     val lastPlayerScreen = MutableStateFlow(LastPlayerScreen.MAIN)
@@ -1085,6 +1095,10 @@ object AppSettings {
         disableBlendEffects.value = prefs.getBoolean(KEY_DISABLE_BLEND_EFFECTS, false)
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, true)
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
+        glassBlurRadius.value = prefs.getFloat(KEY_GLASS_BLUR_RADIUS, 8f).coerceIn(2f, 24f)
+        glassSurfaceOpacity.value = prefs.getFloat(KEY_GLASS_SURFACE_OPACITY, 0.36f).coerceIn(0.10f, 0.75f)
+        glassRefraction.value = prefs.getFloat(KEY_GLASS_REFRACTION, 0.55f).coerceIn(0f, 1f)
+        glassChromaticAberration.value = prefs.getBoolean(KEY_GLASS_CHROMATIC, true)
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
@@ -1590,6 +1604,36 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_GLASS_PERFORMANCE, value).apply()
     }
 
+    fun setGlassBlurRadius(value: Float) {
+        val clamped = value.coerceIn(2f, 24f)
+        glassBlurRadius.value = clamped
+        prefs.edit().putFloat(KEY_GLASS_BLUR_RADIUS, clamped).apply()
+    }
+
+    fun setGlassSurfaceOpacity(value: Float) {
+        val clamped = value.coerceIn(0.10f, 0.75f)
+        glassSurfaceOpacity.value = clamped
+        prefs.edit().putFloat(KEY_GLASS_SURFACE_OPACITY, clamped).apply()
+    }
+
+    fun setGlassRefraction(value: Float) {
+        val clamped = value.coerceIn(0f, 1f)
+        glassRefraction.value = clamped
+        prefs.edit().putFloat(KEY_GLASS_REFRACTION, clamped).apply()
+    }
+
+    fun setGlassChromaticAberration(value: Boolean) {
+        glassChromaticAberration.value = value
+        prefs.edit().putBoolean(KEY_GLASS_CHROMATIC, value).apply()
+    }
+
+    fun resetGlassCustomization() {
+        setGlassBlurRadius(8f)
+        setGlassSurfaceOpacity(0.36f)
+        setGlassRefraction(0.55f)
+        setGlassChromaticAberration(true)
+    }
+
     fun setProgressiveBlur(value: Boolean) {
         progressiveBlur.value = value
         prefs.edit().putBoolean(KEY_PROGRESSIVE_BLUR, value).apply()
@@ -1814,6 +1858,14 @@ object AppSettings {
         val clamped = value.coerceIn(0.5f, 2.0f)
         playbackPitch.value = clamped
         prefs.edit().putFloat(KEY_PITCH, clamped).apply()
+    }
+
+    fun setPlaybackReverb(value: Float) {
+        playbackReverb.value = value.coerceIn(0f, 1f)
+    }
+
+    fun setVocalReduction(value: Float) {
+        vocalReduction.value = value.coerceIn(0f, 1f)
     }
 
     fun setUiStyle(value: UiStyle) {
@@ -2445,6 +2497,10 @@ object AppSettings {
     private const val KEY_DISABLE_BLEND_EFFECTS = "disable_blend_effects"
     private const val KEY_LIQUID_GLASS = "liquid_glass"
     private const val KEY_GLASS_PERFORMANCE = "glass_performance"
+    private const val KEY_GLASS_BLUR_RADIUS = "glass_blur_radius"
+    private const val KEY_GLASS_SURFACE_OPACITY = "glass_surface_opacity"
+    private const val KEY_GLASS_REFRACTION = "glass_refraction"
+    private const val KEY_GLASS_CHROMATIC = "glass_chromatic_aberration"
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"

@@ -1001,6 +1001,9 @@ fun NowPlayingScreen(
     val transparentPlayerButtons by PlayerSettings.transparentPlayerButtons.collectAsStateWithLifecycle()
     val playbackSpeed by PlayerSettings.playbackSpeed.collectAsStateWithLifecycle()
     val playbackPitch by PlayerSettings.playbackPitch.collectAsStateWithLifecycle()
+    val playbackReverb by PlayerSettings.playbackReverb.collectAsStateWithLifecycle()
+    val vocalReduction by PlayerSettings.vocalReduction.collectAsStateWithLifecycle()
+    val anyEffectsActive = playbackSpeed != 1.0f || playbackPitch != 1.0f || playbackReverb > 0.005f || vocalReduction > 0.005f
     val isM3EStyle = playerStyle == com.nocturne.music.data.settings.PlayerStyle.M3E
     val isSquareStyle = playerStyle == com.nocturne.music.data.settings.PlayerStyle.SQUARE || isM3EStyle
     // Only the default artwork mesh follows a playing clip's colours.
@@ -1485,8 +1488,8 @@ fun NowPlayingScreen(
     }
     val clipFullscreen = spotifyCanvasOnPhone &&
         heroClipMounted?.source == CanvasSource.SPOTIFY
-    val clipPortrait = !clipFullscreen &&
-        heroClipMounted != null && canvasAspect > 0f && canvasAspect < 1f
+    // Keep motion covers in the exact same 1:1 crop frame as the static cover so swapping never zooms.
+    val clipPortrait = false
 
     // The setting defaults on, restoring the five-second stand-down, but the
     // listener can keep the deck open indefinitely from Spotify integration.
@@ -2239,14 +2242,14 @@ fun NowPlayingScreen(
                                         M3EBottomPanelPill(
                                             stage = currentStage,
                                             accentColor = landscapeAccent,
-                                            effectsActive = playbackSpeed != 1.0f || playbackPitch != 1.0f,
+                                            effectsActive = anyEffectsActive,
                                             onSelectStage = selectStage,
                                             modifier = Modifier.fillMaxWidth(),
                                         )
                                     } else {
                                         SquareBottomPanelPill(
                                             stage = currentStage,
-                                            effectsActive = playbackSpeed != 1.0f || playbackPitch != 1.0f,
+                                            effectsActive = anyEffectsActive,
                                             onSelectStage = selectStage,
                                             modifier = Modifier.fillMaxWidth(),
                                         )
@@ -2514,6 +2517,12 @@ fun NowPlayingScreen(
                 if (m3eBackdrop) {
                     M3EPlayerBackdrop(imageUrl = remoteArt)
                 }
+                if (isSquareStyle && !isM3EStyle && !m3eBackdrop && !spotifyCanvasPresentation && !lyricsTranslation.reduceMotion) {
+                    SquareCoverAura(
+                        imageUrl = remoteArt,
+                        playing = isPlaying,
+                    )
+                }
                 if (artworkMeshBackdrop) {
                     // Hung from where the picture stops, so the screen carries on in
                     // the colours the artwork ended in: the banner's bottom edge, or
@@ -2574,12 +2583,8 @@ fun NowPlayingScreen(
                             // Spotify's 9:16 Canvas is the phone background, so it
                             // covers every edge. Other providers retain the contained
                             // portrait treatment introduced for motion cover art.
-                            contentMode = if (clipFullscreen) {
-                                CanvasContentMode.CROP
-                            } else {
-                                CanvasContentMode.FIT_PORTRAIT
-                            },
-                            alignPortraitTop = clipPortrait,
+                            contentMode = CanvasContentMode.CROP,
+                            alignPortraitTop = false,
                             onAspectRatioChanged = { canvasAspect = it },
                             portraitRevealBounds = playerBounds,
                             // Gone by the half, where [heroClip] lets it go — and the
@@ -4081,14 +4086,25 @@ fun NowPlayingScreen(
                                         .align(Alignment.BottomEnd)
                                         .graphicsLayer { alpha = translateFade },
                                 ) {
-                                    TranslationToggleButton(
+                                    Row(
+                                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        if (isSquareStyle && !isM3EStyle) {
+                                            SquareKaraokeDial(
+                                                amount = vocalReduction,
+                                                onChange = PlayerSettings::setVocalReduction,
+                                            )
+                                        }
+                                        TranslationToggleButton(
                                         state = lyricsTranslation.translationState,
                                         showingTranslation = lyricsTranslation.showingTranslation,
                                         // Not tappable on the way out: a disc at 20%
                                         // opacity is on its way to gone, not a target.
                                         enabled = translateShown && !lyrics.isNullOrEmpty(),
-                                        onClick = lyricsTranslation.toggleTranslation,
-                                    )
+                                            onClick = lyricsTranslation.toggleTranslation,
+                                        )
+                                    }
                                 }
                             }
                             // The bar arrives and leaves without a transition of its own:
@@ -4166,8 +4182,12 @@ fun NowPlayingScreen(
                             SquareEffectsPanel(
                                 speed = playbackSpeed,
                                 pitch = playbackPitch,
+                                reverb = playbackReverb,
+                                vocalReduction = vocalReduction,
                                 onSpeedChange = PlayerSettings::setPlaybackSpeed,
                                 onPitchChange = PlayerSettings::setPlaybackPitch,
+                                onReverbChange = PlayerSettings::setPlaybackReverb,
+                                onVocalReductionChange = PlayerSettings::setVocalReduction,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(top = HEADER_HEIGHT)
@@ -4427,14 +4447,14 @@ fun NowPlayingScreen(
                         if (isM3EStyle) {
                             M3EBottomPanelPill(
                                 stage = currentStage,
-                                effectsActive = playbackSpeed != 1.0f || playbackPitch != 1.0f,
+                                effectsActive = anyEffectsActive,
                                 accentColor = m3eAccent,
                                 onSelectStage = selectStage,
                             )
                         } else {
                             SquareBottomPanelPill(
                                 stage = currentStage,
-                                effectsActive = playbackSpeed != 1.0f || playbackPitch != 1.0f,
+                                effectsActive = anyEffectsActive,
                                 onSelectStage = selectStage,
                             )
                         }

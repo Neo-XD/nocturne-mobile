@@ -101,7 +101,6 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
             SpotifyToken.accessToken()?.let { SpotifyLibrary.Tokens(it, SpotifyToken.clientToken()) }
         }
         SpotifyLibrary.oauthToken = { SpotifyAuth.accessToken() }
-        SpotifyMatchOverrides.init(this)
         SpotifyImporter.overrideLookup = { SpotifyMatchOverrides.get(it) }
         // The per-app language picker, which YouTube Music's `hl` follows.
         // Full tag (zh-Hant / zh-Hans preserved); Innertube maps to hl/gl.
@@ -113,23 +112,6 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
         // stream resolution is authenticated from the first play onwards.
         authStore = AuthStore(this)
         SpotifyAuth.init(authStore)
-        // Opened off the main thread, alongside everything below: none of these
-        // reads a setting or the session, and between them they are the slowest
-        // opens at startup — SourceRegistry's encrypted store most of all.
-        // Started only once [AuthStore] exists, because both encrypted stores
-        // share one keystore master key and a first launch must not have two
-        // threads racing to create it. Joined before onCreate returns, so
-        // nothing that runs after startup can see any of them half open.
-        val backgroundInit = thread(name = "startup-init") {
-            SourceRegistry.init(this)
-            AndroidStreamHooks.initInnerTubeX(this)
-            // Its own directory: canvas clips are looping video, not audio, and
-            // belong in a cache AudioCache's own limit and eviction policy were
-            // never sized for. See CanvasCache's doc for why this one exists at
-            // all — it is the fix for canvas clips re-fetching the same few
-            // seconds of video from the network on every loop.
-            CanvasCache.init(this)
-        }
         // Migration-safe: an old single cookie becomes the first encrypted
         // session, while newer installs restore the profile the listener chose.
         val restoredSession = authStore.activeSession
@@ -138,82 +120,53 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
         }
         authStore.cookie = restoredSession?.cookie
         Innertube.cookie = restoredSession?.cookie
-        // Which account that cookie actually acts as. Read here rather than on
-        // demand so the answer is usually in hand before the first request needs
-        // it: a play registered under the wrong account is indistinguishable, to
-        // the listener, from one that was never registered at all. Fire and
-        // forget — every caller works without it, just less precisely.
         if (restoredSession != null) {
-            // After the cookie, never before: setting the cookie clears any
-            // channel the last session was acting as, so restoring the choice
-            // first would restore it into the value about to be wiped.
             restoredSession.profiles.firstOrNull { it.profileId == restoredSession.activeProfileId }
                 ?.let { Innertube.selectChannel(it.pageId, it.dataSyncId, it.authUser) }
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
         com.nocturne.music.data.settings.BlockedArtists.init(this)
-        // Restores the addon token, so the first search after a process restart
-        // doesn't have to attest the device again.
-        com.nocturne.music.data.sources.addon.AddonAuth.init(this)
-        // Before anything resolves a track: an addon with `checkValidLossless`
-        // is gated on this, and the gate reads "no" until it has looked.
-        com.nocturne.music.playback.audio.LosslessOutput.init(this)
-        // Restores a party this device is still a member of, so a process death
-        // mid-session is something the rest of the party never sees. The socket
-        // and the clock offset are not restored — both are re-established on
-        // the next connect, which is the only way to be sure they are current.
-        ListenTogether.init(this)
-        DeviceLink.init(this, authStore)
         SearchHistory.init(this)
         LastPlayed.init(this)
         BoundedContextPersistence.init(this)
         com.nocturne.music.playback.PartyPersonalQueueStash.init(this)
-        // Which tracks the listener has reverted to YouTube's own upload. Read
-        // by [Song.toMediaItem], so it has to be open before the restart
-        // snapshot below is turned back into queue items.
         OriginalVersion.init(this)
-        // What's already saved to Downloads, so the song menu can say so
-        // without a media-store query per row.
-        Downloads.init(this)
-        // After both of the things a check reads: the setting and the record.
-        PlaylistSync.init(this)
-        SmartDownloads.init(this)
-        // The device's own listening record. Opened here rather than in
-        // PlaybackService because the Replay page reads it from the UI side and
-        // both live in this process — one owner, one directory.
-        ListeningStats.init(this)
-        // After AppSettings, whose switch decides whether half of it runs.
-        ArtistFacts.init(this)
-        // One cache directory can only be opened once per process, and
-        // PlaybackService shares this one — so it's opened here, not there.
-        AudioCache.init(this)
-        // The offscreen WebView that mints a Spotify access token from the
-        // listener's own session cookie needs a Context, and nothing in the
-        // suspend call chain that reaches it (a track's canvas lookup) has
-        // one to hand — see SpotifyToken's doc for why.
         SpotifyToken.init(this)
-        // A sideloaded update is just a new APK over the old one, so app data —
-        // including whatever the old build left in the image cache — survives
-        // it untouched. Wipe that on the first launch of a higher versionCode so
-        // a format change between builds can't serve stale bytes.
-        //
-        // The song cache is deliberately *not* wiped here any more. It is the
-        // Cached songs folder and what plays offline, and clearing it on every
-        // update is what made the whole folder disappear overnight whenever a
-        // new build was installed. A build that really does change its keys or
-        // its bytes says so through AudioCache's own cache format instead.
-        if (AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)) {
-            SingletonImageLoader.get(this).let { loader ->
-                loader.memoryCache?.clear()
-                loader.diskCache?.clear()
+        ListenTogether.init(this)
+        DeviceLink.init(this, authStore)
+        initLastfm()
+        com.nocturne.music.data.presence.AndroidPresence.install(this)
+
+        // Heavy disk, Keystore, Media3 SimpleCache, and network-stack inits run off the main thread
+        // in parallel so MainActivity renders its first frame immediately without blocking startup.
+        val appCtx = this
+        val startupScope = CoroutineScope(Dispatchers.IO)
+        startupScope.launch { com.nocturne.music.spotifynative.SquareSpotifyEngine.init(appCtx) }
+        startupScope.launch { SourceRegistry.init(appCtx) }
+        startupScope.launch { AndroidStreamHooks.initInnerTubeX(appCtx) }
+        startupScope.launch { CanvasCache.init(appCtx) }
+        startupScope.launch { AudioCache.init(appCtx) }
+        startupScope.launch {
+            Downloads.init(appCtx)
+            kotlinx.coroutines.withContext(Dispatchers.Main) {
+                PlaylistSync.init(appCtx)
+                SmartDownloads.init(appCtx)
             }
         }
-        // Initialize LastFM with saved settings if available
-        initLastfm()
-        // The public "apps open right now" count; see Presence.
-        com.nocturne.music.data.presence.AndroidPresence.install(this)
-        backgroundInit.join()
+        startupScope.launch {
+            SpotifyMatchOverrides.init(appCtx)
+            com.nocturne.music.data.sources.addon.AddonAuth.init(appCtx)
+            com.nocturne.music.playback.audio.LosslessOutput.init(appCtx)
+            ListeningStats.init(appCtx)
+            ArtistFacts.init(appCtx)
+            if (AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)) {
+                SingletonImageLoader.get(appCtx).let { loader ->
+                    loader.memoryCache?.clear()
+                    loader.diskCache?.clear()
+                }
+            }
+        }
     }
 
     /**

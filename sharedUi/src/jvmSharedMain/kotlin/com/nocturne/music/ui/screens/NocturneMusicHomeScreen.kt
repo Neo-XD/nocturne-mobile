@@ -178,80 +178,13 @@ fun NocturneMusicHomeScreen(
                     bottom = contentPadding.calculateBottomPadding(),
                 ),
             ) {
-                // ── Greeting + Mood Chips ─────────
+                // ── Mood Chips ─────────
                 item(key = "nocturne-home-header") {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = contentPadding.calculateTopPadding()),
                     ) {
-                        // Greeting Row with Avatar + Chevron
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .then(
-                                        if (onOpenAccountSettings != null) {
-                                            Modifier.clickable { onOpenAccountSettings() }
-                                        } else Modifier,
-                                    )
-                                    .padding(end = 6.dp, top = 2.dp, bottom = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (!avatarUrl.isNullOrBlank()) {
-                                    AsyncImage(
-                                        model = avatarUrl,
-                                        contentDescription = listenerName,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(42.dp)
-                                            .clip(CircleShape)
-                                            .thumbnailBorder(CircleShape),
-                                    )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(42.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Person,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(22.dp),
-                                        )
-                                    }
-                                }
-                                if (onOpenAccountSettings != null) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-                            }
-
-                            Spacer(Modifier.width(6.dp))
-
-                            Text(
-                                text = if (firstName != null) "$greeting, $firstName" else greeting,
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-
                         // Horizontal Mood Chips
                         if (onMoodClick != null) {
                             Row(

@@ -143,7 +143,7 @@ interface PlayerHost {
     fun CastDialog(hazeState: HazeState, onDismiss: () -> Unit) = Unit
 
     /**
-     * The ⋯ menu's frost for the player's drawers and popups — see
+     * The ? menu's frost for the player's drawers and popups — see
      * [PlayerFrost]. Null where the platform can't draw it, and the drawers
      * fall back to the player's haze.
      */
@@ -272,6 +272,8 @@ interface PlayerSettingsSource {
     val transparentPlayerButtons: StateFlow<Boolean>
     val playbackSpeed: StateFlow<Float>
     val playbackPitch: StateFlow<Float>
+    val playbackReverb: StateFlow<Float> get() = kotlinx.coroutines.flow.MutableStateFlow(0f)
+    val vocalReduction: StateFlow<Float> get() = kotlinx.coroutines.flow.MutableStateFlow(0f)
     val lyricsBlur: StateFlow<Boolean>
     val lyricsOffsetMs: StateFlow<Int>
     val lyricsSourceOrder: StateFlow<List<LyricsSource>>
@@ -316,6 +318,8 @@ interface PlayerSettingsSource {
     fun setFullBleedArtwork(value: Boolean)
     fun setPlaybackSpeed(value: Float)
     fun setPlaybackPitch(value: Float)
+    fun setPlaybackReverb(value: Float) {}
+    fun setVocalReduction(value: Float) {}
     /** Whether the mix popup is up, so the host lays out [smartMixPreview] for it. */
     fun setMixViewOpen(open: Boolean)
 }
@@ -361,7 +365,7 @@ data class AudioOutputDevice(
 enum class BluetoothForm { UNKNOWN, BUDS, HEADPHONES, SPEAKER, CAR }
 
 data class OutputFormatUi(
-    /** "24-bit PCM · 48 kHz" — whichever parts are known. */
+    /** "24-bit PCM — 48 kHz" — whichever parts are known. */
     val summary: String = "",
     /**
      * Whether the music is reaching the DAC bit-perfect right now: on the
@@ -507,10 +511,10 @@ object RepeatModes {
 }
 
 @Composable
-internal fun rememberAudioOutputs(): List<AudioOutputDevice> = PlayerPlatform.host.rememberAudioOutputs()
+fun rememberAudioOutputs(): List<AudioOutputDevice> = PlayerPlatform.host.rememberAudioOutputs()
 
 @Composable
-internal fun rememberOutputPicker(onOpen: () -> Unit): () -> Unit =
+fun rememberOutputPicker(onOpen: () -> Unit): () -> Unit =
     PlayerPlatform.host.rememberOutputPicker(onOpen)
 
 @Composable

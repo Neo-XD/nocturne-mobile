@@ -82,7 +82,7 @@ import kotlin.math.roundToInt
  * reveal a single row.
  */
 @Composable
-internal fun AudioOutputSheet(
+fun AudioOutputSheet(
     hazeState: HazeState,
     accountName: String?,
     onDismiss: () -> Unit,
@@ -107,6 +107,7 @@ internal fun AudioOutputSheet(
         // chevron. There are two outputs on a phone most of the time; one
         // of them is the answer and the other is the only alternative, so a
         // disclosure control costs a tap to reveal a single row.
+        val remoteActive = cast.connectedName != null || watch.active || link.peers.any { it.active }
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -114,6 +115,7 @@ internal fun AudioOutputSheet(
             outputs.forEach { device ->
                 OutputRow(
                     device = device,
+                    isActive = device.isActive && !remoteActive,
                     accountName = accountName,
                     onSelect = { PlayerPlatform.host.selectAudioOutput(device.id) },
                 )
@@ -442,11 +444,12 @@ private fun WatchRow(watch: WatchOutputUi, onClick: () -> Unit) {
 @Composable
 private fun OutputRow(
     device: AudioOutputDevice,
+    isActive: Boolean,
     accountName: String?,
     onSelect: () -> Unit,
 ) {
     val haptics = rememberHaptics()
-    val active = device.isActive
+    val active = isActive
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -455,7 +458,6 @@ private fun OutputRow(
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                enabled = !active,
             ) {
                 haptics.play(Haptic.Select)
                 onSelect()

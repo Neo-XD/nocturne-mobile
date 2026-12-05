@@ -179,6 +179,7 @@ fun FrostedTopBar(
      * Root tabs have no back button there for it to collide with.
      */
     accessory: (@Composable () -> Unit)? = null,
+    leadingGreeting: String? = null,
     actions: @Composable () -> Unit = {},
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -310,6 +311,50 @@ fun FrostedTopBar(
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }
+                }
+            }
+            if (!leadingGreeting.isNullOrBlank() && accessory == null) {
+                val startPad = when {
+                    onBack != null && useFloatingChrome -> BAR_GUTTER + TOP_CONTROL_SIZE + 8.dp
+                    onBack != null -> 52.dp
+                    useFloatingChrome -> BAR_GUTTER
+                    else -> 16.dp
+                }
+                if (useFloatingChrome) {
+                    val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+                    val greetingColor = if (useLiquidGlass && !reduceDynamicBlur) {
+                        glassContentColor()
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = startPad, end = 128.dp)
+                            .height(TOP_CONTROL_SIZE)
+                            .then(artworkPageSurface(shape = CircleShape, hazeState = backButtonHazeState))
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = leadingGreeting,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = greetingColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else {
+                    Text(
+                        text = leadingGreeting,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = startPad, end = 128.dp),
+                    )
                 }
             }
             // No wordmark at the leading end: the root tabs carry it above

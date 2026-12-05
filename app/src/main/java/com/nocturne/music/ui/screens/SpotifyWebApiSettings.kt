@@ -32,12 +32,50 @@ import com.nocturne.music.data.spotify.SpotifyAuthFailure
 import com.nocturne.music.data.spotify.SpotifyAuthState
 import com.nocturne.music.sharedui.resources.Res
 import com.nocturne.music.sharedui.resources.spotify_logo
+import com.nocturne.music.spotifynative.SquareSpotifyEngine
+import com.nocturne.music.spotifynative.SquareSpotifyState
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
 internal fun SpotifyWebApiGroup() {
+    val context = LocalContext.current
+    val nativeState by SquareSpotifyEngine.state.collectAsStateWithLifecycle()
+    val nativeDevices by SquareSpotifyEngine.devices.collectAsStateWithLifecycle()
     val authState by SpotifyAuth.state.collectAsStateWithLifecycle()
     var showClientIdDialog by remember { mutableStateOf(false) }
+
+    SettingsGroup(
+        header = "Spotify Native Engine",
+        footer = "Sign in directly with your Spotify account (no developer app needed) for native Spotify Connect, scrobbling, and library access.",
+    ) {
+        SettingsRow(
+            iconPainter = painterResource(Res.drawable.spotify_logo),
+            title = "Quick Sign In",
+            subtitle = when (val s = nativeState) {
+                SquareSpotifyState.SignedOut -> "Not signed in — tap to connect"
+                SquareSpotifyState.Authorizing -> "Waiting for Spotify in browser..."
+                SquareSpotifyState.Connecting -> "Connecting to Spotify..."
+                is SquareSpotifyState.Connected -> {
+                    val devCount = nativeDevices.size
+                    if (devCount > 0) "Connected as ${s.username} ($devCount Connect devices)"
+                    else "Connected as ${s.username}"
+                }
+                is SquareSpotifyState.Failed -> "Failed: ${s.message}"
+            },
+            onClick = if (nativeState is SquareSpotifyState.Connected) {
+                { SquareSpotifyEngine.refreshDevices() }
+            } else {
+                { SquareSpotifyEngine.signIn(context) }
+            },
+        )
+        if (nativeState is SquareSpotifyState.Connected) {
+            RowDivider()
+            DestructiveRow(
+                label = "Disconnect Spotify Engine",
+                onClick = SquareSpotifyEngine::signOut,
+            )
+        }
+    }
 
     SettingsGroup(
         header = stringResource(R.string.spotify_web_api),

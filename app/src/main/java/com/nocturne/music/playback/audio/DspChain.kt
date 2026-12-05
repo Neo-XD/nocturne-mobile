@@ -6,6 +6,7 @@ import com.nocturne.music.playback.EqualizerProcessor
 import com.nocturne.music.playback.LoudnessProcessor
 import com.nocturne.music.playback.SpatialAudioProcessor
 import com.nocturne.music.playback.TransitionFilterProcessor
+import com.nocturne.music.playback.VocalRemoverProcessor
 
 /**
  * Composite DSP chain executing BitChord's custom audio processors in their canonical sequence:
@@ -36,6 +37,7 @@ class DspChain(
     val equalizer: EqualizerProcessor = EqualizerProcessor(),
     val transition: TransitionFilterProcessor = TransitionFilterProcessor(),
     val loudness: LoudnessProcessor = LoudnessProcessor(),
+    val vocalRemover: VocalRemoverProcessor = VocalRemoverProcessor(),
 ) : FloatAudioProcessor {
 
     private var currentSampleRate: Int = 0
@@ -43,6 +45,7 @@ class DspChain(
 
     override fun configure(sampleRate: Int, channelCount: Int) {
         this.currentSampleRate = sampleRate
+        vocalRemover.configure(sampleRate, channelCount)
         spatial.configure(sampleRate, channelCount)
         equalizer.configure(sampleRate, channelCount)
         transition.configure(sampleRate, channelCount)
@@ -77,6 +80,7 @@ class DspChain(
             }
         }
 
+        vocalRemover.process(block)
         spatial.process(block)
         equalizer.process(block)
         transition.process(block)
@@ -88,6 +92,7 @@ class DspChain(
 
     @Suppress("DEPRECATION")
     override fun flush() {
+        vocalRemover.flush()
         spatial.flush()
         equalizer.flush()
         transition.flush()
@@ -96,6 +101,7 @@ class DspChain(
 
     override fun reset() {
         processCounter = 0L
+        vocalRemover.reset()
         spatial.reset()
         equalizer.reset()
         transition.reset()

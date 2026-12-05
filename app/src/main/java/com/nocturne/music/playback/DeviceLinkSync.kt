@@ -207,7 +207,17 @@ class DeviceLinkSync(
             }
             is RemoteAction.SetShuffle -> exo.shuffleModeEnabled = action.on
             is RemoteAction.SetRepeat -> exo.repeatMode = repeatModeFromWire(action.mode)
-            is RemoteAction.SetVolume, is RemoteAction.SetAutoplay, RemoteAction.TakeOver -> Unit
+            is RemoteAction.SetVolume -> {
+                exo.volume = action.volume.toFloat().coerceIn(0f, 1f)
+            }
+            is RemoteAction.SetAudioFx -> {
+                com.nocturne.music.data.settings.AppSettings.setPlaybackSpeed(action.speed.toFloat())
+                val pitch = Math.pow(2.0, action.semitones / 12.0).toFloat()
+                com.nocturne.music.data.settings.AppSettings.setPlaybackPitch(pitch)
+                com.nocturne.music.data.settings.AppSettings.setPlaybackReverb(action.reverb.toFloat())
+                com.nocturne.music.data.settings.AppSettings.setVocalReduction(action.vocalReduction.toFloat())
+            }
+            is RemoteAction.SetAutoplay, RemoteAction.TakeOver -> Unit
         }
     }
 

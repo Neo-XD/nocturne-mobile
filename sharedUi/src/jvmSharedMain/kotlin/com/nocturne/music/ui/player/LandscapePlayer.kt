@@ -218,7 +218,7 @@ internal fun LandscapePlayerLayout(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(horizontal = gutter),
-                                contentAlignment = Alignment.BottomCenter,
+                                contentAlignment = Alignment.Center,
                             ) {
                                 mainPane(compact)
                             }
@@ -241,7 +241,7 @@ internal fun LandscapePlayerLayout(
                     // Smoothly glides the bottom bar down when Lyrics/Queue opens and back up near the volume bar on Main.
                     val bottomLift by animateDpAsState(
                         targetValue = if (pane == PlayerPane.Main && !compact) 96.dp else 0.dp,
-                        animationSpec = spring(dampingRatio = 0.78f, stiffness = 360f),
+                        animationSpec = spring(dampingRatio = 0.88f, stiffness = 360f),
                         label = "landscapeActionsLift",
                     )
                     Spacer(Modifier.height(if (compact) 8.dp else 16.dp))
@@ -249,7 +249,7 @@ internal fun LandscapePlayerLayout(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = gutter)
-                            .padding(bottom = bottomLift),
+                            .padding(bottom = bottomLift.coerceAtLeast(0.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
                         actions()

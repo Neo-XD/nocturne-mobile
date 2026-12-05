@@ -3,8 +3,14 @@ package com.nocturne.music.ui.player
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -45,6 +51,8 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MicNone
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
@@ -58,23 +66,33 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -945,30 +963,36 @@ private data class PlaybackPreset(
     val label: String,
     val speed: Float,
     val pitch: Float,
+    val reverb: Float = 0f,
 )
 
 private val PlaybackEffectPresets = listOf(
-    PlaybackPreset("Normal", 1.0f, 1.0f),
-    PlaybackPreset("Slowed", 0.85f, 0.90f),
-    PlaybackPreset("Deep Slowed", 0.78f, 0.82f),
-    PlaybackPreset("Nightcore", 1.25f, 1.22f),
-    PlaybackPreset("Sped Up", 1.20f, 1.0f),
+    PlaybackPreset("Original", 1.0f, 1.0f, 0f),
+    PlaybackPreset("Slowed + Reverb", 0.85f, 0.92f, 0.55f),
+    PlaybackPreset("Sped Up", 1.25f, 1.25f, 0f),
+    PlaybackPreset("Deep Slowed", 0.78f, 0.82f, 0.65f),
+    PlaybackPreset("Nightcore", 1.25f, 1.22f, 0f),
 )
 
 /**
- * Square-style inline Playback Controls / Audio Effects panel (opened from the Sliders tab):
- * live Speed slider, Pitch slider, quick effect presets, and one-tap Reset.
+ * Square-style inline Audio Effects panel (opened from the Sliders tab):
+ * Speed, Pitch, Room Reverb (EnvironmentalReverb), Karaoke Vocal Remover (DUET STFT),
+ * Square effect presets, and one-tap Reset.
  */
 @Composable
 internal fun SquareEffectsPanel(
     speed: Float,
     pitch: Float,
+    reverb: Float,
+    vocalReduction: Float,
     onSpeedChange: (Float) -> Unit,
     onPitchChange: (Float) -> Unit,
+    onReverbChange: (Float) -> Unit,
+    onVocalReductionChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberHaptics()
-    val modified = speed != 1.0f || pitch != 1.0f
+    val modified = speed != 1.0f || pitch != 1.0f || reverb > 0.005f || vocalReduction > 0.005f
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -985,7 +1009,8 @@ internal fun SquareEffectsPanel(
         ) {
             PlaybackEffectPresets.forEach { preset ->
                 val active = kotlin.math.abs(speed - preset.speed) < 0.02f &&
-                    kotlin.math.abs(pitch - preset.pitch) < 0.02f
+                    kotlin.math.abs(pitch - preset.pitch) < 0.02f &&
+                    kotlin.math.abs(reverb - preset.reverb) < 0.03f
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
@@ -1001,6 +1026,7 @@ internal fun SquareEffectsPanel(
                             haptics.play(Haptic.Select)
                             onSpeedChange(preset.speed)
                             onPitchChange(preset.pitch)
+                            onReverbChange(preset.reverb)
                         }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
@@ -1014,7 +1040,7 @@ internal fun SquareEffectsPanel(
             }
         }
 
-        // Speed & Pitch controls card
+        // Audio FX controls card
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1030,7 +1056,7 @@ internal fun SquareEffectsPanel(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Playback Controls",
+                        text = "Audio Effects",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -1044,6 +1070,8 @@ internal fun SquareEffectsPanel(
                                     haptics.play(Haptic.Tap)
                                     onSpeedChange(1.0f)
                                     onPitchChange(1.0f)
+                                    onReverbChange(0f)
+                                    onVocalReductionChange(0f)
                                 }
                                 .padding(horizontal = 10.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1125,6 +1153,76 @@ internal fun SquareEffectsPanel(
                             onPitchChange(snapped.coerceIn(0.5f, 2.0f))
                         },
                         valueRange = 0.5f..2.0f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color.White,
+                            activeTrackColor = Color.White,
+                            inactiveTrackColor = Color.White.copy(alpha = 0.24f),
+                        ),
+                    )
+                }
+
+                HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+
+                // Room Reverb slider (Square's EnvironmentalReverb)
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Reverb",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.78f),
+                        )
+                        Text(
+                            text = if (reverb <= 0.005f) "Off" else "${(reverb * 100f).roundToInt()}%",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                        )
+                    }
+                    Slider(
+                        value = reverb,
+                        onValueChange = { raw ->
+                            val snapped = (raw * 20f).roundToInt() / 20f
+                            onReverbChange(snapped.coerceIn(0f, 1f))
+                        },
+                        valueRange = 0f..1f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color.White,
+                            activeTrackColor = Color.White,
+                            inactiveTrackColor = Color.White.copy(alpha = 0.24f),
+                        ),
+                    )
+                }
+
+                HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+
+                // Karaoke / Vocal Remover slider (Square's DUET STFT CentreExtractor)
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Vocal Remover (Karaoke)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.78f),
+                        )
+                        Text(
+                            text = if (vocalReduction <= 0.005f) "Off" else "${(vocalReduction * 100f).roundToInt()}%",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                        )
+                    }
+                    Slider(
+                        value = vocalReduction,
+                        onValueChange = { raw ->
+                            val snapped = (raw * 20f).roundToInt() / 20f
+                            onVocalReductionChange(snapped.coerceIn(0f, 1f))
+                        },
+                        valueRange = 0f..1f,
                         colors = SliderDefaults.colors(
                             thumbColor = Color.White,
                             activeTrackColor = Color.White,
@@ -1259,3 +1357,267 @@ private fun SquareInfoRow(
         )
     }
 }
+
+/**
+ * Ported from Square's CoverAura: slow-drifting caustic light beams in the artwork's
+ * palette behind the player controls, frozen when paused.
+ */
+@Composable
+internal fun SquareCoverAura(
+    imageUrl: String?,
+    playing: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val palette = rememberArtworkColors(imageUrl)
+    val colors = palette.colors
+    if (colors.isEmpty()) return
+
+    val blended = colors.mapIndexed { index, target ->
+        animateColorAsState(
+            targetValue = target,
+            animationSpec = tween(700),
+            label = "squareAura$index",
+        ).value
+    }
+
+    val transition = rememberInfiniteTransition(label = "squareAura")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(AURA_CYCLE_MS, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "squareAuraPhase",
+    )
+
+    val frozen = remember { mutableFloatStateOf(0f) }
+    if (playing) frozen.floatValue = phase
+    val turn = frozen.floatValue * AURA_TAU
+
+    Canvas(
+        modifier
+            .fillMaxSize()
+            .blur(48.dp),
+    ) {
+        repeat(3) { index ->
+            val color = blended[index % blended.size]
+            val angle = turn * AURA_DRIFT[index] + index * (AURA_TAU / 3f)
+            val centre = Offset(
+                x = size.width * (0.5f + 0.34f * cos(angle)),
+                y = size.height * (0.42f + 0.30f * sin(angle * 2f)),
+            )
+            val radius = size.maxDimension * 0.62f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(color.copy(alpha = 0.42f), Color.Transparent),
+                    center = centre,
+                    radius = radius,
+                ),
+                radius = radius,
+                center = centre,
+            )
+        }
+        repeat(2) { index ->
+            val color = blended[(index + 1) % blended.size]
+            val angle = turn * AURA_BEAM[index] + index * 1.7f
+            rotate(degrees = 20f * sin(angle) + index * 40f - 20f) {
+                auraBeam(
+                    color = color,
+                    offset = 0.5f + 0.42f * sin(angle * 0.5f + index),
+                )
+            }
+        }
+        repeat(3) { index ->
+            val color = blended[(index + 2) % blended.size]
+            val angle = turn * AURA_CAUSTIC[index] + index * 2.1f
+            val centre = Offset(
+                x = size.width * (0.5f + 0.40f * sin(angle)),
+                y = size.height * (0.45f + 0.34f * cos(angle * 2f)),
+            )
+            val radius = size.minDimension * 0.10f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.24f),
+                        color.copy(alpha = 0.34f),
+                        Color.Transparent,
+                    ),
+                    center = centre,
+                    radius = radius,
+                ),
+                radius = radius,
+                center = centre,
+            )
+        }
+    }
+}
+
+private fun DrawScope.auraBeam(color: Color, offset: Float) {
+    val span = size.maxDimension * 2f
+    val x = -span / 4f + span * offset
+    val width = size.minDimension * 0.42f
+    drawRect(
+        brush = Brush.horizontalGradient(
+            colorStops = arrayOf(
+                0f to Color.Transparent,
+                0.62f to color.copy(alpha = 0.22f),
+                0.88f to color.copy(alpha = 0.38f),
+                0.92f to color.copy(alpha = 0.05f),
+                1f to Color.Transparent,
+            ),
+            startX = x,
+            endX = x + width,
+        ),
+        topLeft = Offset(x, -span / 2f),
+        size = Size(width, span * 1.5f),
+    )
+}
+
+private const val AURA_CYCLE_MS = 60_000
+private val AURA_DRIFT = floatArrayOf(1f, 2f, 3f)
+private val AURA_BEAM = floatArrayOf(2f, 3f)
+private val AURA_CAUSTIC = floatArrayOf(3f, 2f, 4f)
+private const val AURA_TAU = (2 * Math.PI).toFloat()
+
+/**
+ * Ported from Square's KaraokeDial: a circular mic button that expands into a vertical
+ * glass slider on touch/drag to dial vocal removal live over the lyrics panel.
+ */
+@Composable
+internal fun SquareKaraokeDial(
+    amount: Float,
+    onChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var open by remember { mutableStateOf(false) }
+    var dragging by remember { mutableStateOf(false) }
+    var pressed by remember { mutableStateOf(false) }
+    val change by rememberUpdatedState(onChange)
+    val latest = rememberUpdatedState(amount)
+    val openNow = remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    var lastTouch by remember { mutableStateOf(0L) }
+
+    LaunchedEffect(open, lastTouch) {
+        if (!open) return@LaunchedEffect
+        kotlinx.coroutines.delay(KARAOKE_IDLE_MS)
+        open = false
+    }
+
+    val height by animateDpAsState(
+        targetValue = if (open) KARAOKE_OPEN_HEIGHT else KARAOKE_CLOSED_SIZE,
+        animationSpec = tween(220),
+        label = "karaokeHeight",
+    )
+    val grip by animateFloatAsState(
+        targetValue = when {
+            dragging -> 1.08f
+            pressed -> 0.94f
+            else -> 1f
+        },
+        animationSpec = tween(140),
+        label = "karaokeGrip",
+    )
+    val lit by animateFloatAsState(
+        targetValue = if (pressed || dragging) 0.14f else 0f,
+        animationSpec = tween(140),
+        label = "karaokePress",
+    )
+    val fill by animateFloatAsState(
+        targetValue = if (open) amount else 0f,
+        animationSpec = tween(160),
+        label = "karaokeFill",
+    )
+    val travelPx = with(density) { KARAOKE_OPEN_HEIGHT.toPx() } * 1.25f
+
+    Box(
+        modifier
+            .width(KARAOKE_CLOSED_SIZE)
+            .height(height)
+            .graphicsLayer {
+                scaleX = grip
+                scaleY = grip
+            }
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = if (amount > 0f) 0.22f else 0.14f))
+            .border(0.75.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val first = awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial,
+                    )
+                    first.consume()
+                    pressed = true
+                    lastTouch = System.currentTimeMillis()
+                    var moved = 0f
+                    var level = latest.value
+                    openNow.value = open
+
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val pointer = event.changes.firstOrNull { it.id == first.id } ?: break
+                        if (!pointer.pressed) break
+                        val step = pointer.positionChange().y
+                        pointer.consume()
+                        if (step != 0f) {
+                            moved += abs(step)
+                            if (!openNow.value && moved >= viewConfiguration.touchSlop) {
+                                openNow.value = true
+                                open = true
+                                level = latest.value
+                            }
+                            if (openNow.value) {
+                                dragging = true
+                                level = (level - step / travelPx).coerceIn(0f, 1f)
+                                if (level < KARAOKE_OFF_BELOW) level = 0f
+                                change(level)
+                                lastTouch = System.currentTimeMillis()
+                            }
+                        }
+                    }
+
+                    dragging = false
+                    pressed = false
+                    if (moved < viewConfiguration.touchSlop) {
+                        open = !open
+                        openNow.value = open
+                        lastTouch = System.currentTimeMillis()
+                    }
+                }
+            },
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        if (lit > 0f) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(height)
+                    .background(Color.White.copy(alpha = lit)),
+            )
+        }
+        if (fill > 0f) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(height * fill)
+                    .background(Color.White.copy(alpha = 0.28f)),
+            )
+        }
+        Icon(
+            imageVector = if (amount > 0f) Icons.Rounded.Mic else Icons.Rounded.MicNone,
+            contentDescription = "Vocal Remover",
+            tint = Color.White,
+            modifier = Modifier
+                .align(if (open) Alignment.BottomCenter else Alignment.Center)
+                .padding(bottom = if (open) 11.dp else 0.dp)
+                .size(20.dp),
+        )
+    }
+}
+
+private val KARAOKE_CLOSED_SIZE = 44.dp
+private val KARAOKE_OPEN_HEIGHT = 136.dp
+private const val KARAOKE_IDLE_MS = 2_600L
+private const val KARAOKE_OFF_BELOW = 0.04f

@@ -257,6 +257,10 @@ fun SettingsScreen(
     val disableBlendEffects by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val glassBlurRadius by AppSettings.glassBlurRadius.collectAsStateWithLifecycle()
+    val glassSurfaceOpacity by AppSettings.glassSurfaceOpacity.collectAsStateWithLifecycle()
+    val glassRefraction by AppSettings.glassRefraction.collectAsStateWithLifecycle()
+    val glassChromatic by AppSettings.glassChromaticAberration.collectAsStateWithLifecycle()
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
@@ -1346,6 +1350,78 @@ fun SettingsScreen(
                         checked = progressiveBlur,
                         onCheckedChange = AppSettings::setProgressiveBlur,
                     )
+                }
+                row("Liquid Glass Customization", "glass", "blur", "opacity", "refraction", "chromatic", divided = false) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 52.dp, end = 20.dp, top = 4.dp, bottom = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Blur (${glassBlurRadius.toInt()}dp)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = "Reset",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { AppSettings.resetGlassCustomization() }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                        Slider(
+                            value = glassBlurRadius,
+                            onValueChange = AppSettings::setGlassBlurRadius,
+                            valueRange = 2f..24f,
+                        )
+                        Text(
+                            text = "Surface Opacity (${(glassSurfaceOpacity * 100).toInt()}%)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Slider(
+                            value = glassSurfaceOpacity,
+                            onValueChange = AppSettings::setGlassSurfaceOpacity,
+                            valueRange = 0.10f..0.75f,
+                        )
+                        Text(
+                            text = "Refraction (${(glassRefraction * 100).toInt()}%)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Slider(
+                            value = glassRefraction,
+                            onValueChange = AppSettings::setGlassRefraction,
+                            valueRange = 0f..1f,
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { AppSettings.setGlassChromaticAberration(!glassChromatic) }
+                                .padding(vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Chromatic Aberration",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            IosSwitch(
+                                checked = glassChromatic,
+                                onCheckedChange = AppSettings::setGlassChromaticAberration,
+                            )
+                        }
+                    }
                 }
             }
             // Left out where the player won't honour it: a window too wide for
