@@ -1198,7 +1198,8 @@ internal fun SquareEffectsPanel(
 
                 HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
 
-                // Karaoke / Vocal Remover slider (Square's DUET STFT CentreExtractor)
+                // Vocal Remover (Karaoke) slider — uses local drag state & 5% snap guard to prevent UI freeze.
+                var localVocal by remember(vocalReduction) { mutableFloatStateOf(vocalReduction) }
                 Column {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1210,17 +1211,21 @@ internal fun SquareEffectsPanel(
                             color = Color.White.copy(alpha = 0.78f),
                         )
                         Text(
-                            text = if (vocalReduction <= 0.005f) "Off" else "${(vocalReduction * 100f).roundToInt()}%",
+                            text = if (localVocal <= 0.005f) "Off" else "${(localVocal * 100f).roundToInt()}%",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White,
                         )
                     }
                     Slider(
-                        value = vocalReduction,
+                        value = localVocal,
                         onValueChange = { raw ->
-                            val snapped = (raw * 20f).roundToInt() / 20f
-                            onVocalReductionChange(snapped.coerceIn(0f, 1f))
+                            localVocal = ((raw * 20f).roundToInt() / 20f).coerceIn(0f, 1f)
+                        },
+                        onValueChangeFinished = {
+                            if (abs(localVocal - vocalReduction) >= 0.005f) {
+                                onVocalReductionChange(localVocal)
+                            }
                         },
                         valueRange = 0f..1f,
                         colors = SliderDefaults.colors(

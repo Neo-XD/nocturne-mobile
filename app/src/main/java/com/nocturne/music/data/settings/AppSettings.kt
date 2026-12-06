@@ -786,6 +786,11 @@ object AppSettings {
 
     val lastfmEnabled = MutableStateFlow(false)
     val lastfmUsername = MutableStateFlow("")
+    val geminiApiKey = MutableStateFlow("")
+    val soloistApiKey = MutableStateFlow("")
+    val soloistBuildTimestampMs = MutableStateFlow(0L)
+    /** "hybrid" | "soloist" | "librespot" */
+    val spotifyPlaybackEngine = MutableStateFlow("hybrid")
     val lastfmSessionKey = MutableStateFlow("")
     val lastfmApiKey = MutableStateFlow("")
     val lastfmSecret = MutableStateFlow("")
@@ -1152,6 +1157,10 @@ object AppSettings {
         showCacheFolder.value = prefs.getBoolean(KEY_SHOW_CACHE_FOLDER, false)
         lastfmEnabled.value = prefs.getBoolean(KEY_LASTFM_ENABLED, false)
         lastfmUsername.value = prefs.getString(KEY_LASTFM_USERNAME, "").orEmpty()
+        geminiApiKey.value = prefs.getString(KEY_GEMINI_API_KEY, "").orEmpty()
+        soloistApiKey.value = prefs.getString(KEY_SOLOIST_API_KEY, "").orEmpty()
+        soloistBuildTimestampMs.value = prefs.getLong(KEY_SOLOIST_BUILD_TS_MS, 0L)
+        spotifyPlaybackEngine.value = prefs.getString(KEY_SPOTIFY_PLAYBACK_ENGINE, "hybrid").orEmpty().ifBlank { "hybrid" }
         lastfmSessionKey.value = prefs.getString(KEY_LASTFM_SESSION_KEY, "").orEmpty()
         lastfmApiKey.value = prefs.getString(KEY_LASTFM_API_KEY, "").orEmpty().ifBlank { BuildConfig.LASTFM_API_KEY }
         lastfmSecret.value = prefs.getString(KEY_LASTFM_SECRET, "").orEmpty().ifBlank { BuildConfig.LASTFM_SECRET }
@@ -1913,6 +1922,32 @@ object AppSettings {
         prefs.edit().putString(KEY_LASTFM_USERNAME, value).apply()
     }
 
+    fun setGeminiApiKey(value: String) {
+        val trimmed = value.trim()
+        geminiApiKey.value = trimmed
+        prefs.edit().putString(KEY_GEMINI_API_KEY, trimmed).apply()
+    }
+
+    fun setSoloistApiKey(value: String) {
+        val trimmed = value.trim()
+        soloistApiKey.value = trimmed
+        prefs.edit().putString(KEY_SOLOIST_API_KEY, trimmed).apply()
+    }
+
+    fun setSoloistBuildTimestampMs(value: Long) {
+        soloistBuildTimestampMs.value = value
+        prefs.edit().putLong(KEY_SOLOIST_BUILD_TS_MS, value).apply()
+    }
+
+    fun setSpotifyPlaybackEngine(value: String) {
+        val normalized = when (value) {
+            "soloist", "librespot" -> value
+            else -> "hybrid"
+        }
+        spotifyPlaybackEngine.value = normalized
+        prefs.edit().putString(KEY_SPOTIFY_PLAYBACK_ENGINE, normalized).apply()
+    }
+
     fun setLastfmSessionKey(value: String) {
         lastfmSessionKey.value = value
         prefs.edit().putString(KEY_LASTFM_SESSION_KEY, value).apply()
@@ -2553,6 +2588,10 @@ object AppSettings {
 
     private const val KEY_LASTFM_ENABLED = "lastfm_enabled"
     private const val KEY_LASTFM_USERNAME = "lastfm_username"
+    private const val KEY_GEMINI_API_KEY = "gemini_api_key"
+    private const val KEY_SOLOIST_API_KEY = "soloist_api_key"
+    private const val KEY_SOLOIST_BUILD_TS_MS = "soloist_build_ts_ms"
+    private const val KEY_SPOTIFY_PLAYBACK_ENGINE = "spotify_playback_engine"
     private const val KEY_LASTFM_SESSION_KEY = "lastfm_session_key"
     private const val KEY_LASTFM_API_KEY = "lastfm_api_key"
     private const val KEY_LASTFM_SECRET = "lastfm_secret"

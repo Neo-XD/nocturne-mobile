@@ -3325,18 +3325,32 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
  */
 @Composable
 private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
-    val groups = listOf(
-        listOf(SettingsCategory.APPEARANCE, SettingsCategory.PLAYBACK, SettingsCategory.CONTENT_PREFERENCES),
-        listOf(SettingsCategory.DOWNLOADS, SettingsCategory.LOCAL_MUSIC, SettingsCategory.STORAGE),
-        listOf(SettingsCategory.PERFORMANCE, SettingsCategory.YOUR_DATA, SettingsCategory.LANGUAGE, SettingsCategory.MISCELLANEOUS),
+    val sections: List<Pair<String, List<Pair<SettingsCategory, String>>>> = listOf(
+        stringResource(R.string.settings_section_experience) to listOf(
+            SettingsCategory.APPEARANCE to "Theme, liquid glass, player & navbar style",
+            SettingsCategory.PLAYBACK to "Audio quality, DSP, crossfade & equalizer",
+            SettingsCategory.CONTENT_PREFERENCES to "Lyrics providers, translation & home feed",
+        ),
+        stringResource(R.string.settings_section_library_offline) to listOf(
+            SettingsCategory.DOWNLOADS to "Download quality & offline storage",
+            SettingsCategory.LOCAL_MUSIC to "Device folders & local library scan",
+            SettingsCategory.STORAGE to "Audio cache, artwork cache & cleanup",
+        ),
+        stringResource(R.string.settings_section_system) to listOf(
+            SettingsCategory.PERFORMANCE to "Refresh rate, dynamic blur & motion",
+            SettingsCategory.LANGUAGE to "App display language",
+            SettingsCategory.YOUR_DATA to "Listening history, backup & privacy",
+            SettingsCategory.MISCELLANEOUS to "Updates, diagnostics & about",
+        ),
     )
-    groups.forEach { group ->
-        SettingsGroup {
-            group.forEachIndexed { index, category ->
+    sections.forEach { (header, items) ->
+        SettingsGroup(header = header) {
+            items.forEachIndexed { index, (category, subtitle) ->
                 if (index > 0) RowDivider()
                 SettingsRow(
                     icon = category.icon,
                     title = stringResource(category.title),
+                    subtitle = subtitle,
                     onClick = { onOpen(category) },
                 )
             }

@@ -213,9 +213,7 @@ fun NocturneMusicHomeScreen(
                                             )
                                             .clickable {
                                                 selectedChip = entry.label
-                                                if (entry.mood != null) {
-                                                    onMoodClick(entry.mood, entry.label)
-                                                } else {
+                                                if (entry.mood == null) {
                                                     onRefresh()
                                                 }
                                             },
@@ -259,12 +257,73 @@ fun NocturneMusicHomeScreen(
                     )
                 }
                 is UiState.Success -> {
-                    val shelves = state.data
-                    // Promote Quick Picks / first track shelf to hero carousel, like LiMusic
-                    val quickPicksIdx = shelves.indexOfFirst {
-                        it.title.contains("quick", ignoreCase = true) ||
-                            it.layout == ShelfLayout.LIST
-                    }.takeIf { it >= 0 } ?: 0
+                    val allShelves = state.data
+                    val activeEntry = NocturneMoodChips.firstOrNull { it.label == selectedChip }
+                    val shelves = if (selectedChip == "All" || activeEntry?.mood == null) {
+                        allShelves
+                    } else {
+                        val needle = selectedChip.lowercase()
+                        val filtered = allShelves.mapNotNull { shelf ->
+                            val titleMatches = shelf.title.lowercase().contains(needle)
+                            val matchingItems = if (titleMatches) {
+                                shelf.items
+                            } else {
+                                shelf.items.filter { item ->
+                                    item.title.lowercase().contains(needle) ||
+                                        item.subtitle.lowercase().contains(needle)
+                                }
+                            }
+                            if (matchingItems.isNotEmpty()) shelf.copy(items = matchingItems) else null
+                        }
+                        filtered.ifEmpty { allShelves }
+                    }
+
+                    if (selectedChip != "All" && activeEntry?.mood != null && onMoodClick != null) {
+                        item(key = "nocturne-mood-banner-$selectedChip") {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = PAGE_GUTTER, vertical = 6.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable { onMoodClick(activeEntry.mood, activeEntry.label) },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            text = "$selectedChip Mix",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
+                                        Text(
+                                            text = "Tap to start a personalized $selectedChip radio",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = Icons.Rounded.PlayArrow,
+                                        contentDescription = "Play $selectedChip",
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Prefer personalized / listening-history shelves for the featured carousel.
+                    val historyKeywords = listOf("quick", "listen again", "forgotten", "for you", "mixed", "favorite", "recommended")
+                    val quickPicksIdx = shelves.indexOfFirst { shelf ->
+                        historyKeywords.any { kw -> shelf.title.contains(kw, ignoreCase = true) }
+                    }.takeIf { it >= 0 }
+                        ?: shelves.indexOfFirst { it.layout == ShelfLayout.LIST }.takeIf { it >= 0 }
+                        ?: 0
 
                     val shortcutItems = shelves.firstOrNull()?.items?.take(6).orEmpty()
                     if (shortcutItems.size >= 2) {
@@ -529,8 +588,8 @@ private fun NocturneHeroCarousel(
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val wide = maxWidth >= 600.dp
-            val cardWidth = if (wide) 320.dp else (maxWidth * 0.76f)
-            val cardHeight = if (wide) 340.dp else (cardWidth * 1.06f)
+            val cardWidth = if (wide) 216.dp else (maxWidth * 0.54f).coerceIn(176.dp, 224.dp)
+            val cardHeight = cardWidth
 
             LazyRow(
                 contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
@@ -541,7 +600,7 @@ private fun NocturneHeroCarousel(
                         modifier = Modifier
                             .width(cardWidth)
                             .height(cardHeight)
-                            .clip(RoundedCornerShape(28.dp))
+                            .clip(RoundedCornerShape(22.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .longPressMenuClickable(
                                 onClick = { onItemClick(item) },

@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <string name="app_name">Nocturne</string>
     <string name="playback_channel_name">กำลังเล่น</string>
     <string name="download_channel_name">การดาวน์โหลด</string>
@@ -1512,4 +1512,29 @@
     <string name="blocked_artists_subtitle">Hide songs by specific artists from feeds and autoplay</string>
     <string name="blocked_artists_hint">Artist name</string>
     <string name="blocked_artists_empty">No blocked artists yet.</string>
+    <string name="create_sheet_title">Create</string>
+    <string name="create_ai_playlist_title">AI Playlist (Gemini)</string>
+    <string name="create_ai_playlist_subtitle">Describe a vibe or prompt and let Gemini build it</string>
+    <string name="create_custom_mix_title">Custom Auto Mix</string>
+    <string name="create_custom_mix_subtitle">Pick genres, artists, or songs to base your mix on</string>
+    <string name="create_taste_match_title">Taste Match (YouTube Music)</string>
+    <string name="create_taste_match_subtitle">Start an official YouTube Music Taste Match or instant blend</string>
+    <string name="create_listen_together_title">Listen Together Party</string>
+    <string name="create_listen_together_subtitle">Start or join a synchronized listening room with friends</string>
+    <string name="create_new_playlist_title">New Playlist</string>
+    <string name="create_new_playlist_subtitle">Start a fresh custom playlist from scratch</string>
+    <string name="top_bar_switch_account">Switch account &amp; profiles</string>
+    <string name="top_bar_nocturne_sync">Nocturne Sync (Play Anywhere)</string>
+    <string name="settings_section_experience">Experience</string>
+    <string name="settings_section_library_offline">Library &amp; Offline</string>
+    <string name="settings_section_system">System</string>
+    <string name="soloist_section_header">Spotify Soloist (Lossless)</string>
+    <string name="soloist_section_footer">Soloist builds expire 90 days from their build date. Add your Soloist API key from Spotify Developer Dashboard and track days remaining until the next build.</string>
+    <string name="soloist_key_title">Soloist API Key</string>
+    <string name="soloist_key_set">Key configured — tap to update</string>
+    <string name="soloist_key_unset">Not set — tap to add your key</string>
+    <string name="soloist_expiry_title">Soloist Build Expiry</string>
+    <string name="soloist_expiry_unset">No build tracked yet — tap to mark current 90-day cycle</string>
+    <string name="soloist_expiry_expired">Build expired — update Soloist build needed</string>
+    <string name="soloist_expiry_days_left">%1 days left until next Soloist build is needed</string>
 </resources>

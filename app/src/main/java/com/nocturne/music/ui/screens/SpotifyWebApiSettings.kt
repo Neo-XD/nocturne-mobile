@@ -3,6 +3,13 @@ package com.nocturne.music.ui.screens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import com.nocturne.music.data.settings.AppSettings
 import androidx.annotation.StringRes
 import androidx.core.text.htmlEncode
 import androidx.compose.foundation.layout.Arrangement
@@ -42,11 +49,23 @@ internal fun SpotifyWebApiGroup() {
     val nativeState by SquareSpotifyEngine.state.collectAsStateWithLifecycle()
     val nativeDevices by SquareSpotifyEngine.devices.collectAsStateWithLifecycle()
     val authState by SpotifyAuth.state.collectAsStateWithLifecycle()
+    val soloistKey by AppSettings.soloistApiKey.collectAsStateWithLifecycle()
+    val soloistBuildTs by AppSettings.soloistBuildTimestampMs.collectAsStateWithLifecycle()
+    val spotifyEngine by AppSettings.spotifyPlaybackEngine.collectAsStateWithLifecycle()
     var showClientIdDialog by remember { mutableStateOf(false) }
+    var showSoloistKeyDialog by remember { mutableStateOf(false) }
+
+    val soloistDaysLeft: Long? = remember(soloistBuildTs) {
+        if (soloistBuildTs <= 0L) null
+        else {
+            val elapsedDays = ((System.currentTimeMillis() - soloistBuildTs).coerceAtLeast(0L)) / 86_400_000L
+            (90L - elapsedDays).coerceAtLeast(0L)
+        }
+    }
 
     SettingsGroup(
-        header = "Spotify Native Engine",
-        footer = "Sign in directly with your Spotify account (no developer app needed) for native Spotify Connect, scrobbling, and library access.",
+        header = "Spotify Native Engine · Experimental",
+        footer = "Experimental: may interfere with Nocturne Sync while active. Sign in directly with your Spotify account for native Spotify Connect and library access.",
     ) {
         SettingsRow(
             iconPainter = painterResource(Res.drawable.spotify_logo),
@@ -75,6 +94,47 @@ internal fun SpotifyWebApiGroup() {
                 onClick = SquareSpotifyEngine::signOut,
             )
         }
+    }
+
+    SettingsGroup(
+        header = "${stringResource(R.string.soloist_section_header)} · Experimental",
+        footer = stringResource(R.string.soloist_section_footer),
+    ) {
+        SettingsRow(
+            icon = Icons.Rounded.Key,
+            title = "Playback Engine",
+            subtitle = when (spotifyEngine) {
+                "soloist" -> "Soloist Only (Lossless FLAC)"
+                "librespot" -> "Bundled librespot Only (320 kbps Ogg)"
+                else -> "Hybrid (Soloist Lossless → librespot 320 kbps)"
+            },
+            onClick = {
+                val next = when (spotifyEngine) {
+                    "hybrid" -> "soloist"
+                    "soloist" -> "librespot"
+                    else -> "hybrid"
+                }
+                AppSettings.setSpotifyPlaybackEngine(next)
+            },
+        )
+        RowDivider()
+        SettingsRow(
+            icon = Icons.Rounded.Key,
+            title = stringResource(R.string.soloist_key_title),
+            subtitle = stringResource(if (soloistKey.isNotBlank()) R.string.soloist_key_set else R.string.soloist_key_unset),
+            onClick = { showSoloistKeyDialog = true },
+        )
+        RowDivider()
+        SettingsRow(
+            icon = Icons.Rounded.Schedule,
+            title = stringResource(R.string.soloist_expiry_title),
+            subtitle = when {
+                soloistDaysLeft == null -> stringResource(R.string.soloist_expiry_unset)
+                soloistDaysLeft == 0L -> stringResource(R.string.soloist_expiry_expired)
+                else -> stringResource(R.string.soloist_expiry_days_left, soloistDaysLeft)
+            },
+            onClick = { AppSettings.setSoloistBuildTimestampMs(System.currentTimeMillis()) },
+        )
     }
 
     SettingsGroup(
@@ -109,6 +169,71 @@ internal fun SpotifyWebApiGroup() {
     if (showClientIdDialog) {
         SpotifyClientIdDialog(onDismiss = { showClientIdDialog = false })
     }
+    if (showSoloistKeyDialog) {
+        SoloistKeyDialog(
+            initialKey = soloistKey,
+            onDismiss = { showSoloistKeyDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun SoloistKeyDialog(
+    initialKey: String,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    var keyInput by remember(initialKey) { mutableStateOf(initialKey) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Spotify Soloist API Key") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Paste your Soloist API key from the Spotify Developer Dashboard. Stored locally on your device.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://developer.spotify.com/dashboard"))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    },
+                ) {
+                    Text("Open Spotify Developer Dashboard ↗")
+                }
+                OutlinedTextField(
+                    value = keyInput,
+                    onValueChange = { keyInput = it },
+                    label = { Text("Soloist API Key") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    AppSettings.setSoloistApiKey(keyInput)
+                    if (keyInput.isNotBlank() && AppSettings.soloistBuildTimestampMs.value == 0L) {
+                        AppSettings.setSoloistBuildTimestampMs(System.currentTimeMillis())
+                    }
+                    onDismiss()
+                },
+            ) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
 }
 
 @Composable

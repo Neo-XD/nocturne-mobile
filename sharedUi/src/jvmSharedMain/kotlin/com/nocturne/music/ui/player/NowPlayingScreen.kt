@@ -4090,12 +4090,6 @@ fun NowPlayingScreen(
                                         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.Bottom,
                                     ) {
-                                        if (isSquareStyle && !isM3EStyle) {
-                                            SquareKaraokeDial(
-                                                amount = vocalReduction,
-                                                onChange = PlayerSettings::setVocalReduction,
-                                            )
-                                        }
                                         TranslationToggleButton(
                                         state = lyricsTranslation.translationState,
                                         showingTranslation = lyricsTranslation.showingTranslation,

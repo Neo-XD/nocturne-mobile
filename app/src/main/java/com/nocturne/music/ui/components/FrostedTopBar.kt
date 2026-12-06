@@ -15,8 +15,12 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.res.painterResource
+import com.nocturne.music.ui.squareglass.liquidGlass as squareLiquidGlass
+import com.nocturne.music.ui.squareglass.rememberSquareGlassConfig
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -333,28 +337,52 @@ fun FrostedTopBar(
                             .padding(start = startPad, end = 128.dp)
                             .height(TOP_CONTROL_SIZE)
                             .then(artworkPageSurface(shape = CircleShape, hazeState = backButtonHazeState))
-                            .padding(horizontal = 16.dp),
+                            .padding(start = 10.dp, end = 16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_logo),
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape),
+                            )
+                            Text(
+                                text = leadingGreeting,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = greetingColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = startPad, end = 128.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_logo),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape),
+                        )
                         Text(
                             text = leadingGreeting,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = greetingColor,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                } else {
-                    Text(
-                        text = leadingGreeting,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(start = startPad, end = 128.dp),
-                    )
                 }
             }
             // No wordmark at the leading end: the root tabs carry it above
@@ -538,12 +566,19 @@ private fun artworkPageSurface(
     val container = MaterialTheme.colorScheme.surface
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val squareConfig = rememberSquareGlassConfig()
 
     return Modifier
         .clip(shape)
         .then(
             when {
-                useLiquidGlass -> Modifier.liquidGlass(shape)
+                useLiquidGlass && !reduceDynamicBlur -> Modifier.squareLiquidGlass(
+                    config = squareConfig,
+                    shape = shape,
+                    blurRadiusDp = squareConfig.blurRadius,
+                    highlightAlpha = 0.3f,
+                    backdropScale = 0.5f,
+                )
                 reduceDynamicBlur || hazeState == null -> Modifier.background(container)
                 else -> Modifier.optimizedHazeEffect(
                     state = hazeState,
@@ -551,10 +586,10 @@ private fun artworkPageSurface(
                 )
             },
         )
-        // Keep the same explicit hairline as FloatingBottomBar. Liquid glass
-        // also has its refractive highlight, but the navbar retains this edge
-        // so these surfaces do as well.
-        .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+        .then(
+            if (useLiquidGlass && !reduceDynamicBlur) Modifier
+            else Modifier.border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape),
+        )
 }
 
 /**
