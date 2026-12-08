@@ -1,5 +1,8 @@
 ﻿package com.nocturne.music.ui.player
 
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Size
@@ -332,6 +335,8 @@ internal fun PlaybackQualityLabel(
     song: Song,
     isLoading: Boolean,
     modifier: Modifier = Modifier,
+    onUpgradeQuality: (() -> Unit)? = null,
+    upgradeQualityInProgress: Boolean = false,
 ) {
     val wifiQuality by PlayerSettings.audioQualityWifi.collectAsStateWithLifecycle()
     val cellularQuality by PlayerSettings.audioQualityCellular.collectAsStateWithLifecycle()
@@ -353,12 +358,17 @@ internal fun PlaybackQualityLabel(
     // should keep saying "loading" through that stretch rather than going
     // blank only to possibly say "loading" again a moment later.
     val racingLossless by NerdStats.racingLossless.collectAsStateWithLifecycle()
+    val clickableModifier = if (onUpgradeQuality != null && !upgradeQualityInProgress) {
+        modifier.clickable(onClick = onUpgradeQuality)
+    } else {
+        modifier
+    }
     LosslessOrStats(
         isLoading = isLoading,
-        stillRacing = song.videoId in racingLossless,
+        stillRacing = song.videoId in racingLossless || upgradeQualityInProgress,
         losslessRequested = effectiveQuality == AudioQuality.LOSSLESS,
         nerdStats = nerdStats,
-        modifier = modifier,
+        modifier = clickableModifier,
     )
 }
 
@@ -456,6 +466,8 @@ internal fun SleeveNerdStats(song: Song, modifier: Modifier = Modifier) {
  * [compact] is the landscape player on a phone, where the portrait player's
  * 100dp play target is a third of the window's height on its own.
  */
+val LocalClassicSkipIcons = compositionLocalOf { false }
+
 @Composable
 internal fun TransportRow(
     isPlaying: Boolean,
@@ -476,6 +488,8 @@ internal fun TransportRow(
     val playSize = if (compact) 58.dp else 74.dp
     val playTouch = if (compact) 76.dp else 92.dp
     val skipSize = if (compact) 44.dp else PLAYER_SKIP_ICON_SIZE
+    val classicSkip = LocalClassicSkipIcons.current
+    val haptics = rememberHaptics()
     Row(
         modifier = Modifier.fillMaxWidth(),
         // SpaceAround, not SpaceEvenly: the outer margins take half a gap, so
@@ -483,16 +497,40 @@ internal fun TransportRow(
         horizontalArrangement = Arrangement.SpaceAround,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TransportGlyph(
-            icon = Res.drawable.ic_player_previous,
-            contentDescription = stringResource(Res.string.widget_previous),
-            size = skipSize,
-            touchSize = PLAYER_SKIP_TOUCH_SIZE,
-            heightScale = PLAYER_SKIP_HEIGHT_SCALE,
-            onClick = onPrevious,
-            enabled = previousEnabled,
-            haptic = Haptic.SkipPrevious,
-        )
+        if (classicSkip) {
+            Box(
+                modifier = Modifier
+                    .size(PLAYER_SKIP_TOUCH_SIZE)
+                    .clickable(
+                        enabled = previousEnabled,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            haptics.play(Haptic.SkipPrevious)
+                            onPrevious()
+                        },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SkipPrevious,
+                    contentDescription = stringResource(Res.string.widget_previous),
+                    tint = Color.White.copy(alpha = if (previousEnabled) 1f else 0.35f),
+                    modifier = Modifier.size(skipSize),
+                )
+            }
+        } else {
+            TransportGlyph(
+                icon = Res.drawable.ic_player_previous,
+                contentDescription = stringResource(Res.string.widget_previous),
+                size = skipSize,
+                touchSize = PLAYER_SKIP_TOUCH_SIZE,
+                heightScale = PLAYER_SKIP_HEIGHT_SCALE,
+                onClick = onPrevious,
+                enabled = previousEnabled,
+                haptic = Haptic.SkipPrevious,
+            )
+        }
         if (isLoading) {
             // Same footprint as the play/pause target — a smaller box here
             // would shunt everything below it on every load.
@@ -513,16 +551,40 @@ internal fun TransportRow(
                 haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
             )
         }
-        TransportGlyph(
-            icon = Res.drawable.ic_player_next,
-            contentDescription = stringResource(Res.string.widget_next),
-            size = skipSize,
-            touchSize = PLAYER_SKIP_TOUCH_SIZE,
-            heightScale = PLAYER_SKIP_HEIGHT_SCALE,
-            onClick = onNext,
-            enabled = nextEnabled,
-            haptic = Haptic.SkipNext,
-        )
+        if (classicSkip) {
+            Box(
+                modifier = Modifier
+                    .size(PLAYER_SKIP_TOUCH_SIZE)
+                    .clickable(
+                        enabled = nextEnabled,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            haptics.play(Haptic.SkipNext)
+                            onNext()
+                        },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SkipNext,
+                    contentDescription = stringResource(Res.string.widget_next),
+                    tint = Color.White.copy(alpha = if (nextEnabled) 1f else 0.35f),
+                    modifier = Modifier.size(skipSize),
+                )
+            }
+        } else {
+            TransportGlyph(
+                icon = Res.drawable.ic_player_next,
+                contentDescription = stringResource(Res.string.widget_next),
+                size = skipSize,
+                touchSize = PLAYER_SKIP_TOUCH_SIZE,
+                heightScale = PLAYER_SKIP_HEIGHT_SCALE,
+                onClick = onNext,
+                enabled = nextEnabled,
+                haptic = Haptic.SkipNext,
+            )
+        }
     }
 }
 

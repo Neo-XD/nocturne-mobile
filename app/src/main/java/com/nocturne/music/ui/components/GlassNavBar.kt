@@ -8,12 +8,20 @@
 package com.nocturne.music.ui.components
 
 import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,10 +33,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -239,28 +249,30 @@ fun GlassNavBar(
         }
     }
 
-    if (surfaceStyle == NavBarSurfaceStyle.LIQUID_GLASS && !reduceDynamicBlur && isSquareGlassAllowed()) {
-        SquareExactGlassNavBar(
-            tabs = tabs,
-            selectedIndex = selectedIndex,
-            onTabSelected = onTabSelected,
-            scrollConnection = scrollConnection,
-            song = song,
-            isPlaying = isPlaying,
-            isLoading = isLoading,
-            onPlayPause = onPlayPause,
-            onNext = onNext,
-            onPrevious = onPrevious,
-            onExpand = onExpand,
-            controlsLocked = controlsLocked,
-            onBlockedControl = onBlockedControl,
-            dock = dock,
-            pull = pull,
-            onCreateClick = onCreateClick,
-            modifier = modifier,
-        )
-        return
-    }
+    val useLiquidGlass =
+        surfaceStyle == NavBarSurfaceStyle.LIQUID_GLASS && !reduceDynamicBlur && isSquareGlassAllowed()
+    SquareExactGlassNavBar(
+        tabs = tabs,
+        selectedIndex = selectedIndex,
+        onTabSelected = onTabSelected,
+        scrollConnection = scrollConnection,
+        song = song,
+        isPlaying = isPlaying,
+        isLoading = isLoading,
+        onPlayPause = onPlayPause,
+        onNext = onNext,
+        onPrevious = onPrevious,
+        onExpand = onExpand,
+        controlsLocked = controlsLocked,
+        onBlockedControl = onBlockedControl,
+        dock = dock,
+        pull = pull,
+        onCreateClick = onCreateClick,
+        useLiquidGlass = useLiquidGlass,
+        fallbackSurface = glassSurface,
+        modifier = modifier,
+    )
+    return
 
     val foldAnim = remember { Animatable(if (scrollConnection.isInline) 1f else 0f) }
     LaunchedEffect(scrollConnection.isInline) {
@@ -1065,6 +1077,8 @@ private fun SquareExactGlassNavBar(
     dock: PlayerDock?,
     pull: MiniPlayerPull?,
     onCreateClick: () -> Unit,
+    useLiquidGlass: Boolean = true,
+    fallbackSurface: @Composable () -> Modifier = { Modifier },
     modifier: Modifier = Modifier,
 ) {
     val pageBackdrop = SquareAppBackdrop.current
@@ -1073,10 +1087,16 @@ private fun SquareExactGlassNavBar(
     val haptics = rememberHaptics()
     val currentOnTabSelected by rememberUpdatedState(onTabSelected)
 
-    // Pre-warm Square's AGSL shader before the first drag.
-    GlassWarmUp(pageBackdrop)
+    if (useLiquidGlass) {
+        // Pre-warm Square's AGSL shader before the first drag.
+        GlassWarmUp(pageBackdrop)
+    }
 
-    val barInk = if (lightPage) Color(0xFF1A1A1A) else Color.White
+    val barInk = if (useLiquidGlass) {
+        if (lightPage) Color(0xFF1A1A1A) else Color.White
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
     val tabAccent = MaterialTheme.colorScheme.primary
     val glassFilm = Color.Transparent
     val puckWash = if (lightPage) {
@@ -1090,12 +1110,16 @@ private fun SquareExactGlassNavBar(
         Color(grey, grey, grey, alpha)
     }
 
-    val barGlass = Modifier.squareLiquidGlass(
-        config = barConfig,
-        shape = ContinuousCapsule(),
-        blurRadiusDp = barConfig.blurRadius,
-        highlightAlpha = 0.3f,
-    )
+    val barSurface = if (useLiquidGlass) {
+        Modifier.squareLiquidGlass(
+            config = barConfig,
+            shape = ContinuousCapsule(),
+            blurRadiusDp = barConfig.blurRadius,
+            highlightAlpha = 0.3f,
+        )
+    } else {
+        fallbackSurface()
+    }
 
     // Tabs order from MainActivity: 0=Home, 1=Library, 2=You, 3=Search.
     // Left pill: [Home (0), Library (1)]; Right pill: [Search (3), You (2)].
@@ -1107,6 +1131,12 @@ private fun SquareExactGlassNavBar(
         else tabs.indices.drop(2).toList()
     }
 
+    val isMinimized = scrollConnection.isInline
+    var expandedSection by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(isMinimized) {
+        if (!isMinimized) expandedSection = null
+    }
+
     val leftLocalSelected = leftIndices.indexOf(selectedIndex)
     val rightLocalSelected = rightIndices.indexOf(selectedIndex)
     val leftHereState = rememberUpdatedState(leftLocalSelected.coerceAtLeast(0))
@@ -1114,191 +1144,462 @@ private fun SquareExactGlassNavBar(
     val leftSelectedProvider = remember { { leftHereState.value } }
     val rightSelectedProvider = remember { { rightHereState.value } }
 
-    CompositionLocalProvider(SquareGlassConfig provides barConfig) {
-        Column(
-            modifier = modifier
-                .windowInsetsPadding(floatingBarInsets)
-                .padding(horizontal = 12.dp)
-                .padding(bottom = 4.dp)
-                .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (song != null) {
-                GlassNowPlaying(
-                    song = song,
-                    isInline = false,
-                    isPlaying = isPlaying,
-                    isLoading = isLoading,
-                    contentColor = barInk,
-                    onPlayPause = onPlayPause,
-                    onNext = onNext,
-                    onPrevious = onPrevious,
-                    onExpand = onExpand,
-                    controlsLocked = controlsLocked,
-                    onBlockedControl = onBlockedControl,
-                    dock = dock,
-                    pull = pull,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp)
-                        .then(barGlass),
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+    @Composable
+    fun ThemedSectionPill(
+        indices: List<Int>,
+        localSelected: Int,
+        selectedProvider: () -> Int,
+        pillModifier: Modifier,
+        onAfterSelect: () -> Unit,
+    ) {
+        if (useLiquidGlass) {
+            LiquidBottomTabs(
+                selectedTabIndex = selectedProvider,
+                onTabSelected = { localIdx ->
+                    val globalIdx = indices.getOrNull(localIdx) ?: return@LiquidBottomTabs
+                    if (globalIdx != selectedIndex) haptics.play(Haptic.Select)
+                    currentOnTabSelected(globalIdx)
+                    onAfterSelect()
+                },
+                backdrop = pageBackdrop,
+                tabsCount = indices.size,
+                accentColor = tabAccent,
+                containerColor = glassFilm,
+                indicatorColor = puckWash,
+                height = SQUARE_BAR_HEIGHT,
+                lensDepth = 18.dp,
+                indicatorVisible = localSelected >= 0,
+                modifier = pillModifier,
+                drawContainer = true,
+                tintReplica = false,
             ) {
-                // Left glass pill: Home | Library
-                if (leftIndices.isNotEmpty()) {
-                    LiquidBottomTabs(
-                        selectedTabIndex = leftSelectedProvider,
-                        onTabSelected = { localIdx ->
-                            val globalIdx = leftIndices.getOrNull(localIdx) ?: return@LiquidBottomTabs
-                            if (globalIdx != selectedIndex) haptics.play(Haptic.Select)
+                val isReplica = LocalLiquidBottomTabsReplica.current
+                indices.forEach { globalIdx ->
+                    val tab = tabs[globalIdx]
+                    val isSelected = globalIdx == selectedIndex
+                    val tint = if (isReplica || isSelected) tabAccent else barInk
+                    LiquidBottomTab(
+                        onClick = {
+                            if (!isSelected) haptics.play(Haptic.Select)
                             currentOnTabSelected(globalIdx)
+                            onAfterSelect()
                         },
-                        backdrop = pageBackdrop,
-                        tabsCount = leftIndices.size,
-                        accentColor = tabAccent,
-                        containerColor = glassFilm,
-                        indicatorColor = puckWash,
-                        height = SQUARE_BAR_HEIGHT,
-                        lensDepth = 18.dp,
-                        indicatorVisible = leftLocalSelected >= 0,
-                        modifier = Modifier.weight(1f),
-                        drawContainer = true,
-                        tintReplica = false,
                     ) {
-                        val isReplica = LocalLiquidBottomTabsReplica.current
-                        leftIndices.forEach { globalIdx ->
-                            val tab = tabs[globalIdx]
-                            val isSelected = globalIdx == selectedIndex
-                            val tint = if (isReplica || isSelected) tabAccent else barInk
-                            LiquidBottomTab(
+                        if (tab.avatarUrl != null) {
+                            AsyncImage(
+                                model = tab.avatarUrl,
+                                contentDescription = tab.label,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(SQUARE_TAB_ICON_SIZE)
+                                    .clip(CircleShape),
+                            )
+                        } else {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.label,
+                                tint = tint,
+                                modifier = Modifier.size(SQUARE_TAB_ICON_SIZE),
+                            )
+                        }
+                        Text(
+                            text = tab.label,
+                            fontSize = 9.sp,
+                            lineHeight = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = LocalTextStyle.current.copy(
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                lineHeightStyle = LineHeightStyle(
+                                    alignment = LineHeightStyle.Alignment.Center,
+                                    trim = LineHeightStyle.Trim.Both,
+                                ),
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            color = tint,
+                        )
+                    }
+                }
+            }
+        } else {
+            Row(
+                modifier = pillModifier
+                    .height(SQUARE_BAR_HEIGHT)
+                    .then(barSurface)
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                indices.forEach { globalIdx ->
+                    val tab = tabs[globalIdx]
+                    val isSelected = globalIdx == selectedIndex
+                    val tint = if (isSelected) tabAccent else barInk.copy(alpha = 0.8f)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(if (isSelected) tabAccent.copy(alpha = 0.14f) else Color.Transparent)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
                                 onClick = {
                                     if (!isSelected) haptics.play(Haptic.Select)
                                     currentOnTabSelected(globalIdx)
+                                    onAfterSelect()
                                 },
-                            ) {
-                                Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = tab.label,
-                                    tint = tint,
-                                    modifier = Modifier.size(SQUARE_TAB_ICON_SIZE),
-                                )
-                                Text(
-                                    text = tab.label,
-                                    fontSize = 9.sp,
-                                    lineHeight = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = LocalTextStyle.current.copy(
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        lineHeightStyle = LineHeightStyle(
-                                            alignment = LineHeightStyle.Alignment.Center,
-                                            trim = LineHeightStyle.Trim.Both,
-                                        ),
-                                    ),
-                                    fontWeight = FontWeight.Bold,
-                                    color = tint,
-                                )
-                            }
+                            ),
+                    ) {
+                        if (tab.avatarUrl != null) {
+                            AsyncImage(
+                                model = tab.avatarUrl,
+                                contentDescription = tab.label,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(SQUARE_TAB_ICON_SIZE)
+                                    .clip(CircleShape),
+                            )
+                        } else {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.label,
+                                tint = tint,
+                                modifier = Modifier.size(SQUARE_TAB_ICON_SIZE),
+                            )
                         }
+                        Text(
+                            text = tab.label,
+                            fontSize = 9.sp,
+                            lineHeight = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = FontWeight.Bold,
+                            color = tint,
+                        )
                     }
                 }
+            }
+        }
+    }
 
-                // Center floating circular (+) Create button
+    CompositionLocalProvider(SquareGlassConfig provides barConfig) {
+        Box(modifier = modifier.fillMaxWidth()) {
+            // Tapping anywhere outside an expanded section while minimized collapses it back.
+            if (isMinimized && expandedSection != null) {
                 Box(
-                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(SQUARE_BAR_HEIGHT)
-                        .then(barGlass)
-                        .clip(CircleShape)
+                        .matchParentSize()
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = {
-                                haptics.play(Haptic.Select)
-                                onCreateClick()
-                            },
+                            onClick = { expandedSection = null },
+                        ),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .windowInsetsPadding(floatingBarInsets)
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 4.dp)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                AnimatedVisibility(
+                    visible = song != null && !isMinimized,
+                    enter = fadeIn(tween(200)) +
+                        expandVertically(
+                            animationSpec = spring(dampingRatio = 0.86f, stiffness = 380f),
+                            expandFrom = Alignment.Bottom,
+                        ) +
+                        slideInVertically(
+                            animationSpec = spring(dampingRatio = 0.86f, stiffness = 380f),
+                            initialOffsetY = { it / 2 },
+                        ),
+                    exit = fadeOut(tween(150)) +
+                        shrinkVertically(
+                            animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
+                            shrinkTowards = Alignment.Bottom,
+                        ) +
+                        slideOutVertically(
+                            animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
+                            targetOffsetY = { it / 2 },
                         ),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = "Create",
-                        tint = barInk,
-                        modifier = Modifier.size(24.dp),
-                    )
+                    if (song != null) {
+                        GlassNowPlaying(
+                            song = song,
+                            isInline = false,
+                            isPlaying = isPlaying,
+                            isLoading = isLoading,
+                            contentColor = barInk,
+                            onPlayPause = onPlayPause,
+                            onNext = onNext,
+                            onPrevious = onPrevious,
+                            onExpand = onExpand,
+                            controlsLocked = controlsLocked,
+                            onBlockedControl = onBlockedControl,
+                            dock = dock,
+                            pull = pull,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                                .then(barSurface),
+                        )
+                    }
                 }
 
-                // Right glass pill: Search | You
-                if (rightIndices.isNotEmpty()) {
-                    LiquidBottomTabs(
-                        selectedTabIndex = rightSelectedProvider,
-                        onTabSelected = { localIdx ->
-                            val globalIdx = rightIndices.getOrNull(localIdx) ?: return@LiquidBottomTabs
-                            if (globalIdx != selectedIndex) haptics.play(Haptic.Select)
-                            currentOnTabSelected(globalIdx)
+                val unifiedNavBar by AppSettings.unifiedNavBar.collectAsStateWithLifecycle()
+                val unifiedSplitProgress by animateFloatAsState(
+                    targetValue = if (isMinimized) 1f else 0f,
+                    animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f),
+                    label = "unifiedSplit",
+                )
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val gap = if (unifiedNavBar) (8.dp * unifiedSplitProgress) else 8.dp
+                    val circleW = SQUARE_BAR_HEIGHT
+                    val totalW = maxWidth
+                    val halfExpandedW = if (unifiedNavBar) {
+                        ((totalW - gap) / 2f).coerceAtLeast(circleW)
+                    } else {
+                        ((totalW - circleW - gap * 2) / 2f).coerceAtLeast(circleW)
+                    }
+                    val wideMinimizedW = (totalW - circleW * 2 - gap * 2).coerceAtLeast(circleW)
+
+                    val leftExpanded = !isMinimized || expandedSection == "left"
+                    val rightExpanded = !isMinimized || expandedSection == "right"
+                    val showInlinePlayer = isMinimized && song != null
+                    val sectionExpandedW = ((totalW - circleW - gap * 2) * 0.56f).coerceAtLeast(circleW * 2)
+                    val sharedCenterW = (totalW - sectionExpandedW - circleW - gap * 2).coerceAtLeast(circleW)
+
+                    val targetLeftW = when {
+                        !isMinimized -> halfExpandedW
+                        expandedSection == "left" -> if (song != null) sectionExpandedW else wideMinimizedW
+                        else -> circleW
+                    }
+                    val targetRightW = when {
+                        !isMinimized -> halfExpandedW
+                        expandedSection == "right" -> if (song != null) sectionExpandedW else wideMinimizedW
+                        else -> circleW
+                    }
+                    val targetCenterW = when {
+                        unifiedNavBar && !isMinimized -> 0.dp
+                        !isMinimized -> circleW
+                        expandedSection != null && song != null -> sharedCenterW
+                        showInlinePlayer -> wideMinimizedW
+                        unifiedNavBar -> 0.dp
+                        else -> circleW
+                    }
+
+                    val widthSpring = spring<androidx.compose.ui.unit.Dp>(
+                        dampingRatio = 0.84f,
+                        stiffness = 360f,
+                    )
+                    val animLeftW by animateDpAsState(targetLeftW, widthSpring, label = "navLeftW")
+                    val animCenterW by animateDpAsState(targetCenterW, widthSpring, label = "navCenterW")
+                    val animRightW by animateDpAsState(targetRightW, widthSpring, label = "navRightW")
+
+                    // Smooth downward slide + fade for the (+) button when minimizing into the inline player.
+                    val plusHideProgress by animateFloatAsState(
+                        targetValue = if (showInlinePlayer || unifiedNavBar) 1f else 0f,
+                        animationSpec = spring(dampingRatio = 0.86f, stiffness = 380f),
+                        label = "plusSlideDown",
+                    )
+
+                    if (unifiedNavBar && unifiedSplitProgress < 0.04f) {
+                        val allIndices = remember(tabs.size) { tabs.indices.toList() }
+                        val allLocalSelected = allIndices.indexOf(selectedIndex)
+                        val allHereState = rememberUpdatedState(allLocalSelected.coerceAtLeast(0))
+                        val allSelectedProvider = remember { { allHereState.value } }
+                        ThemedSectionPill(
+                            indices = allIndices,
+                            localSelected = allLocalSelected,
+                            selectedProvider = allSelectedProvider,
+                            pillModifier = Modifier
+                                .fillMaxWidth()
+                                .height(SQUARE_BAR_HEIGHT),
+                            onAfterSelect = {},
+                        )
+                    } else Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = if (unifiedNavBar && !showInlinePlayer) {
+                            Arrangement.SpaceBetween
+                        } else {
+                            Arrangement.spacedBy(gap)
                         },
-                        backdrop = pageBackdrop,
-                        tabsCount = rightIndices.size,
-                        accentColor = tabAccent,
-                        containerColor = glassFilm,
-                        indicatorColor = puckWash,
-                        height = SQUARE_BAR_HEIGHT,
-                        lensDepth = 18.dp,
-                        indicatorVisible = rightLocalSelected >= 0,
-                        modifier = Modifier.weight(1f),
-                        drawContainer = true,
-                        tintReplica = false,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        val isReplica = LocalLiquidBottomTabsReplica.current
-                        rightIndices.forEach { globalIdx ->
-                            val tab = tabs[globalIdx]
-                            val isSelected = globalIdx == selectedIndex
-                            val tint = if (isReplica || isSelected) tabAccent else barInk
-                            LiquidBottomTab(
-                                onClick = {
-                                    if (!isSelected) haptics.play(Haptic.Select)
-                                    currentOnTabSelected(globalIdx)
-                                },
+                        // Left section: smoothly shrinks from [Home | Library] to circular [Home] pill.
+                        if (leftIndices.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .width(animLeftW)
+                                    .height(SQUARE_BAR_HEIGHT),
+                                contentAlignment = Alignment.Center,
                             ) {
-                                if (tab.avatarUrl != null) {
-                                    AsyncImage(
-                                        model = tab.avatarUrl,
-                                        contentDescription = tab.label,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(SQUARE_TAB_ICON_SIZE)
-                                            .clip(CircleShape),
+                                if (leftExpanded && animLeftW > circleW + 18.dp) {
+                                    ThemedSectionPill(
+                                        indices = leftIndices,
+                                        localSelected = leftLocalSelected,
+                                        selectedProvider = leftSelectedProvider,
+                                        pillModifier = Modifier.fillMaxWidth(),
+                                        onAfterSelect = { if (isMinimized) expandedSection = null },
                                     )
                                 } else {
+                                    val homeTab = tabs[leftIndices.first()]
+                                    val isHomeGroupActive = leftLocalSelected >= 0
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .then(barSurface)
+                                            .clip(CircleShape)
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                onClick = {
+                                                    haptics.play(Haptic.Select)
+                                                    if (isMinimized) expandedSection = "left"
+                                                    else currentOnTabSelected(leftIndices.first())
+                                                },
+                                            ),
+                                    ) {
+                                        Icon(
+                                            imageVector = homeTab.icon,
+                                            contentDescription = homeTab.label,
+                                            tint = if (isHomeGroupActive) tabAccent else barInk,
+                                            modifier = Modifier.size(SQUARE_TAB_ICON_SIZE),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Center slot: (+) slides downward out while inline mini player glides in.
+                        Box(
+                            modifier = Modifier
+                                .width(animCenterW)
+                                .height(SQUARE_BAR_HEIGHT),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (song != null && plusHideProgress > 0.02f) {
+                                GlassNowPlaying(
+                                    song = song,
+                                    isInline = true,
+                                    isPlaying = isPlaying,
+                                    isLoading = isLoading,
+                                    contentColor = barInk,
+                                    onPlayPause = onPlayPause,
+                                    onNext = onNext,
+                                    onPrevious = onPrevious,
+                                    onExpand = onExpand,
+                                    controlsLocked = controlsLocked,
+                                    onBlockedControl = onBlockedControl,
+                                    dock = dock,
+                                    pull = pull,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            alpha = plusHideProgress
+                                            translationY = (1f - plusHideProgress) * -18.dp.toPx()
+                                        }
+                                        .then(barSurface),
+                                )
+                            }
+
+                            if (plusHideProgress < 0.98f) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(SQUARE_BAR_HEIGHT)
+                                        .graphicsLayer {
+                                            alpha = (1f - plusHideProgress).coerceIn(0f, 1f)
+                                            translationY = plusHideProgress * 28.dp.toPx()
+                                            val s = 1f - 0.14f * plusHideProgress
+                                            scaleX = s
+                                            scaleY = s
+                                        }
+                                        .then(barSurface)
+                                        .clip(CircleShape)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            onClick = {
+                                                haptics.play(Haptic.Select)
+                                                if (isMinimized && expandedSection != null) {
+                                                    expandedSection = null
+                                                } else {
+                                                    onCreateClick()
+                                                }
+                                            },
+                                        ),
+                                ) {
                                     Icon(
-                                        imageVector = tab.icon,
-                                        contentDescription = tab.label,
-                                        tint = tint,
-                                        modifier = Modifier.size(SQUARE_TAB_ICON_SIZE),
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = if (isMinimized && expandedSection != null) "Close" else "Create",
+                                        tint = barInk,
+                                        modifier = Modifier.size(24.dp),
                                     )
                                 }
-                                Text(
-                                    text = tab.label,
-                                    fontSize = 9.sp,
-                                    lineHeight = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = LocalTextStyle.current.copy(
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        lineHeightStyle = LineHeightStyle(
-                                            alignment = LineHeightStyle.Alignment.Center,
-                                            trim = LineHeightStyle.Trim.Both,
-                                        ),
-                                    ),
-                                    fontWeight = FontWeight.Bold,
-                                    color = tint,
-                                )
+                            }
+                        }
+
+                        // Right section: smoothly shrinks from [Search | You] to circular [You] pill.
+                        if (rightIndices.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .width(animRightW)
+                                    .height(SQUARE_BAR_HEIGHT),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (rightExpanded && animRightW > circleW + 18.dp) {
+                                    ThemedSectionPill(
+                                        indices = rightIndices,
+                                        localSelected = rightLocalSelected,
+                                        selectedProvider = rightSelectedProvider,
+                                        pillModifier = Modifier.fillMaxWidth(),
+                                        onAfterSelect = { if (isMinimized) expandedSection = null },
+                                    )
+                                } else {
+                                    val youTab = tabs[rightIndices.last()]
+                                    val isRightGroupActive = rightLocalSelected >= 0
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .then(barSurface)
+                                            .clip(CircleShape)
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                onClick = {
+                                                    haptics.play(Haptic.Select)
+                                                    if (isMinimized) expandedSection = "right"
+                                                    else currentOnTabSelected(rightIndices.last())
+                                                },
+                                            ),
+                                    ) {
+                                        if (youTab.avatarUrl != null) {
+                                            AsyncImage(
+                                                model = youTab.avatarUrl,
+                                                contentDescription = youTab.label,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier
+                                                    .size(SQUARE_TAB_ICON_SIZE)
+                                                    .clip(CircleShape),
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = youTab.icon,
+                                                contentDescription = youTab.label,
+                                                tint = if (isRightGroupActive) tabAccent else barInk,
+                                                modifier = Modifier.size(SQUARE_TAB_ICON_SIZE),
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

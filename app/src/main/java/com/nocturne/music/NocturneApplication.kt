@@ -123,26 +123,33 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
         if (restoredSession != null) {
             restoredSession.profiles.firstOrNull { it.profileId == restoredSession.activeProfileId }
                 ?.let { Innertube.selectChannel(it.pageId, it.dataSyncId, it.authUser) }
-            CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
+            if (AppSettings.musicSource.value != "spotify") {
+                CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
+            }
         }
         AppSettings.init(this, authStore)
-        com.nocturne.music.data.settings.BlockedArtists.init(this)
-        SearchHistory.init(this)
+        initLikeStatePersistence()
         LastPlayed.init(this)
-        BoundedContextPersistence.init(this)
-        com.nocturne.music.playback.PartyPersonalQueueStash.init(this)
-        OriginalVersion.init(this)
-        SpotifyToken.init(this)
         ListenTogether.init(this)
         DeviceLink.init(this, authStore)
-        initLastfm()
         com.nocturne.music.data.presence.AndroidPresence.install(this)
 
-        // Heavy disk, Keystore, Media3 SimpleCache, and network-stack inits run off the main thread
+        // Heavy disk, Keystore, Media3 SimpleCache, and non-frame-1 inits run off the main thread
         // in parallel so MainActivity renders its first frame immediately without blocking startup.
         val appCtx = this
         val startupScope = CoroutineScope(Dispatchers.IO)
-        startupScope.launch { com.nocturne.music.spotifynative.SquareSpotifyEngine.init(appCtx) }
+        startupScope.launch {
+            com.nocturne.music.data.settings.BlockedArtists.init(appCtx)
+            SearchHistory.init(appCtx)
+            BoundedContextPersistence.init(appCtx)
+            com.nocturne.music.playback.PartyPersonalQueueStash.init(appCtx)
+            OriginalVersion.init(appCtx)
+            SpotifyToken.init(appCtx)
+            initLastfm()
+        }
+        if (AppSettings.musicSource.value == "spotify") {
+            startupScope.launch { com.nocturne.music.spotifynative.SquareSpotifyEngine.init(appCtx) }
+        }
         startupScope.launch { SourceRegistry.init(appCtx) }
         startupScope.launch { AndroidStreamHooks.initInnerTubeX(appCtx) }
         startupScope.launch { CanvasCache.init(appCtx) }
@@ -178,7 +185,13 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
      * identifying agent. Anything else falls through to Coil's own fetchers.
      */
     private val coilHttpClient: OkHttpClient by lazy {
+        val dispatcher = okhttp3.Dispatcher().apply {
+            maxRequests = 64
+            maxRequestsPerHost = 10
+        }
         OkHttpClient.Builder()
+            .dispatcher(dispatcher)
+            .connectionPool(okhttp3.ConnectionPool(8, 5, java.util.concurrent.TimeUnit.MINUTES))
             .addInterceptor { chain ->
                 chain.proceed(
                     chain.request().newBuilder()
@@ -268,6 +281,23 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
                 secret = secret,
                 sessionKey = sessionKey,
             )
+        }
+    }
+
+    private fun initLikeStatePersistence() {
+        val likePrefs = getSharedPreferences("nocturne_likes", MODE_PRIVATE)
+        val restored = buildMap {
+            for ((videoId, raw) in likePrefs.all) {
+                val status = runCatching {
+                    com.nocturne.music.data.model.LikeStatus.valueOf(raw as? String ?: continue)
+                }.getOrNull() ?: continue
+                put(videoId, status)
+            }
+        }
+        com.nocturne.music.data.LikeState.attachPersistence(restored) { map ->
+            val edit = likePrefs.edit().clear()
+            map.forEach { (id, status) -> edit.putString(id, status.name) }
+            edit.apply()
         }
     }
 

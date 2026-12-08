@@ -134,6 +134,9 @@ fun NocturneMusicHomeScreen(
     currentSong: Song? = null,
     isPlaying: Boolean = false,
     onMoodClick: ((TopPickMood, String) -> Unit)? = null,
+    musicSource: String = "ytm",
+    spotifyConnected: Boolean = false,
+    onSelectMusicSource: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val pageBackground = MaterialTheme.colorScheme.background
@@ -150,6 +153,40 @@ fun NocturneMusicHomeScreen(
         listenerName?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() }
     }
     var selectedChip by remember { mutableStateOf("All") }
+    val activeEntry = remember(selectedChip) {
+        NocturneMoodChips.firstOrNull { it.label == selectedChip }
+    }
+    val allShelves = (state as? UiState.Success)?.data
+    val shelves = remember(allShelves, selectedChip) {
+        if (allShelves == null) {
+            emptyList()
+        } else if (selectedChip == "All" || activeEntry?.mood == null) {
+            allShelves
+        } else {
+            val needle = selectedChip.lowercase()
+            val filtered = allShelves.mapNotNull { shelf ->
+                val titleMatches = shelf.title.lowercase().contains(needle)
+                val matchingItems = if (titleMatches) {
+                    shelf.items
+                } else {
+                    shelf.items.filter { item ->
+                        item.title.lowercase().contains(needle) ||
+                            item.subtitle.lowercase().contains(needle)
+                    }
+                }
+                if (matchingItems.isNotEmpty()) shelf.copy(items = matchingItems) else null
+            }
+            filtered.ifEmpty { allShelves }
+        }
+    }
+    val quickPicksIdx = remember(shelves) {
+        val historyKeywords = listOf("quick", "listen again", "forgotten", "for you", "mixed", "favorite", "recommended")
+        shelves.indexOfFirst { shelf ->
+            historyKeywords.any { kw -> shelf.title.contains(kw, ignoreCase = true) }
+        }.takeIf { it >= 0 }
+            ?: shelves.indexOfFirst { it.layout == ShelfLayout.LIST }.takeIf { it >= 0 }
+            ?: 0
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         // Anchored behind the LazyColumn so overscroll bounce at the top never
@@ -179,12 +216,47 @@ fun NocturneMusicHomeScreen(
                 ),
             ) {
                 // ── Mood Chips ─────────
-                item(key = "nocturne-home-header") {
+                item(key = "nocturne-home-header", contentType = "mood-chips") {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = contentPadding.calculateTopPadding()),
                     ) {
+                        if (onSelectMusicSource != null && (spotifyConnected || musicSource == "spotify")) {
+                            Row(
+                                modifier = Modifier
+                                    .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                listOf("ytm" to "YouTube Music", "spotify" to "Spotify · Exp").forEach { (id, label) ->
+                                    val active = musicSource == id
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (active) {
+                                            if (id == "spotify") Color(0xFF1DB954) else MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+                                        },
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable { onSelectMusicSource(id) },
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (active) {
+                                                if (id == "spotify") Color.Black else MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         // Horizontal Mood Chips
                         if (onMoodClick != null) {
                             Row(
@@ -238,7 +310,7 @@ fun NocturneMusicHomeScreen(
                 }
 
             if (!signedIn && onSignIn != null) {
-                item(key = "nocturne-signin") {
+                item(key = "nocturne-signin", contentType = "signin") {
                     SignInBanner(
                         onSignIn = onSignIn,
                         modifier = Modifier.padding(bottom = 12.dp),
@@ -257,29 +329,8 @@ fun NocturneMusicHomeScreen(
                     )
                 }
                 is UiState.Success -> {
-                    val allShelves = state.data
-                    val activeEntry = NocturneMoodChips.firstOrNull { it.label == selectedChip }
-                    val shelves = if (selectedChip == "All" || activeEntry?.mood == null) {
-                        allShelves
-                    } else {
-                        val needle = selectedChip.lowercase()
-                        val filtered = allShelves.mapNotNull { shelf ->
-                            val titleMatches = shelf.title.lowercase().contains(needle)
-                            val matchingItems = if (titleMatches) {
-                                shelf.items
-                            } else {
-                                shelf.items.filter { item ->
-                                    item.title.lowercase().contains(needle) ||
-                                        item.subtitle.lowercase().contains(needle)
-                                }
-                            }
-                            if (matchingItems.isNotEmpty()) shelf.copy(items = matchingItems) else null
-                        }
-                        filtered.ifEmpty { allShelves }
-                    }
-
                     if (selectedChip != "All" && activeEntry?.mood != null && onMoodClick != null) {
-                        item(key = "nocturne-mood-banner-$selectedChip") {
+                        item(key = "nocturne-mood-banner-$selectedChip", contentType = "mood-banner") {
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
@@ -317,17 +368,9 @@ fun NocturneMusicHomeScreen(
                         }
                     }
 
-                    // Prefer personalized / listening-history shelves for the featured carousel.
-                    val historyKeywords = listOf("quick", "listen again", "forgotten", "for you", "mixed", "favorite", "recommended")
-                    val quickPicksIdx = shelves.indexOfFirst { shelf ->
-                        historyKeywords.any { kw -> shelf.title.contains(kw, ignoreCase = true) }
-                    }.takeIf { it >= 0 }
-                        ?: shelves.indexOfFirst { it.layout == ShelfLayout.LIST }.takeIf { it >= 0 }
-                        ?: 0
-
                     val shortcutItems = shelves.firstOrNull()?.items?.take(6).orEmpty()
                     if (shortcutItems.size >= 2) {
-                        item(key = "nocturne-shortcuts") {
+                        item(key = "nocturne-shortcuts", contentType = "shortcuts") {
                             NocturneShortcutsGrid(
                                 items = shortcutItems,
                                 shelfTitle = shelves.first().title,
@@ -340,7 +383,7 @@ fun NocturneMusicHomeScreen(
 
                     val heroShelf = shelves.getOrNull(quickPicksIdx)
                     if (heroShelf != null && heroShelf.items.isNotEmpty()) {
-                        item(key = "nocturne-hero-carousel") {
+                        item(key = "nocturne-hero-carousel", contentType = "hero-carousel") {
                             NocturneHeroCarousel(
                                 shelf = heroShelf,
                                 onItemClick = { item -> onItemClick(item, heroShelf.title) },
@@ -351,7 +394,8 @@ fun NocturneMusicHomeScreen(
 
                     shelves.forEachIndexed { index, shelf ->
                         if (index == quickPicksIdx) return@forEachIndexed
-                        item(key = "nocturne-shelf-${shelf.title}-$index") {
+                        val shelfType = if (shelf.layout == ShelfLayout.LIST) "list-shelf" else "card-shelf"
+                        item(key = "nocturne-shelf-${shelf.title}-$index", contentType = shelfType) {
                             val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
                             if (shelf.layout == ShelfLayout.LIST) {
                                 NocturneListShelf(

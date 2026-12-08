@@ -41,8 +41,8 @@ buildscript {
  * No "v" in the name — the in-app updater reads it as a number; the "v" is the
  * release tag's alone.
  */
-extra["nocturneVersionCode"] = 52
-extra["nocturneVersionName"] = "0.5.2"
+extra["nocturneVersionCode"] = 53
+extra["nocturneVersionName"] = "0.5.3"
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",

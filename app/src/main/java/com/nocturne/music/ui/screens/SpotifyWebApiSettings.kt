@@ -52,6 +52,7 @@ internal fun SpotifyWebApiGroup() {
     val soloistKey by AppSettings.soloistApiKey.collectAsStateWithLifecycle()
     val soloistBuildTs by AppSettings.soloistBuildTimestampMs.collectAsStateWithLifecycle()
     val spotifyEngine by AppSettings.spotifyPlaybackEngine.collectAsStateWithLifecycle()
+    val musicSource by AppSettings.musicSource.collectAsStateWithLifecycle()
     var showClientIdDialog by remember { mutableStateOf(false) }
     var showSoloistKeyDialog by remember { mutableStateOf(false) }
 
@@ -87,11 +88,31 @@ internal fun SpotifyWebApiGroup() {
                 { SquareSpotifyEngine.signIn(context) }
             },
         )
-        if (nativeState is SquareSpotifyState.Connected) {
+        val hasSavedSpotify = nativeState is SquareSpotifyState.Connected || SquareSpotifyEngine.hasSavedCredentials(context)
+        if (hasSavedSpotify) {
+            RowDivider()
+            SettingsRow(
+                iconPainter = painterResource(Res.drawable.spotify_logo),
+                title = "Active Music Source · Experimental",
+                subtitle = if (musicSource == "spotify") {
+                    "Spotify · Experimental (Native librespot · tap to switch to YouTube Music)"
+                } else {
+                    "YouTube Music (tap to switch to Spotify Mode · Experimental)"
+                },
+                onClick = {
+                    val next = if (musicSource == "spotify") "ytm" else "spotify"
+                    AppSettings.setMusicSource(next)
+                },
+            )
             RowDivider()
             DestructiveRow(
                 label = "Disconnect Spotify Engine",
-                onClick = SquareSpotifyEngine::signOut,
+                onClick = {
+                    if (AppSettings.musicSource.value == "spotify") {
+                        AppSettings.setMusicSource("ytm")
+                    }
+                    SquareSpotifyEngine.signOut()
+                },
             )
         }
     }

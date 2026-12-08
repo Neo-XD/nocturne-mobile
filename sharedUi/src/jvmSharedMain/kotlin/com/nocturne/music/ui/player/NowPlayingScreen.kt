@@ -772,6 +772,8 @@ fun NowPlayingScreen(
     audioVersionSwitching: Boolean,
     /** The player has just swapped this item to a higher-quality source. */
     qualityUpgraded: Boolean,
+    onUpgradeQuality: (() -> Unit)? = null,
+    upgradeQualityInProgress: Boolean = false,
     queue: List<Song>,
     queueIndex: Int,
     hasPrevious: Boolean,
@@ -2017,6 +2019,8 @@ fun NowPlayingScreen(
                             PlaybackQualityLabel(
                                 song = song,
                                 isLoading = isLoading,
+                                onUpgradeQuality = onUpgradeQuality,
+                                upgradeQualityInProgress = upgradeQualityInProgress,
                                 modifier = Modifier
                                     .align(Alignment.Center)
                                     .padding(horizontal = 8.dp),
@@ -2319,6 +2323,8 @@ fun NowPlayingScreen(
                                     PlaybackQualityLabel(
                                         song = song,
                                         isLoading = isLoading,
+                                        onUpgradeQuality = onUpgradeQuality,
+                                        upgradeQualityInProgress = upgradeQualityInProgress,
                                         modifier = Modifier
                                             .align(Alignment.Center)
                                             .padding(horizontal = 8.dp),
@@ -4195,6 +4201,8 @@ fun NowPlayingScreen(
                                 onOpenAlbum = onOpenAlbum,
                                 onOpenArtist = onOpenArtist,
                                 onOpenAudioPipeline = { showAudioPipeline = true },
+                                onUpgradeQuality = onUpgradeQuality,
+                                upgradeQualityInProgress = upgradeQualityInProgress,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(top = HEADER_HEIGHT)
@@ -4335,6 +4343,8 @@ fun NowPlayingScreen(
                             PlaybackQualityLabel(
                                 song = song,
                                 isLoading = isLoading,
+                                onUpgradeQuality = onUpgradeQuality,
+                                upgradeQualityInProgress = upgradeQualityInProgress,
                                 modifier = Modifier
                                     .align(Alignment.Center)
                                     .padding(horizontal = 8.dp),

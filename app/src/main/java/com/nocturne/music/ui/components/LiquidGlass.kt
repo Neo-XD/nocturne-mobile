@@ -36,6 +36,8 @@ import com.nocturne.music.ui.components.backdrop.highlight.Highlight
 import com.nocturne.music.ui.components.backdrop.highlight.HighlightElement
 import com.nocturne.music.ui.components.backdrop.internal.ShapeProvider
 import com.nocturne.music.ui.components.backdrop.shadow.Shadow
+import com.nocturne.music.ui.squareglass.liquidGlass as squareLiquidGlass
+import com.nocturne.music.ui.squareglass.rememberSquareGlassConfig
 import androidx.compose.ui.unit.dp
 
 /** Whether the liquid glass nav bar is turned on — see [AppSettings.liquidGlass]. */
@@ -223,13 +225,21 @@ fun Modifier.liquidGlass(
         return background(MaterialTheme.colorScheme.surface, shape)
             .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
     }
+    val glassConfig = rememberSquareGlassConfig()
+    val exportedBackdrop = LocalGlassExport.current
+    if (exportedBackdrop == null && surfaceTint == null) {
+        return squareLiquidGlass(
+            config = glassConfig,
+            shape = shape,
+            backdropScale = 0.5f,
+        )
+    }
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val customBlurDp by AppSettings.glassBlurRadius.collectAsStateWithLifecycle()
     val customOpacity by AppSettings.glassSurfaceOpacity.collectAsStateWithLifecycle()
     val customRefraction by AppSettings.glassRefraction.collectAsStateWithLifecycle()
     val customChroma by AppSettings.glassChromaticAberration.collectAsStateWithLifecycle()
     val backdrop = LocalAppBackdrop.current
-    val exportedBackdrop = LocalGlassExport.current
     val density = LocalDensity.current
     val resolutionScale = if (glassPerformance) FROST_RESOLUTION_SCALE else GLASS_RESOLUTION_SCALE
     val blurRadiusDp = if (glassPerformance) FROST_BLUR_RADIUS_DP else customBlurDp

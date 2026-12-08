@@ -158,6 +158,83 @@ object Downloads {
         _collections.value = runCatching {
             json.decodeFromString(collectionSerializer, prefs.getString(KEY_SAVED_COLLECTIONS, null) ?: "{}")
         }.getOrDefault(emptyMap())
+        reconcileWithPublicFolder(context)
+    }
+
+    /** Re-adopts audio files already in Music/Nocturne so downloads survive reinstalls or cleared prefs. */
+    private fun reconcileWithPublicFolder(context: Context) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return
+        runCatching {
+            val existingUris = _saved.value.values.toHashSet()
+            val addedSaved = LinkedHashMap<String, String>()
+            val addedMeta = LinkedHashMap<String, SavedSongMetadata>()
+            val projection = arrayOf(
+                android.provider.MediaStore.Audio.Media._ID,
+                android.provider.MediaStore.Audio.Media.TITLE,
+                android.provider.MediaStore.Audio.Media.ARTIST,
+                android.provider.MediaStore.Audio.Media.ALBUM,
+                android.provider.MediaStore.Audio.Media.DURATION,
+                android.provider.MediaStore.Audio.Media.DISPLAY_NAME,
+            )
+            val selection = "${android.provider.MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
+            val args = arrayOf("%${android.os.Environment.DIRECTORY_MUSIC}/${DownloadStore.FOLDER}%")
+            context.contentResolver.query(
+                android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                selection,
+                args,
+                null,
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(android.provider.MediaStore.Audio.Media._ID)
+                val titleCol = cursor.getColumnIndex(android.provider.MediaStore.Audio.Media.TITLE)
+                val artistCol = cursor.getColumnIndex(android.provider.MediaStore.Audio.Media.ARTIST)
+                val albumCol = cursor.getColumnIndex(android.provider.MediaStore.Audio.Media.ALBUM)
+                val durCol = cursor.getColumnIndex(android.provider.MediaStore.Audio.Media.DURATION)
+                val nameCol = cursor.getColumnIndex(android.provider.MediaStore.Audio.Media.DISPLAY_NAME)
+                while (cursor.moveToNext()) {
+                    val rowId = cursor.getLong(idCol)
+                    val uriStr = android.content.ContentUris.withAppendedId(
+                        android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                        rowId,
+                    ).toString()
+                    if (uriStr in existingUris) continue
+                    val displayName = if (nameCol >= 0) cursor.getString(nameCol).orEmpty() else ""
+                    val title = (if (titleCol >= 0) cursor.getString(titleCol) else null)
+                        ?.takeIf { it.isNotBlank() && it != "<unknown>" }
+                        ?: displayName.substringBeforeLast('.').ifBlank { "Track $rowId" }
+                    val artist = (if (artistCol >= 0) cursor.getString(artistCol) else null)
+                        ?.takeIf { it.isNotBlank() && it != "<unknown>" }
+                        ?: "Unknown artist"
+                    val album = (if (albumCol >= 0) cursor.getString(albumCol) else null)
+                        ?.takeIf { it.isNotBlank() && it != "<unknown>" }
+                    val durMs = if (durCol >= 0) cursor.getLong(durCol) else 0L
+                    val durText = if (durMs > 0L) {
+                        val s = durMs / 1000L
+                        String.format(Locale.US, "%d:%02d", s / 60L, s % 60L)
+                    } else null
+                    val key = "local_dl:$rowId"
+                    addedSaved[key] = uriStr
+                    addedMeta[key] = SavedSongMetadata(
+                        videoId = key,
+                        title = title,
+                        artist = artist,
+                        albumName = album,
+                        durationText = durText,
+                        uri = uriStr,
+                    )
+                }
+            }
+            if (addedSaved.isNotEmpty()) {
+                val mergedSaved = _saved.value + addedSaved
+                val mergedMeta = _savedMetadata.value + addedMeta
+                _saved.value = mergedSaved
+                _savedMetadata.value = mergedMeta
+                prefs.edit()
+                    .putString(KEY_SAVED, json.encodeToString(serializer, mergedSaved))
+                    .putString(KEY_SAVED_METADATA, json.encodeToString(metadataSerializer, mergedMeta))
+                    .apply()
+            }
+        }
     }
 
     // ---- Asking -------------------------------------------------------------

@@ -791,6 +791,10 @@ object AppSettings {
     val soloistBuildTimestampMs = MutableStateFlow(0L)
     /** "hybrid" | "soloist" | "librespot" */
     val spotifyPlaybackEngine = MutableStateFlow("hybrid")
+    /** "ytm" | "spotify" */
+    val musicSource = MutableStateFlow("ytm")
+    val classicSkipIcons = MutableStateFlow(false)
+    val unifiedNavBar = MutableStateFlow(false)
     val lastfmSessionKey = MutableStateFlow("")
     val lastfmApiKey = MutableStateFlow("")
     val lastfmSecret = MutableStateFlow("")
@@ -1161,6 +1165,9 @@ object AppSettings {
         soloistApiKey.value = prefs.getString(KEY_SOLOIST_API_KEY, "").orEmpty()
         soloistBuildTimestampMs.value = prefs.getLong(KEY_SOLOIST_BUILD_TS_MS, 0L)
         spotifyPlaybackEngine.value = prefs.getString(KEY_SPOTIFY_PLAYBACK_ENGINE, "hybrid").orEmpty().ifBlank { "hybrid" }
+        musicSource.value = prefs.getString(KEY_MUSIC_SOURCE, "ytm").orEmpty().ifBlank { "ytm" }
+        classicSkipIcons.value = prefs.getBoolean(KEY_CLASSIC_SKIP_ICONS, false)
+        unifiedNavBar.value = prefs.getBoolean(KEY_UNIFIED_NAV_BAR, false)
         lastfmSessionKey.value = prefs.getString(KEY_LASTFM_SESSION_KEY, "").orEmpty()
         lastfmApiKey.value = prefs.getString(KEY_LASTFM_API_KEY, "").orEmpty().ifBlank { BuildConfig.LASTFM_API_KEY }
         lastfmSecret.value = prefs.getString(KEY_LASTFM_SECRET, "").orEmpty().ifBlank { BuildConfig.LASTFM_SECRET }
@@ -1948,6 +1955,22 @@ object AppSettings {
         prefs.edit().putString(KEY_SPOTIFY_PLAYBACK_ENGINE, normalized).apply()
     }
 
+    fun setMusicSource(value: String) {
+        val normalized = if (value == "spotify") "spotify" else "ytm"
+        musicSource.value = normalized
+        prefs.edit().putString(KEY_MUSIC_SOURCE, normalized).apply()
+    }
+
+    fun setClassicSkipIcons(enabled: Boolean) {
+        classicSkipIcons.value = enabled
+        prefs.edit().putBoolean(KEY_CLASSIC_SKIP_ICONS, enabled).apply()
+    }
+
+    fun setUnifiedNavBar(enabled: Boolean) {
+        unifiedNavBar.value = enabled
+        prefs.edit().putBoolean(KEY_UNIFIED_NAV_BAR, enabled).apply()
+    }
+
     fun setLastfmSessionKey(value: String) {
         lastfmSessionKey.value = value
         prefs.edit().putString(KEY_LASTFM_SESSION_KEY, value).apply()
@@ -2592,6 +2615,9 @@ object AppSettings {
     private const val KEY_SOLOIST_API_KEY = "soloist_api_key"
     private const val KEY_SOLOIST_BUILD_TS_MS = "soloist_build_ts_ms"
     private const val KEY_SPOTIFY_PLAYBACK_ENGINE = "spotify_playback_engine"
+    private const val KEY_MUSIC_SOURCE = "music_source"
+    private const val KEY_CLASSIC_SKIP_ICONS = "classic_skip_icons"
+    private const val KEY_UNIFIED_NAV_BAR = "unified_nav_bar"
     private const val KEY_LASTFM_SESSION_KEY = "lastfm_session_key"
     private const val KEY_LASTFM_API_KEY = "lastfm_api_key"
     private const val KEY_LASTFM_SECRET = "lastfm_secret"

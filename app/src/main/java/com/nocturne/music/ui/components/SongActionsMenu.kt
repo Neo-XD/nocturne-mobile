@@ -371,6 +371,37 @@ fun SongActionsMenu(
                 description = song.artist.takeIf { it.isNotBlank() },
             ) { onOpenArtist(id) }
         }
+        if (song.artist.isNotBlank()) {
+            val blockedList by com.nocturne.music.data.settings.BlockedArtists.artists.collectAsStateWithLifecycle()
+            val primaryArtist = remember(song) {
+                song.artists.firstOrNull()?.name?.takeIf { it.isNotBlank() }
+                    ?: song.artist.substringBefore(",").substringBefore("&").trim()
+            }
+            val primaryArtistId = song.artistId ?: song.artists.firstOrNull()?.browseId
+            val isArtistBlocked = remember(blockedList, primaryArtist, primaryArtistId) {
+                blockedList.any {
+                    (primaryArtistId != null && it.id == primaryArtistId) ||
+                        it.name.equals(primaryArtist, ignoreCase = true)
+                }
+            }
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            ActionRow(
+                icon = SfIcons.Close,
+                label = if (isArtistBlocked) "Unblock artist" else "Block artist",
+                accent = palette.accent,
+                description = primaryArtist,
+            ) {
+                if (isArtistBlocked) {
+                    com.nocturne.music.data.settings.BlockedArtists.unblock(
+                        com.nocturne.music.data.settings.BlockedArtist(id = primaryArtistId, name = primaryArtist),
+                    )
+                    android.widget.Toast.makeText(ctx, "Unblocked $primaryArtist", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    com.nocturne.music.data.settings.BlockedArtists.block(primaryArtistId, primaryArtist)
+                    android.widget.Toast.makeText(ctx, "Blocked $primaryArtist", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
         ActionRow(SfIcons.Info, stringResource(R.string.song_info), accent = palette.accent) {
             showingSongInfo = true
         }

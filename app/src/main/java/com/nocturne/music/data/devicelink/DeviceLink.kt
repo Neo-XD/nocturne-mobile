@@ -134,9 +134,29 @@ object DeviceLink {
         authStore = store
         ensureDeviceId()
         watchNetwork(context.applicationContext)
+        if (com.nocturne.music.data.settings.AppSettings.musicSource.value == "spotify") return
         val secret = store.deviceLinkSecret?.takeIf { it.isNotBlank() } ?: return
         val server = store.deviceLinkServer.orEmpty()
         session.open(server = server, secret = secret, deviceId = deviceId, name = deviceName)
+    }
+
+    /** Closes the Play Anywhere relay socket while in Spotify mode without erasing pairing secrets. */
+    fun suspendForSpotifyMode() {
+        session.close()
+    }
+
+    /** Re-opens the Play Anywhere relay socket when returning to YouTube Music mode. */
+    fun resumeForYtmMode() {
+        val store = authStore ?: return
+        val secret = store.deviceLinkSecret?.takeIf { it.isNotBlank() } ?: return
+        if (session.state.value.connection == LinkConnection.OFF) {
+            session.open(
+                server = store.deviceLinkServer.orEmpty(),
+                secret = secret,
+                deviceId = deviceId,
+                name = deviceName,
+            )
+        }
     }
 
     fun setAppVisible(visible: Boolean) {

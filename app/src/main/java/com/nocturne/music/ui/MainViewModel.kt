@@ -127,7 +127,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
 
     private val _home = MutableStateFlow<UiState<List<HomeShelf>>>(UiState.Loading)
-    val home: StateFlow<UiState<List<HomeShelf>>> = _home.asStateFlow()
+    val home: StateFlow<UiState<List<HomeShelf>>> =
+        combine(_home, com.nocturne.music.data.settings.BlockedArtists.artists) { state, blocked ->
+            if (state !is UiState.Success || blocked.isEmpty()) {
+                state
+            } else {
+                UiState.Success(
+                    state.data.mapNotNull { shelf ->
+                        val kept = shelf.items.filterNot {
+                            com.nocturne.music.data.settings.BlockedArtists.isBlocked(it)
+                        }
+                        if (kept.isNotEmpty()) shelf.copy(items = kept) else null
+                    },
+                )
+            }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, UiState.Loading)
 
     /**
      * Token for the next page of Home shelves; null once there's nothing
@@ -1460,6 +1474,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         startSuggestPipeline()
         startTypeaheadMediaPipeline()
         loadHome()
+        viewModelScope.launch {
+            var lastSource = AppSettings.musicSource.value
+            AppSettings.musicSource.collect { source ->
+                if (source != lastSource) {
+                    lastSource = source
+                    searchCache.evictAll()
+                    _results.value = null
+                    loadHome()
+                }
+            }
+        }
         // Explore waits for its tab (see [onExploreShown]): its category list
         // and the dozen-odd artwork browses after it went out at launch with
         // Home's own requests, to the same host, for a page not yet opened.
@@ -1616,6 +1641,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun loadExplore() {
+        if (AppSettings.musicSource.value == "spotify") {
+            _explore.value = UiState.Success(emptyList())
+            return
+        }
         exploreRequested = true
         _explore.value = UiState.Loading
         viewModelScope.launch { fetchExplore() }
@@ -1699,6 +1728,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         navigator.onDetailStackShrunk(0)
     }
 
+    val musicSource: StateFlow<String> = AppSettings.musicSource
+
+    fun setMusicSource(source: String) {
+        val normalized = if (source == "spotify") "spotify" else "ytm"
+        if (AppSettings.musicSource.value == normalized) return
+        AppSettings.setMusicSource(normalized)
+    }
+
     fun loadHome() {
         val identity = listenerKey()
         val generation = homeLoadGeneration.incrementAndGet()
@@ -1706,6 +1743,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         homeContinuation = null
         homeSeenTitles.clear()
         _homeLoadingMore.value = false
+        if (AppSettings.musicSource.value == "spotify") {
+            _homeRecentlyPlayedLoading.value = false
+            _homePendingShelves.value = 0
+            viewModelScope.launch {
+                com.nocturne.music.spotifynative.SquareSpotifyCatalog.home()
+                    .onSuccess { shelves ->
+                        if (isCurrentHomeLoad(identity, generation)) {
+                            _home.value = UiState.Success(shelves)
+                        }
+                    }
+                    .onFailure { failure ->
+                        if (isCurrentHomeLoad(identity, generation)) {
+                            _home.value = UiState.Error(failure.message ?: text(R.string.failed))
+                        }
+                    }
+            }
+            return
+        }
         _homeRecentlyPlayedLoading.value = _signedIn.value
         // The core feed plus one browse per supplement. Recently played is left
         // out: it has its own skeleton at the head of the page rather than the
@@ -1767,6 +1822,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun loadTopPicks(identity: String?, rebuild: Boolean) {
         topPicksJob?.cancel()
+        if (AppSettings.musicSource.value == "spotify") return
         val file = File(getApplication<Application>().filesDir, TOP_PICKS_FILE)
         val slot = topPicksSlot()
         topPicksJob = viewModelScope.launch {
@@ -1922,6 +1978,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun loadLibrary() {
+        if (AppSettings.musicSource.value == "spotify") return
         if (!_signedIn.value) return
         val identity = listenerKey()
         _library.value = UiState.Loading
@@ -2136,7 +2193,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         searchSubmitted = false
         // The Library source answers from the device on every keystroke (see
         // [libraryResults]); YouTube's completions have nothing to add to it.
-        if (_searchSource.value != SearchSource.YOUTUBE) return
+        if (_searchSource.value != SearchSource.YOUTUBE || AppSettings.musicSource.value == "spotify") return
         // While typing, surface text completions — the pipeline already feeds
         // them through [suggestRequests] and publishes results via typeahead.
         suggestRequests.tryEmit(newValue)
@@ -2337,6 +2394,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // see [SourceResolver.substituteForYouTube] — which upgrades
                 // the ones it holds without any of them having to be a
                 // separate row to pick between.
+                if (AppSettings.musicSource.value == "spotify") {
+                    val result = com.nocturne.music.spotifynative.SquareSpotifyCatalog.search(
+                        request.query,
+                        request.filter,
+                    )
+                    if (request.requestId != newestRequestId.get()) return@collectLatest
+                    _results.value = result.fold(
+                        onSuccess = { rows ->
+                            searchCache.put(key, SearchCacheEntry(rows, null))
+                            UiState.Success(rows)
+                        },
+                        onFailure = { failure -> UiState.Error(failure.message ?: text(R.string.failed)) },
+                    )
+                    return@collectLatest
+                }
+
                 val result = YtMusicRepository.searchPage(request.query, request.filter, request.anonymous)
                 // A search that has been superseded shouldn't land on screen,
                 // whether it succeeded or failed.
@@ -2713,6 +2786,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 it.browseId == browseId && it.songs is UiState.Loading
             } == true
         ) return
+        if (com.nocturne.music.spotifynative.SquareSpotifyCatalog.isSpotifyBrowseId(browseId)) {
+            openNativeSpotifyContext(browseId, title, subtitle, thumbnailUrl, type)
+            return
+        }
         if (browseId.startsWith(SPOTIFY_PAGE_PREFIX)) {
             openSpotifyPage(browseId, title, subtitle, thumbnailUrl)
             return
@@ -2889,6 +2966,50 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * then arrive in order and swap the rows in place, so the page is usable
      * before the last song has been found.
      */
+    private fun openNativeSpotifyContext(
+        browseId: String,
+        title: String,
+        subtitle: String,
+        thumbnailUrl: String?,
+        type: BrowseType,
+    ) {
+        val uri = com.nocturne.music.spotifynative.SquareSpotifyCatalog.unwrapContextUri(browseId)
+        val resolvedType = when {
+            uri.startsWith("spotify:album:") -> BrowseType.ALBUM
+            uri.startsWith("spotify:artist:") -> BrowseType.ARTIST
+            uri.startsWith("spotify:playlist:") || uri.contains(":collection") -> BrowseType.PLAYLIST
+            else -> type
+        }
+        _detailStack.value += DetailPage(
+            browseId = browseId,
+            title = title,
+            subtitle = subtitle,
+            thumbnailUrl = thumbnailUrl,
+            songs = UiState.Loading,
+            type = resolvedType,
+        )
+        viewModelScope.launch {
+            com.nocturne.music.spotifynative.SquareSpotifyCatalog.resolveContext(uri)
+                .onSuccess { songs ->
+                    val state = if (songs.isEmpty()) {
+                        UiState.Error(text(R.string.spotify_empty_tracks))
+                    } else {
+                        UiState.Success(songs)
+                    }
+                    _detailStack.value = _detailStack.value.map {
+                        if (it.browseId == browseId) it.copy(songs = state) else it
+                    }
+                }
+                .onFailure { err ->
+                    _detailStack.value = _detailStack.value.map {
+                        if (it.browseId == browseId) {
+                            it.copy(songs = UiState.Error(err.message ?: text(R.string.failed)))
+                        } else it
+                    }
+                }
+        }
+    }
+
     private fun openSpotifyPage(browseId: String, title: String, subtitle: String, thumbnailUrl: String?) {
         _detailStack.value += DetailPage(
             browseId = browseId,
@@ -2924,6 +3045,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (tracks.isEmpty()) {
                 setSongs(UiState.Error(text(R.string.spotify_empty_tracks)))
+                return@launch
+            }
+            if (AppSettings.musicSource.value == "spotify" && com.nocturne.music.spotifynative.SquareSpotifyEngine.isConnected) {
+                setSongs(
+                    UiState.Success(
+                        tracks.map { t ->
+                            Song(
+                                videoId = "spotify:track:${t.id}",
+                                title = t.title,
+                                artist = t.artist,
+                                thumbnailUrl = t.imageUrl,
+                                durationText = if (t.durationMs > 0) {
+                                    val s = t.durationMs / 1000
+                                    "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
+                                } else null,
+                                albumName = t.album,
+                                sourceQuality = "HIGH",
+                            )
+                        },
+                    ),
+                )
                 return@launch
             }
             val gate = Semaphore(SPOTIFY_MATCH_PARALLELISM)

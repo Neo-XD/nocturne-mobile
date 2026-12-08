@@ -273,6 +273,8 @@ fun SettingsScreen(
     val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
     val playerStyle by AppSettings.playerStyle.collectAsStateWithLifecycle()
     val transparentPlayerButtons by AppSettings.transparentPlayerButtons.collectAsStateWithLifecycle()
+    val classicSkipIcons by AppSettings.classicSkipIcons.collectAsStateWithLifecycle()
+    val unifiedNavBar by AppSettings.unifiedNavBar.collectAsStateWithLifecycle()
     val appBackdrop by AppSettings.appBackdrop.collectAsStateWithLifecycle()
     val appBackdropBlur by AppSettings.appBackdropBlur.collectAsStateWithLifecycle()
     val appBackdropDim by AppSettings.appBackdropDim.collectAsStateWithLifecycle()
@@ -1216,6 +1218,34 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setTransparentPlayerButtons(!transparentPlayerButtons) },
+                )
+            }
+            row("Classic skip icons", "player", "skip", "next", "previous", "icons", "controls") {
+                SettingsRow(
+                    icon = SfIcons.PlayCircle,
+                    title = "Classic skip icons",
+                    subtitle = "Use classic triangle-and-bar previous/next icons in the player",
+                    trailing = {
+                        IosSwitch(
+                            checked = classicSkipIcons,
+                            onCheckedChange = AppSettings::setClassicSkipIcons,
+                        )
+                    },
+                    onClick = { AppSettings.setClassicSkipIcons(!classicSkipIcons) },
+                )
+            }
+            row("Unified bottom nav bar", "navbar", "navigation", "plus", "undivided", "tabs") {
+                SettingsRow(
+                    icon = SfIcons.Appearance,
+                    title = "Unified bottom nav bar",
+                    subtitle = "Remove the center + button and join all tabs into one undivided bar",
+                    trailing = {
+                        IosSwitch(
+                            checked = unifiedNavBar,
+                            onCheckedChange = AppSettings::setUnifiedNavBar,
+                        )
+                    },
+                    onClick = { AppSettings.setUnifiedNavBar(!unifiedNavBar) },
                 )
             }
         }

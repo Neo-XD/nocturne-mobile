@@ -57,6 +57,8 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -547,12 +549,21 @@ internal fun SquareTransportRow(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                SquareDrawableIcon(
-                    icon = Res.drawable.ic_player_previous,
-                    contentDescription = stringResource(Res.string.widget_previous),
-                    size = 24.dp,
-                    alpha = if (previousEnabled) 1f else 0.35f,
-                )
+                if (LocalClassicSkipIcons.current) {
+                    Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Rounded.SkipPrevious,
+                        contentDescription = stringResource(Res.string.widget_previous),
+                        tint = Color.White.copy(alpha = if (previousEnabled) 1f else 0.35f),
+                        modifier = Modifier.size(26.dp),
+                    )
+                } else {
+                    SquareDrawableIcon(
+                        icon = Res.drawable.ic_player_previous,
+                        contentDescription = stringResource(Res.string.widget_previous),
+                        size = 24.dp,
+                        alpha = if (previousEnabled) 1f else 0.35f,
+                    )
+                }
             }
 
             val playIconScale = 1f + ((playR - restPlayR) / restPlayR) * 0.22f
@@ -608,12 +619,21 @@ internal fun SquareTransportRow(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                SquareDrawableIcon(
-                    icon = Res.drawable.ic_player_next,
-                    contentDescription = stringResource(Res.string.widget_next),
-                    size = 24.dp,
-                    alpha = if (nextEnabled) 1f else 0.35f,
-                )
+                if (LocalClassicSkipIcons.current) {
+                    Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Rounded.SkipNext,
+                        contentDescription = stringResource(Res.string.widget_next),
+                        tint = Color.White.copy(alpha = if (nextEnabled) 1f else 0.35f),
+                        modifier = Modifier.size(26.dp),
+                    )
+                } else {
+                    SquareDrawableIcon(
+                        icon = Res.drawable.ic_player_next,
+                        contentDescription = stringResource(Res.string.widget_next),
+                        size = 24.dp,
+                        alpha = if (nextEnabled) 1f else 0.35f,
+                    )
+                }
             }
         }
 
@@ -1250,6 +1270,8 @@ internal fun SquareTrackInfoPanel(
     onOpenArtist: (String?, String) -> Unit,
     onOpenAudioPipeline: () -> Unit,
     modifier: Modifier = Modifier,
+    onUpgradeQuality: (() -> Unit)? = null,
+    upgradeQualityInProgress: Boolean = false,
 ) {
     val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
     Column(
@@ -1324,6 +1346,26 @@ internal fun SquareTrackInfoPanel(
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White.copy(alpha = 0.65f),
                     )
+                }
+                if (onUpgradeQuality != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White.copy(alpha = if (upgradeQualityInProgress) 0.12f else 0.22f))
+                            .border(0.75.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
+                            .clickable { if (!upgradeQualityInProgress) onUpgradeQuality() }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (upgradeQualityInProgress) "Upgrading quality…" else "Upgrade Quality",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White.copy(alpha = if (upgradeQualityInProgress) 0.7f else 1f),
+                        )
+                    }
                 }
             }
         }

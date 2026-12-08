@@ -64,6 +64,11 @@ import kotlinx.coroutines.launch
 fun DeviceLinkScreen(
     contentPadding: PaddingValues = PaddingValues(),
 ) {
+    val musicSource by com.nocturne.music.data.settings.AppSettings.musicSource.collectAsStateWithLifecycle()
+    if (musicSource == "spotify") {
+        SpotifyConnectDevicesScreen(contentPadding = contentPadding)
+        return
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by DeviceLink.state.collectAsStateWithLifecycle()
@@ -401,5 +406,167 @@ fun DeviceLinkScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun SpotifyConnectDevicesScreen(
+    contentPadding: PaddingValues,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val engineState by com.nocturne.music.spotifynative.SquareSpotifyEngine.state.collectAsStateWithLifecycle()
+    val devices by com.nocturne.music.spotifynative.SquareSpotifyEngine.devices.collectAsStateWithLifecycle()
+    val connected = engineState is com.nocturne.music.spotifynative.SquareSpotifyState.Connected
+
+    LaunchedEffect(connected) {
+        if (connected) com.nocturne.music.spotifynative.SquareSpotifyEngine.refreshDevices()
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = contentPadding.calculateTopPadding() + 12.dp,
+            bottom = contentPadding.calculateBottomPadding() + 24.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Spotify Connect · Experimental",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "Play Anywhere is paused while in Spotify mode. Transfer playback across your Spotify Connect devices.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (!connected) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    tonalElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        val statusLabel = when (val s = engineState) {
+                            com.nocturne.music.spotifynative.SquareSpotifyState.Authorizing -> "Waiting for Spotify sign-in in browser..."
+                            com.nocturne.music.spotifynative.SquareSpotifyState.Connecting -> "Connecting to Spotify..."
+                            is com.nocturne.music.spotifynative.SquareSpotifyState.Failed -> "Connection failed: ${s.message}"
+                            else -> "Not connected to Spotify"
+                        }
+                        Text(text = statusLabel, style = MaterialTheme.typography.bodyMedium)
+                        Button(
+                            onClick = { com.nocturne.music.spotifynative.SquareSpotifyEngine.signIn(context) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Sign in to Spotify")
+                        }
+                    }
+                }
+            }
+        } else {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = {
+                            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching { com.nocturne.music.spotifynative.NativeBridge.takeOver() }
+                                com.nocturne.music.spotifynative.SquareSpotifyEngine.refreshDevices()
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Play on This Phone")
+                    }
+                    OutlinedButton(
+                        onClick = { com.nocturne.music.spotifynative.SquareSpotifyEngine.refreshDevices() },
+                    ) {
+                        Text("Refresh")
+                    }
+                }
+            }
+
+            if (devices.isEmpty()) {
+                item {
+                    Text(
+                        text = "No Spotify Connect devices found yet. Tap Refresh or open Spotify on another device.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                items(devices.size) { index ->
+                    val dev = devices[index]
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        tonalElevation = if (dev.isActive) 4.dp else 1.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Devices,
+                                    contentDescription = null,
+                                    tint = if (dev.isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Column {
+                                    Text(
+                                        text = dev.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = if (dev.isActive) FontWeight.Bold else FontWeight.Medium,
+                                    )
+                                    Text(
+                                        text = if (dev.isActive) "${dev.type} · Active" else dev.type,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            if (!dev.isActive) {
+                                TextButton(
+                                    onClick = {
+                                        scope.launch {
+                                            val ok = com.nocturne.music.spotifynative.SquareSpotifyEngine.transferToDevice(dev.id)
+                                            if (ok) {
+                                                com.nocturne.music.spotifynative.SquareSpotifyEngine.refreshDevices()
+                                                Toast.makeText(context, "Transferred to ${dev.name}", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    },
+                                ) {
+                                    Text("Transfer")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

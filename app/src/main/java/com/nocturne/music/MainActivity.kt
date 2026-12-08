@@ -469,6 +469,7 @@ class MainActivity : AppCompatActivity() {
                         LocalAppBackdrop provides appBackdrop,
                         com.nocturne.music.ui.squareglass.LocalAppBackdrop provides squareBackdrop,
                         com.nocturne.music.ui.squareglass.LocalLightTheme provides !darkTheme,
+                        com.nocturne.music.ui.player.LocalClassicSkipIcons provides AppSettings.classicSkipIcons.collectAsStateWithLifecycle().value,
                     ) {
                         BitChordApp(
                             darkTheme = darkTheme,
@@ -2520,6 +2521,7 @@ private fun BitChordApp(
     }
     val detailPalette = rememberArtworkPalette(
         imageUrl = detailApple?.heroUrl ?: topDetail?.thumbnailUrl,
+        artPx = 128,
         keyColors = detailApple?.keyColors(),
     )
 
@@ -2615,6 +2617,18 @@ private fun BitChordApp(
             durationMs = effectiveDurationMs,
             audioVersionSwitching = switchingAudioVersion,
             qualityUpgraded = player.isQualityUpgraded,
+            onUpgradeQuality = if (
+                displayedSong.localUri == null &&
+                !player.isQualityUpgraded &&
+                (displayedSong.videoId in pinnedToOriginal ||
+                    playingYouTubesOwn(displayedSong.videoId, controller)) &&
+                controller?.currentMediaItem?.mediaId == displayedSong.videoId
+            ) {
+                { controller.upgradeQuality() }
+            } else {
+                null
+            },
+            upgradeQualityInProgress = displayedSong.videoId in qualityUpgradesInFlight,
             onPlayPause = {
                 togglePlayPause()
             },
@@ -2947,22 +2961,19 @@ private fun BitChordApp(
                     onOpenSettings = { navigator.push(AppRoute.Settings) },
                 )
                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                    // The artwork and the pages share one recorded layer: the glass samples both, and its
-                    // opaque floor sits under the artwork instead of painting over it.
+                    // Record at most one offscreen backdrop layer per frame: Liquid Glass uses
+                    // squareBackdrop, Frosted/M3 uses Haze, and reduceDynamicBlur skips both.
                     ArtworkPageLayer(
                         artUrlOrNull = if (useRail) null else (activeTrack ?: playerSong)?.thumbnailUrl,
                         darkTheme = darkTheme,
                         reduceDynamicBlur = reduceDynamicBlur,
                         modifier = Modifier
                             .fillMaxSize()
-                            .hazeSource(hazeState)
                             .then(
-                                if (glassActive && glassSamplesBackdrop) {
-                                    Modifier
-                                        .layerBackdrop(appBackdrop)
-                                        .squareLayerBackdrop(squareBackdrop)
-                                } else {
-                                    Modifier
+                                when {
+                                    reduceDynamicBlur -> Modifier
+                                    glassActive && glassSamplesBackdrop -> Modifier.squareLayerBackdrop(squareBackdrop)
+                                    else -> Modifier.hazeSource(hazeState)
                                 },
                             ),
                     ) {
@@ -3519,6 +3530,9 @@ private fun BitChordApp(
                                         onLoadMore = viewModel::loadMoreHome,
                                         loadingMore = homeLoadingMore,
                                         onMoodClick = playMood.takeUnless { hideHomeMoods },
+                                        musicSource = AppSettings.musicSource.collectAsStateWithLifecycle().value,
+                                        spotifyConnected = com.nocturne.music.spotifynative.SquareSpotifyEngine.state.collectAsStateWithLifecycle().value is com.nocturne.music.spotifynative.SquareSpotifyState.Connected || com.nocturne.music.spotifynative.SquareSpotifyEngine.hasSavedCredentials(context),
+                                        onSelectMusicSource = viewModel::setMusicSource,
                                     )
                                 } else HomeScreen(
                                     state = visibleHomeState,
@@ -3798,12 +3812,18 @@ private fun BitChordApp(
                                 )
                                 TAB_LIBRARY -> {
                                     var librarySpotifySource by rememberSaveable { mutableStateOf(false) }
+                                    val isSpotifyMode = AppSettings.musicSource.collectAsStateWithLifecycle().value == "spotify"
                                     val spotifyLabel = stringResource(R.string.spotify)
-                                    if (librarySpotifySource) {
+                                    if (isSpotifyMode || librarySpotifySource) {
                                         SpotifyLibraryScreen(
                                             onOpenPlaylist = { playlist ->
+                                                val targetBrowseId = if (isSpotifyMode && com.nocturne.music.spotifynative.SquareSpotifyEngine.isConnected) {
+                                                    com.nocturne.music.spotifynative.SquareSpotifyCatalog.wrapContextUri(playlist.id)
+                                                } else {
+                                                    SPOTIFY_PAGE_PREFIX + playlist.id
+                                                }
                                                 viewModel.openDetail(
-                                                    browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+                                                    browseId = targetBrowseId,
                                                     title = playlist.name,
                                                     subtitle = playlist.owner ?: spotifyLabel,
                                                     thumbnailUrl = playlist.imageUrl,
@@ -3813,11 +3833,13 @@ private fun BitChordApp(
                                             onOpenLogin = { navigator.push(AppRoute.AccountScrobbling) },
                                             onOpenTokenSetup = { showSpotifyCanvasAuth = true },
                                             contentPadding = listPadding,
-                                            topSlot = {
-                                                LibrarySourceSwitch(
-                                                    spotifySelected = true,
-                                                    onSelect = { librarySpotifySource = it },
-                                                )
+                                            topSlot = if (isSpotifyMode) null else {
+                                                {
+                                                    LibrarySourceSwitch(
+                                                        spotifySelected = true,
+                                                        onSelect = { librarySpotifySource = it },
+                                                    )
+                                                }
                                             },
                                         )
                                     } else {

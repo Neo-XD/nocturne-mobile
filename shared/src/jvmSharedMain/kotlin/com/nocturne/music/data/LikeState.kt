@@ -16,8 +16,26 @@ object LikeState {
     private val _overrides = MutableStateFlow<Map<String, LikeStatus>>(emptyMap())
     val overrides: StateFlow<Map<String, LikeStatus>> = _overrides.asStateFlow()
 
+    @Volatile
+    private var onPersist: ((Map<String, LikeStatus>) -> Unit)? = null
+
+    /** Restores persisted likes at startup and registers a callback for future updates. */
+    fun attachPersistence(
+        initial: Map<String, LikeStatus>,
+        persist: (Map<String, LikeStatus>) -> Unit,
+    ) {
+        onPersist = persist
+        if (initial.isNotEmpty()) {
+            val merged = initial.toMutableMap()
+            merged.putAll(_overrides.value)
+            _overrides.value = merged
+        }
+    }
+
     fun set(videoId: String, status: LikeStatus) {
-        _overrides.value += (videoId to status)
+        val next = _overrides.value + (videoId to status)
+        _overrides.value = next
+        onPersist?.invoke(next)
     }
 
     /**

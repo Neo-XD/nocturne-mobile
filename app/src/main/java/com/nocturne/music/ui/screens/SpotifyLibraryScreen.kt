@@ -72,8 +72,10 @@ fun SpotifyLibraryScreen(
 ) {
     val cookie by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
     val oauthState by SpotifyAuth.state.collectAsStateWithLifecycle()
+    val nativeState by com.nocturne.music.spotifynative.SquareSpotifyEngine.state.collectAsStateWithLifecycle()
+    val nativeConnected = nativeState is com.nocturne.music.spotifynative.SquareSpotifyState.Connected
     val oauthSignedIn = oauthState is SpotifyAuthState.SignedIn
-    val connected = oauthSignedIn || cookie.isNotBlank()
+    val connected = nativeConnected || oauthSignedIn || cookie.isNotBlank()
     val scope = rememberCoroutineScope()
 
     var playlists by remember { mutableStateOf<List<SpotifyPlaylist>>(emptyList()) }
@@ -84,18 +86,26 @@ fun SpotifyLibraryScreen(
     var renaming by remember { mutableStateOf<SpotifyPlaylist?>(null) }
     var renameDraft by remember { mutableStateOf("") }
 
+    suspend fun fetchPlaylists(): List<SpotifyPlaylist> {
+        if (nativeConnected) {
+            val native = com.nocturne.music.spotifynative.SquareSpotifyCatalog.playlists().getOrNull()
+            if (!native.isNullOrEmpty()) return native
+        }
+        return SpotifyLibrary.playlists()
+    }
+
     fun reload() {
         scope.launch {
             loading = true
             error = null
-            runCatching { SpotifyLibrary.playlists() }
+            runCatching { fetchPlaylists() }
                 .onSuccess { playlists = it }
                 .onFailure { error = it.message }
             loading = false
         }
     }
 
-    LaunchedEffect(cookie, oauthSignedIn) {
+    LaunchedEffect(cookie, oauthSignedIn, nativeConnected) {
         if (!connected) {
             playlists = emptyList()
             error = null
@@ -103,7 +113,7 @@ fun SpotifyLibraryScreen(
         }
         loading = true
         error = null
-        runCatching { SpotifyLibrary.playlists() }
+        runCatching { fetchPlaylists() }
             .onSuccess { playlists = it }
             .onFailure { error = it.message }
         loading = false

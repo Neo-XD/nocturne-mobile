@@ -568,6 +568,8 @@ class PlaybackService : MediaLibraryService() {
      * capturing it.
      */
     private var player: ExoPlayer? = null
+    private var spotifyPlayer: com.nocturne.music.spotifynative.SquareSpotifyPlayer? = null
+    private var activeSessionPlayer: SessionPlayer? = null
 
     /**
      * The idle player. Between transitions it holds nothing; to arm one,
@@ -1871,9 +1873,11 @@ class PlaybackService : MediaLibraryService() {
         QueueShuffle.isCrossfadeTransitioning = { crossfade?.isTransitioning() == true }
         controller.start()
 
+        val ytmSessionPlayer = newSessionPlayer(exoPlayer, controller)
+        activeSessionPlayer = ytmSessionPlayer
         mediaSession = MediaLibrarySession.Builder(
             this,
-            newSessionPlayer(exoPlayer, controller),
+            ytmSessionPlayer,
             MediaLibraryCallback(),
         )
             .setId(SESSION_ID)
@@ -1881,10 +1885,45 @@ class PlaybackService : MediaLibraryService() {
             .build()
         refreshCustomLayouts()
 
+        scope.launch(Dispatchers.Main) {
+            AppSettings.musicSource.collect { source ->
+                swapActivePlayer(source)
+            }
+        }
+
         // Last, so a receiver that outlived the app is adopted by a service
         // whose queue is already restored.
         CastController.ensureStarted(this)
         CastController.attach(castPlayback)
+    }
+
+    private fun swapActivePlayer(source: String) {
+        val session = mediaSession ?: return
+        if (source == "spotify") {
+            // Fully stop YTM ExoPlayer, spare deck, prefetching, and Play Anywhere while in Spotify mode.
+            player?.pause()
+            player?.stop()
+            spare?.stop()
+            cancelPrefetch()
+            com.nocturne.music.data.devicelink.DeviceLink.suspendForSpotifyMode()
+            com.nocturne.music.spotifynative.SquareSpotifyEngine.ensureStarted(this)
+            val sp = spotifyPlayer ?: com.nocturne.music.spotifynative.SquareSpotifyPlayer(
+                this,
+                mainLooper,
+            ).also { spotifyPlayer = it }
+            if (session.player !== sp) {
+                session.player = sp
+            }
+        } else {
+            // Fully stop Spotify player and shut down native librespot/Connect; resume Play Anywhere for YTM.
+            spotifyPlayer?.stop()
+            com.nocturne.music.spotifynative.SquareSpotifyEngine.stopEngine()
+            com.nocturne.music.data.devicelink.DeviceLink.resumeForYtmMode()
+            val ytm = activeSessionPlayer ?: return
+            if (session.player !== ytm) {
+                session.player = ytm
+            }
+        }
     }
 
     private fun newSessionPlayer(player: Player, crossfade: CrossfadeController) = SessionPlayer(
@@ -2828,6 +2867,14 @@ class PlaybackService : MediaLibraryService() {
 
         val requestedIndex = request.startIndex
             .coerceIn(requestedSongs.indices)
+        if (requestedSongs.any { com.nocturne.music.spotifynative.SquareSpotifyPlayer.isSpotifyMediaId(it.videoId) }) {
+            swapActivePlayer("spotify")
+            val sp = spotifyPlayer ?: return
+            sp.setMediaItems(requestedSongs.map { it.toMediaItem() }, requestedIndex, 0L)
+            sp.prepare()
+            sp.play()
+            return
+        }
         val selectedKey = requestedSongs[requestedIndex].contextEntryKey()
         val contextToken = "${source.type.name}:${source.id.orEmpty()}:${UUID.randomUUID()}"
         val registered = boundedContextRegistry.register(
@@ -3575,8 +3622,8 @@ class PlaybackService : MediaLibraryService() {
 
         if (!shouldAdvertise) {
             reverbA.release(player)
-        reverbB.release(spare)
-        closeAudioEffectSession()
+            reverbB.release(spare)
+            closeAudioEffectSession()
             return
         }
         if (advertisedAudioEffectSessionId == sessionId) return
@@ -7869,6 +7916,8 @@ class PlaybackService : MediaLibraryService() {
         // stop, and the next one picks the session up where it was.
         CastController.detach(castPlayback)
         castPlayback.release()
+        spotifyPlayer?.release()
+        spotifyPlayer = null
         reverbA.release(player)
         reverbB.release(spare)
         closeAudioEffectSession()

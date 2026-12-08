@@ -115,10 +115,32 @@ object SquareSpotifyEngine {
     private var authJob: Job? = null
     private var activeServer: ServerSocket? = null
     private val audioSink = SquareAudioSink()
+    private val eventListeners = java.util.concurrent.CopyOnWriteArraySet<NativeEvents>()
+
+    val isConnected: Boolean
+        get() = nativeReady && NativeBridge.isConnected
+
+    fun hasSavedCredentials(context: Context): Boolean =
+        File(File(context.applicationContext.filesDir, "spotify_native_creds"), "credentials.json").exists()
+
+    fun addEventsListener(listener: NativeEvents) {
+        eventListeners.add(listener)
+    }
+
+    fun removeEventsListener(listener: NativeEvents) {
+        eventListeners.remove(listener)
+    }
+
+    fun setAudioDuck(factor: Float) {
+        audioSink.setDuck(factor)
+    }
 
     private val eventsListener = object : NativeEvents {
         override fun onEvent(type: String, uri: String, positionMs: Long) {
             Log.d(TAG, "event type=$type uri=$uri pos=$positionMs")
+            for (l in eventListeners) {
+                runCatching { l.onEvent(type, uri, positionMs) }
+            }
         }
     }
 
@@ -134,6 +156,29 @@ object SquareSpotifyEngine {
                 val refreshed = refreshAccessTokenIfNeeded(app).orEmpty()
                 startEngine(app, refreshed)
             }
+        }
+    }
+
+    /** Re-starts the native Spotify engine using saved credentials when switching into Spotify mode. */
+    fun ensureStarted(context: Context) {
+        val cur = _state.value
+        if (cur is SquareSpotifyState.Connected || cur is SquareSpotifyState.Connecting || cur is SquareSpotifyState.Authorizing) {
+            return
+        }
+        init(context)
+    }
+
+    /** Shuts down the native Spotify engine without erasing saved credentials (used when switching to YTM mode). */
+    fun stopEngine() {
+        authJob?.cancel()
+        runCatching { activeServer?.close() }
+        activeServer = null
+        scope.launch {
+            runCatching {
+                if (nativeReady) NativeBridge.shutdown()
+            }
+            _devices.value = emptyList()
+            _state.value = SquareSpotifyState.SignedOut
         }
     }
 
@@ -394,6 +439,12 @@ object SquareSpotifyEngine {
         }.getOrNull()
     }
 
+    fun desiredBitrateKbps(): Int = when (com.nocturne.music.data.settings.AppSettings.effectiveAudioQuality) {
+        com.nocturne.music.data.settings.AudioQuality.LOW -> 96
+        com.nocturne.music.data.settings.AudioQuality.MEDIUM -> 160
+        else -> 320
+    }
+
     private fun startEngine(app: Context, accessToken: String) {
         _state.value = SquareSpotifyState.Connecting
         val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -414,7 +465,7 @@ object SquareSpotifyEngine {
                 credentialsDir = credsDir.absolutePath,
                 cacheDir = cacheDir.absolutePath,
                 language = lang,
-                bitrateKbps = 320,
+                bitrateKbps = desiredBitrateKbps(),
                 crossfadeMs = 0,
                 listener = eventsListener,
             )
@@ -433,6 +484,15 @@ object SquareSpotifyEngine {
         private var track: AudioTrack? = null
         private var currentRate = 0
         private var currentChannels = 0
+        @Volatile
+        private var duckGain = 1.0f
+
+        fun setDuck(factor: Float) {
+            duckGain = factor.coerceIn(0f, 1f)
+            synchronized(this) {
+                runCatching { track?.setVolume(duckGain) }
+            }
+        }
 
         @Keep
         fun start() {
@@ -486,7 +546,10 @@ object SquareSpotifyEngine {
                         .setBufferSizeInBytes(minBuf * 2)
                         .setTransferMode(AudioTrack.MODE_STREAM)
                         .build()
-                        .also { it.play() }
+                        .also {
+                            it.setVolume(duckGain)
+                            it.play()
+                        }
                     currentRate = sampleRate
                     currentChannels = channels
                 }

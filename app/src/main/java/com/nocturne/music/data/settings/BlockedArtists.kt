@@ -84,6 +84,25 @@ object BlockedArtists {
         }
     }
 
+    fun isBlocked(item: com.nocturne.music.data.model.ShelfItem): Boolean {
+        val list = _artists.value
+        if (list.isEmpty()) return false
+        val browseId = item.browseId?.takeIf { it.isNotBlank() }
+        val tokens = buildList {
+            if (item.title.isNotBlank()) add(item.title.trim())
+            if (item.subtitle.isNotBlank()) {
+                item.subtitle.split("•", "·", ",", "&", "feat.", "ft.", "×")
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .forEach(::add)
+            }
+        }
+        return list.any { blocked ->
+            (blocked.id != null && blocked.id == browseId) ||
+                tokens.any { it.equals(blocked.name, ignoreCase = true) }
+        }
+    }
+
     private fun persist(next: List<BlockedArtist>) {
         _artists.value = next
         prefs?.edit {
