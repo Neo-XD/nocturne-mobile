@@ -67,6 +67,7 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
         // underneath — settings, the Canvas decoder, outputs, the party.
         AndroidStreamHooks.installEarly()
         PlayerPlatform.install(AndroidPlayerHost(this))
+        com.nocturne.music.cmfwatch.CmfWatchBridge.init(this)
         com.nocturne.music.ui.AppUi.install(com.nocturne.music.ui.AndroidAppUiHost)
         // The shared data layer (lyrics, the YouTube Music client) logs to
         // logcat on debug builds only, as the app's own DebugLog always has.

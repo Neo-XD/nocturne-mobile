@@ -741,6 +741,9 @@ object YtMusicRepository {
         } else {
             pageOf(response)
         }
+        if (browseId == LIKED_MUSIC || browseId == "LM") {
+            LikeState.seedLiked(page.songs.mapTo(HashSet()) { it.videoId })
+        }
         // Only a playlist has an owner in the sense that matters — see
         // parsePlaylistOwned — and only its own first response can be asked.
         if (!browseId.startsWith("VL")) page

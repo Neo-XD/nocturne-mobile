@@ -138,6 +138,62 @@ fun WearOsScreen(contentPadding: PaddingValues, modifier: Modifier = Modifier) {
                 }
             }
         }
+
+        Spacer(Modifier.height(20.dp))
+        CmfWatchSettingsGroup()
+    }
+}
+
+@Composable
+private fun CmfWatchSettingsGroup() {
+    val context = LocalContext.current
+    val cmf by com.nocturne.music.cmfwatch.CmfWatchBridge.status.collectAsStateWithLifecycle()
+    var installNote by rememberSaveable { mutableStateOf<String?>(null) }
+
+    SettingsGroup(header = "CMF Watch Pro 2") {
+        SettingsRow(
+            icon = SfIcons.Watch,
+            title = cmf.deviceName ?: "CMF Watch Pro 2",
+            subtitle = installNote ?: cmf.statusText,
+            trailing = {
+                ActionPill(if (cmf.enabled) "Off" else "Connect") {
+                    installNote = null
+                    com.nocturne.music.cmfwatch.CmfWatchBridge.setEnabled(context, !cmf.enabled)
+                }
+            },
+        )
+        if (cmf.enabled) {
+            RowDivider()
+            SettingsRow(
+                icon = SfIcons.Watch,
+                title = "Install Nocturne on Watch",
+                subtitle = if (cmf.installing) {
+                    "Uploading ${(cmf.installProgress * 100).toInt()}% — keep watch awake"
+                } else {
+                    "Uploads bundled nocturne.wp2app over BLE (requires FMC App Loader)"
+                },
+                trailing = {
+                    if (cmf.installing) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else if (cmf.connected) {
+                        ActionPill("Install") {
+                            installNote = "Installing Nocturne on watch..."
+                            com.nocturne.music.cmfwatch.CmfWatchBridge.installBundledApp(context) { res ->
+                                installNote = res.fold(
+                                    onSuccess = { "Installed Nocturne on CMF Watch Pro 2!" },
+                                    onFailure = { "Install failed: ${it.message}" },
+                                )
+                            }
+                        }
+                    } else {
+                        ActionPill("Retry") {
+                            installNote = null
+                            com.nocturne.music.cmfwatch.CmfWatchBridge.reconnect(context)
+                        }
+                    }
+                },
+            )
+        }
     }
 }
 

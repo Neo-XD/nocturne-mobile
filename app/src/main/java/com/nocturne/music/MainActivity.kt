@@ -1034,13 +1034,31 @@ private fun BitChordApp(
     val offlinePlaylistGroups = remember(offlinePlaylists) { offlinePlaylists.map { it.toGroup() } }
     val likeStatusOf: (Song) -> LikeStatus = { song ->
         val uri = song.localUri
+        val isPureLocal = uri != null && (
+            song.videoId == uri ||
+                song.videoId.startsWith("content://") ||
+                song.videoId.startsWith("file://") ||
+                song.videoId.startsWith("local:") ||
+                song.videoId.startsWith("smb:") ||
+                song.videoId.startsWith("webdav:")
+            )
         when {
-            uri != null -> if (uri in offlineLiked) LikeStatus.LIKE else LikeStatus.INDIFFERENT
-            else -> likeStatuses[song.videoId] ?: LikeStatus.INDIFFERENT
+            isPureLocal -> if (uri in offlineLiked) LikeStatus.LIKE else LikeStatus.INDIFFERENT
+            else -> likeStatuses[song.videoId]
+                ?: if (uri != null && uri in offlineLiked) LikeStatus.LIKE else LikeStatus.INDIFFERENT
         }
     }
     val toggleLikeOf: (Song) -> Unit = { song ->
-        if (song.localUri != null) OfflinePlaylists.toggleLike(song) else viewModel.toggleLike(song.videoId)
+        val uri = song.localUri
+        val isPureLocal = uri != null && (
+            song.videoId == uri ||
+                song.videoId.startsWith("content://") ||
+                song.videoId.startsWith("file://") ||
+                song.videoId.startsWith("local:") ||
+                song.videoId.startsWith("smb:") ||
+                song.videoId.startsWith("webdav:")
+            )
+        if (isPureLocal) OfflinePlaylists.toggleLike(song) else viewModel.toggleLike(song.videoId)
     }
     // Which tracks are being held on YouTube's own upload, so the player's menu
     // offers the way back out of a revert rather than the revert again.
@@ -2668,8 +2686,8 @@ private fun BitChordApp(
             shuffleEnabled = shuffleEnabled,
             autoplayEnabled = autoplayEnabled,
             signedIn = signedIn,
-            likeStatus = likeStatusOf(song),
-            onToggleLike = { toggleLikeOf(song) },
+            likeStatus = likeStatusOf(displayedSong),
+            onToggleLike = { toggleLikeOf(displayedSong) },
             // The service owns both the queue and the Shuffle state. Keeping
             // the toggle on that side prevents the UI from changing the icon
             // before its asynchronous reorder command has actually landed.

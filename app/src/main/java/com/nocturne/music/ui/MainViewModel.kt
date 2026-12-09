@@ -713,6 +713,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * registered, and people tap again.
      */
     fun setLike(videoId: String, status: LikeStatus) {
+        if (videoId.startsWith("spotify:track:")) {
+            val previous = likeStatusOf(videoId)
+            if (previous == status) return
+            LikeState.set(videoId, status)
+            val trackId = videoId.removePrefix("spotify:track:")
+            viewModelScope.launch {
+                runCatching {
+                    if (status == LikeStatus.LIKE) {
+                        SpotifyLibrary.addTracks(SpotifyLibrary.LIKED_ID, listOf(trackId))
+                    } else {
+                        SpotifyLibrary.removeTracks(SpotifyLibrary.LIKED_ID, listOf(trackId))
+                    }
+                }
+            }
+            return
+        }
         if (!requireSignIn()) return
         val previous = likeStatusOf(videoId)
         if (previous == status) return
@@ -3048,24 +3064,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             if (AppSettings.musicSource.value == "spotify" && com.nocturne.music.spotifynative.SquareSpotifyEngine.isConnected) {
-                setSongs(
-                    UiState.Success(
-                        tracks.map { t ->
-                            Song(
-                                videoId = "spotify:track:${t.id}",
-                                title = t.title,
-                                artist = t.artist,
-                                thumbnailUrl = t.imageUrl,
-                                durationText = if (t.durationMs > 0) {
-                                    val s = t.durationMs / 1000
-                                    "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
-                                } else null,
-                                albumName = t.album,
-                                sourceQuality = "HIGH",
-                            )
-                        },
-                    ),
-                )
+                val spotifySongs = tracks.map { t ->
+                    Song(
+                        videoId = "spotify:track:${t.id}",
+                        title = t.title,
+                        artist = t.artist,
+                        thumbnailUrl = t.imageUrl,
+                        durationText = if (t.durationMs > 0) {
+                            val s = t.durationMs / 1000
+                            "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
+                        } else null,
+                        albumName = t.album,
+                        sourceQuality = "HIGH",
+                    )
+                }
+                if (playlistId == SpotifyLibrary.LIKED_ID) {
+                    LikeState.seedLiked(spotifySongs.mapTo(HashSet()) { it.videoId })
+                }
+                setSongs(UiState.Success(spotifySongs))
                 return@launch
             }
             val gate = Semaphore(SPOTIFY_MATCH_PARALLELISM)
@@ -3079,6 +3095,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 ?: track.asPendingSong().let {
                                     it.copy(videoId = SPOTIFY_MISSING_PREFIX + track.id)
                                 }
+                            if (playlistId == SpotifyLibrary.LIKED_ID) {
+                                LikeState.seedLiked(setOf(found.videoId, "spotify:track:${track.id}"))
+                            }
                             _detailStack.value = _detailStack.value.map { page ->
                                 val list = (page.songs as? UiState.Success<List<Song>>)?.data
                                 if (page.browseId == browseId && list != null && index < list.size) {

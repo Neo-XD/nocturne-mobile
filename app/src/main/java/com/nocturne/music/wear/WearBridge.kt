@@ -152,6 +152,7 @@ object WearBridge {
             repeatMode = player.repeatMode,
         )
         schedule(context.applicationContext)
+        com.nocturne.music.cmfwatch.CmfWatchBridge.onLocalPlayback(context, snapshot, player, playing)
     }
 
     /** The playhead moved by itself (a seek) or the repeat mode changed; the track did not. */

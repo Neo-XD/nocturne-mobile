@@ -56,10 +56,14 @@ object LikeState {
         if (videoIds.isEmpty()) return
         val next = _overrides.value.toMutableMap()
         videoIds.forEach { next.putIfAbsent(it, LikeStatus.LIKE) }
-        if (next != _overrides.value) _overrides.value = next
+        if (next != _overrides.value) {
+            _overrides.value = next
+            onPersist?.invoke(next)
+        }
     }
 
     fun clear() {
         _overrides.value = emptyMap()
+        onPersist?.invoke(emptyMap())
     }
 }

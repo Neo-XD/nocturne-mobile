@@ -2095,15 +2095,30 @@ class PlaybackService : MediaLibraryService() {
      * device's own Liked playlist instead (see [OfflinePlaylists]).
      */
     private fun canLike(item: MediaItem?): Boolean =
-        item != null && (item.toSong().localUri != null || SignedIn.state(this).value)
+        item != null && (
+            item.toSong().localUri != null ||
+                item.toSong().videoId.startsWith("spotify:track:") ||
+                SignedIn.state(this).value
+            )
+
+    private fun Song.isPureLocalFile(): Boolean =
+        localUri != null && (
+            videoId == localUri ||
+                videoId.startsWith("content://") ||
+                videoId.startsWith("file://") ||
+                videoId.startsWith("local:") ||
+                videoId.startsWith("smb:") ||
+                videoId.startsWith("webdav:")
+            )
 
     /** Whether [item] is liked, by whichever of the two records owns it. */
     private fun isLiked(item: MediaItem?): Boolean {
         val song = item?.toSong() ?: return false
-        return if (song.localUri != null) {
+        return if (song.isPureLocalFile()) {
             OfflinePlaylists.isLiked(song)
         } else {
-            LikeState.overrides.value[song.videoId] == LikeStatus.LIKE
+            LikeState.overrides.value[song.videoId] == LikeStatus.LIKE ||
+                (song.localUri != null && OfflinePlaylists.isLiked(song))
         }
     }
 
@@ -3499,6 +3514,25 @@ class PlaybackService : MediaLibraryService() {
         // the optimistic state with YouTube in the background.
         LikeState.set(videoId, target)
         refreshCustomLayouts()
+        if (videoId.startsWith("spotify:track:")) {
+            val trackId = videoId.removePrefix("spotify:track:")
+            favoriteActionJob = scope.launch {
+                runCatching {
+                    if (target == LikeStatus.LIKE) {
+                        com.nocturne.music.data.spotify.SpotifyLibrary.addTracks(
+                            com.nocturne.music.data.spotify.SpotifyLibrary.LIKED_ID,
+                            listOf(trackId),
+                        )
+                    } else {
+                        com.nocturne.music.data.spotify.SpotifyLibrary.removeTracks(
+                            com.nocturne.music.data.spotify.SpotifyLibrary.LIKED_ID,
+                            listOf(trackId),
+                        )
+                    }
+                }
+            }
+            return
+        }
         favoriteActionJob = scope.launch {
             YtMusicRepository.rate(videoId, target)
                 .onFailure {
@@ -6360,8 +6394,9 @@ class PlaybackService : MediaLibraryService() {
         // started from the widget or a restart has none until something seeds
         // it. Unknown is not "not liked", so keep what was last published for
         // this same track rather than emptying a heart that was right.
-        val liked = (if (song.localUri != null) OfflinePlaylists.isLiked(song) else null)
+        val liked = (if (song.isPureLocalFile()) OfflinePlaylists.isLiked(song) else null)
             ?: LikeState.overrides.value[song.videoId]?.let { it == LikeStatus.LIKE }
+            ?: (if (song.localUri != null && OfflinePlaylists.isLiked(song)) true else null)
             ?: MediaWidgetSnapshot.load(this).takeIf { it.mediaId == song.videoId }?.isLiked
             ?: false
         val reported: Player = mediaSession?.player ?: exoPlayer
@@ -8799,7 +8834,7 @@ class PlaybackService : MediaLibraryService() {
                     ?.takeIf(::canLike)
                     ?.let { item ->
                         val song = item.toSong()
-                        if (song.localUri != null) {
+                        if (song.isPureLocalFile()) {
                             // On the device and nowhere else: nothing to
                             // reconcile, and the button follows [OfflinePlaylists.liked].
                             OfflinePlaylists.toggleLike(song)

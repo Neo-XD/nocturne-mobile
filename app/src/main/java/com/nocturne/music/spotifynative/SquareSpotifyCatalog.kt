@@ -1,6 +1,7 @@
 package com.nocturne.music.spotifynative
 
 import android.util.Log
+import com.nocturne.music.data.LikeState
 import com.nocturne.music.data.model.ArtistRef
 import com.nocturne.music.data.model.BrowseItem
 import com.nocturne.music.data.model.BrowseType
@@ -186,6 +187,9 @@ object SquareSpotifyCatalog {
             out.addAll(page)
             if (page.size < pageSize) break
             offset += pageSize
+        }
+        if (out.isNotEmpty()) {
+            LikeState.seedLiked(out.mapTo(HashSet()) { it.videoId })
         }
         return out
     }
