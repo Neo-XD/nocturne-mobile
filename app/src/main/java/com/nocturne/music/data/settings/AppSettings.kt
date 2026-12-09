@@ -246,7 +246,7 @@ object AppSettings {
      * them, in the background. Off by default: it spends data and storage
      * without being asked each time. See [com.nocturne.music.download.PlaylistSync].
      */
-    val syncDownloadedPlaylists = MutableStateFlow(false)
+    val syncDownloadedPlaylists = MutableStateFlow(true)
 
     /** Automatically download the listener's most-played tracks for offline playback. */
     val autoDownloadTopSongs = MutableStateFlow(false)
@@ -1025,7 +1025,7 @@ object AppSettings {
         downloadQuality.value = readDownloadQuality()
         wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
         exportDownloads.value = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, false)
-        syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, false)
+        syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, true)
         autoDownloadTopSongs.value = prefs.getBoolean(KEY_AUTO_DOWNLOAD_TOP_SONGS, false)
         autoDownloadTopCount.value = prefs.getInt(KEY_AUTO_DOWNLOAD_TOP_COUNT, DEFAULT_AUTO_DOWNLOAD_TOP_COUNT)
             .takeIf { it in AUTO_DOWNLOAD_TOP_COUNT_OPTIONS }

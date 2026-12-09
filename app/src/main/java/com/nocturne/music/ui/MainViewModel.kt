@@ -738,6 +738,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 onSuccess = {
                     // Liked Music is now out of date either way.
                     libraryStale = true
+                    if (status == LikeStatus.LIKE) {
+                        com.nocturne.music.download.PlaylistSync.onPlaylistChanged(
+                            getApplication(),
+                            YtMusicRepository.LIKED_MUSIC,
+                        )
+                    }
                     if (status != LikeStatus.LIKE) dropFromLikedLists(videoId)
                     // Clearing the heart means forgetting the song, not
                     // demoting it — see [forgetFromLibrary].
@@ -1067,6 +1073,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // reachable from a row's own menu on it — so the track goes
                 // into it for the same reason [addSuggestedSong] does.
                 appendToOpenPlaylist(playlist.browseId, song, added[song.videoId])
+                com.nocturne.music.download.PlaylistSync.onPlaylistChanged(getApplication(), playlist.browseId)
                 AddOutcome.ADDED
             },
             onFailure = { AddOutcome.FAILED },
@@ -2936,7 +2943,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 more = page.continuation
                                 suggested = page.suggested.withArtwork(thumbnailUrl ?: artwork)
                                 library = page.library
-                                UiState.Success(page.songs.withArtwork(thumbnailUrl ?: artwork))
+                                val loaded = page.songs.withArtwork(thumbnailUrl ?: artwork)
+                                if (page.continuation == null) {
+                                    com.nocturne.music.download.PlaylistSync.syncLoadedPlaylist(
+                                        getApplication(),
+                                        browseId,
+                                        loaded,
+                                    )
+                                } else {
+                                    com.nocturne.music.download.PlaylistSync.onPlaylistChanged(
+                                        getApplication(),
+                                        browseId,
+                                    )
+                                }
+                                UiState.Success(loaded)
                             }
                         },
                         onFailure = { UiState.Error(it.friendly()) },
@@ -3082,6 +3102,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     LikeState.seedLiked(spotifySongs.mapTo(HashSet()) { it.videoId })
                 }
                 setSongs(UiState.Success(spotifySongs))
+                com.nocturne.music.download.PlaylistSync.syncLoadedPlaylist(getApplication(), browseId, spotifySongs)
                 return@launch
             }
             val gate = Semaphore(SPOTIFY_MATCH_PARALLELISM)
