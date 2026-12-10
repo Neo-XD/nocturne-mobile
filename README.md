@@ -31,8 +31,8 @@ Stream and manage your music, take your library with you, sync seamlessly with y
 * **You Tab**: Dedicated personal hub featuring listening minutes stats, recent history, downloads, Last.fm scrobbler preview, and quick access.
 * **Synced Lyrics**: Time-synced lyrics with translation and glowing typography.
 * **Offline Downloads**: High quality local track downloads with embedded metadata and artwork.
-* **Wear OS Companion**: Dedicated remote control app for Wear OS 3+ watches.
-* **Part of the Nocturne Ecosystem**: Seamlessly companion to [Nocturne Desktop](https://github.com/Neo-XD/nocturne-music).
+* **Watch Companion**: Dedicated remote control app for Wear OS 3+ watches and the CMF Watch Pro 2.
+* **Part of the Nocturne Ecosystem**: Seamlessly works with [Nocturne Desktop](https://github.com/Neo-XD/nocturne-music).
 
 ---
 
