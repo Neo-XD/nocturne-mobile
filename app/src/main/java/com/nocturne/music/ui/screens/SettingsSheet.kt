@@ -173,6 +173,7 @@ import com.nocturne.music.R
 import com.nocturne.music.data.sources.DeviceCodecs
 import com.nocturne.music.data.settings.AudioQuality
 import com.nocturne.music.data.settings.DownloadQuality
+import com.nocturne.music.data.settings.AppColorScheme
 import com.nocturne.music.data.settings.ThemeMode
 import com.nocturne.music.data.settings.AppFont
 import com.nocturne.music.data.settings.PlayerTheme
@@ -284,6 +285,8 @@ fun SettingsScreen(
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
+    val colorScheme by AppSettings.colorScheme.collectAsStateWithLifecycle()
+    val matchLinkedTheme by AppSettings.matchLinkedTheme.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
@@ -1137,8 +1140,96 @@ fun SettingsScreen(
                 SegmentedControl(
                     options = THEME_OPTIONS.map { it.localizedLabel() },
                     selectedIndex = THEME_OPTIONS.indexOf(theme),
-                    onSelect = { AppSettings.setThemeMode(THEME_OPTIONS[it]) },
+                    onSelect = {
+                        AppSettings.setThemeMode(THEME_OPTIONS[it])
+                        com.nocturne.music.data.devicelink.DeviceLink.pushTheme()
+                    },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            row("Colour Scheme", "color scheme", "palette", "catppuccin", "tokyo night", "amoled", "neon", "caffeine", "breeze", "glassy") {
+                SettingsRow(
+                    icon = Icons.Rounded.Brightness4,
+                    title = "Colour Scheme",
+                    subtitle = colorScheme.label,
+                )
+                androidx.compose.foundation.lazy.LazyRow(
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        start = ROW_INSET,
+                        end = ROW_INSET,
+                        bottom = 14.dp,
+                    ),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                ) {
+                    items(AppColorScheme.entries.size) { index ->
+                        val scheme = AppColorScheme.entries[index]
+                        val selected = scheme == colorScheme
+                        androidx.compose.material3.Surface(
+                            onClick = {
+                                AppSettings.setColorScheme(scheme)
+                                com.nocturne.music.data.devicelink.DeviceLink.pushTheme()
+                            },
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                            },
+                            border = androidx.compose.foundation.BorderStroke(
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                                },
+                            ),
+                        ) {
+                            androidx.compose.foundation.layout.Row(
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            ) {
+                                androidx.compose.foundation.layout.Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .background(
+                                            color = Color(scheme.swatchHex),
+                                            shape = androidx.compose.foundation.shape.CircleShape,
+                                        ),
+                                )
+                                Text(
+                                    text = scheme.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            row("Match linked devices", "sync theme", "device link", "pc") {
+                SettingsRow(
+                    icon = Icons.Rounded.Brightness4,
+                    title = "Match linked devices",
+                    subtitle = "Sync colour scheme and light/dark mode with paired Nocturne PC",
+                    trailing = {
+                        IosSwitch(
+                            checked = matchLinkedTheme,
+                            onCheckedChange = { on ->
+                                AppSettings.setMatchLinkedTheme(on)
+                                com.nocturne.music.data.devicelink.DeviceLink.onMatchThemeChanged(on)
+                            },
+                        )
+                    },
+                    onClick = {
+                        val next = !matchLinkedTheme
+                        AppSettings.setMatchLinkedTheme(next)
+                        com.nocturne.music.data.devicelink.DeviceLink.onMatchThemeChanged(next)
+                    },
                 )
             }
             val uiStyleTitle = stringResource(R.string.ui_style)

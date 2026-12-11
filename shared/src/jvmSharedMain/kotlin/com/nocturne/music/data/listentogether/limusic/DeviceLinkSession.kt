@@ -71,6 +71,17 @@ sealed interface LinkEvent {
     data class Remote(
         val action: RemoteAction,
     ) : LinkEvent
+
+    /** A device-to-device sync message (`sync_hello`, `sync_theme`) from [from]. */
+    data class Sync(
+        val from: String,
+        val action: RemoteAction,
+    ) : LinkEvent
+
+    /** Another linked device joined or reconnected to the link room. */
+    data class PeerOnline(
+        val userId: String,
+    ) : LinkEvent
 }
 
 sealed interface ClaimResult {
@@ -358,6 +369,7 @@ class DeviceLinkSession(
                 val p = payload as? UserJoinedPayload ?: return
                 val user = UserInfo(userId = p.userId, username = p.username, isConnected = true)
                 _state.update { s -> s.copy(users = s.users.filter { it.userId != p.userId } + user) }
+                _events.emit(LinkEvent.PeerOnline(p.userId))
             }
             MessageTypes.USER_LEFT -> {
                 val id = (payload as? UserLeftPayload)?.userId ?: return
@@ -371,7 +383,11 @@ class DeviceLinkSession(
                 }
             }
             MessageTypes.USER_DISCONNECTED -> setOnline((payload as? UserDisconnectedPayload)?.userId, false)
-            MessageTypes.USER_RECONNECTED -> setOnline((payload as? UserReconnectedPayload)?.userId, true)
+            MessageTypes.USER_RECONNECTED -> {
+                val id = (payload as? UserReconnectedPayload)?.userId
+                setOnline(id, true)
+                if (id != null) _events.emit(LinkEvent.PeerOnline(id))
+            }
             MessageTypes.HOST_CHANGED -> {
                 val id = (payload as? HostChangedPayload)?.newHostId ?: return
                 sentStatus = null
@@ -383,9 +399,15 @@ class DeviceLinkSession(
             MessageTypes.LINK_STATUS ->
                 (payload as? LinkStatusPayload)?.let { p -> _state.update { it.copy(status = p.status) } }
             MessageTypes.REMOTE -> {
-                val action = (payload as? RemotePayload)?.action ?: return
-                // TakeOver is only for non-players; all other controls are only for the active player.
-                if ((action == RemoteAction.TakeOver) != _state.value.isPlayer) _events.emit(LinkEvent.Remote(action))
+                val p = payload as? RemotePayload ?: return
+                val action = p.action
+                when (action) {
+                    is RemoteAction.SyncHello, is RemoteAction.SyncTheme ->
+                        _events.emit(LinkEvent.Sync(p.from, action))
+                    else ->
+                        // TakeOver is only for non-players; all other controls are only for the active player.
+                        if ((action == RemoteAction.TakeOver) != _state.value.isPlayer) _events.emit(LinkEvent.Remote(action))
+                }
             }
             MessageTypes.SYNC_PLAYBACK -> {
                 val p = payload as? PlaybackActionPayload ?: return

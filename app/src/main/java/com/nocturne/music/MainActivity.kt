@@ -427,6 +427,7 @@ class MainActivity : AppCompatActivity() {
         MusicLink.consume(intent)
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
+            val colorScheme by AppSettings.colorScheme.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
             val uiStyle by AppSettings.uiStyle.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
@@ -442,7 +443,7 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            NocturneTheme(darkTheme = darkTheme, font = appFont, uiStyle = uiStyle) {
+            NocturneTheme(darkTheme = darkTheme, font = appFont, uiStyle = uiStyle, colorScheme = colorScheme) {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for BitChord, is a page that
                 // paints no background of its own. Everywhere a page is not
@@ -3548,6 +3549,59 @@ private fun BitChordApp(
                                         onLoadMore = viewModel::loadMoreHome,
                                         loadingMore = homeLoadingMore,
                                         onMoodClick = playMood.takeUnless { hideHomeMoods },
+                                        onRandomRadio = {
+                                            // Pick a random seed song from the user's listening-history / personalized shelves
+                                            // so the radio genuinely follows their listening taste.
+                                            val homeShelves = (visibleHomeState as? UiState.Success)?.data.orEmpty()
+                                            val tasteKeywords = listOf(
+                                                "recent", "listen again", "quick", "forgotten",
+                                                "for you", "mixed", "favorite", "favourite",
+                                            )
+                                            val preferredSongs = homeShelves
+                                                .filter { s -> tasteKeywords.any { kw -> s.title.contains(kw, ignoreCase = true) } }
+                                                .flatMap { it.items }
+                                                .mapNotNull { item ->
+                                                    item.videoId?.let { vid ->
+                                                        Song(
+                                                            videoId = vid,
+                                                            title = item.title,
+                                                            artist = item.subtitle,
+                                                            thumbnailUrl = item.thumbnailUrl,
+                                                        )
+                                                    }
+                                                }
+                                            val allHomeSongs = if (preferredSongs.isNotEmpty()) {
+                                                preferredSongs
+                                            } else {
+                                                homeShelves.flatMap { it.items }.mapNotNull { item ->
+                                                    item.videoId?.let { vid ->
+                                                        Song(
+                                                            videoId = vid,
+                                                            title = item.title,
+                                                            artist = item.subtitle,
+                                                            thumbnailUrl = item.thumbnailUrl,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            val seed = (allHomeSongs.filter { it.videoId != player.song?.videoId }.randomOrNull()
+                                                ?: allHomeSongs.randomOrNull()
+                                                ?: player.song)
+                                            if (seed != null) {
+                                                startRadio(seed)
+                                            } else {
+                                                homeShelves.flatMap { it.items }.randomOrNull()?.let { item ->
+                                                    item.browseId?.let { id ->
+                                                        viewModel.openDetail(
+                                                            browseId = id,
+                                                            title = item.title,
+                                                            subtitle = item.subtitle,
+                                                            thumbnailUrl = item.thumbnailUrl,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        },
                                         musicSource = AppSettings.musicSource.collectAsStateWithLifecycle().value,
                                         spotifyConnected = com.nocturne.music.spotifynative.SquareSpotifyEngine.state.collectAsStateWithLifecycle().value is com.nocturne.music.spotifynative.SquareSpotifyState.Connected || com.nocturne.music.spotifynative.SquareSpotifyEngine.hasSavedCredentials(context),
                                         onSelectMusicSource = viewModel::setMusicSource,
@@ -4387,6 +4441,8 @@ private fun BitChordApp(
                 activeAccountId = activeAccountId,
                 signedIn = signedIn,
                 reduceDynamicBlur = reduceDynamicBlur,
+                musicSource = AppSettings.musicSource.collectAsStateWithLifecycle().value,
+                onSelectMusicSource = viewModel::setMusicSource,
                 onDismiss = { topBarAccountMenuOpen = false },
                 onSelectAccount = { acc ->
                     val defaultProfile = acc.activeProfileId ?: acc.profiles.firstOrNull()?.profileId.orEmpty()

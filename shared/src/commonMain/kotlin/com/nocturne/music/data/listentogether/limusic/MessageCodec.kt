@@ -278,6 +278,22 @@ class MessageCodec {
                     put("on", a.on)
                 }
                 RemoteAction.TakeOver -> put("kind", "take_over")
+                is RemoteAction.SyncHello -> {
+                    put("kind", "sync_hello")
+                    put("v", 1)
+                    put("reply", a.reply)
+                    put("history", a.history)
+                    put("searches", a.searches)
+                    put("theme", a.theme)
+                    put("plays_since", a.playsSince)
+                }
+                is RemoteAction.SyncTheme -> {
+                    put("kind", "sync_theme")
+                    a.theme?.let { put("theme", it) }
+                    a.mode?.let { put("mode", it) }
+                    a.accent?.let { put("accent", it) }
+                    put("at_ms", a.atMs)
+                }
             }
         }
 
@@ -373,6 +389,21 @@ class MessageCodec {
             "set_repeat" -> RemoteAction.SetRepeat(str("mode"))
             "set_autoplay" -> RemoteAction.SetAutoplay(bool("on"))
             "take_over" -> RemoteAction.TakeOver
+            "sync_hello" ->
+                RemoteAction.SyncHello(
+                    reply = bool("reply"),
+                    history = bool("history"),
+                    searches = bool("searches"),
+                    theme = bool("theme"),
+                    playsSince = long("plays_since"),
+                )
+            "sync_theme" ->
+                RemoteAction.SyncTheme(
+                    theme = optStr("theme"),
+                    mode = optStr("mode"),
+                    accent = optStr("accent"),
+                    atMs = long("at_ms"),
+                )
             else -> null
         }
 

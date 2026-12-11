@@ -124,6 +124,24 @@ enum class ThemeMode(val label: String) {
     SYSTEM("System"), LIGHT("Light"), DARK("Dark")
 }
 
+/** Colour schemes shared 1:1 with Nocturne Desktop (`ui/src/lib/theme.svelte.ts`). */
+enum class AppColorScheme(val id: String, val label: String, val swatchHex: Long) {
+    MONOCHROME("monochrome", "Monochrome", 0xFFF4F4F5),
+    AMOLED("amoled", "AMOLED", 0xFF000000),
+    CATPPUCCIN("catppuccin", "Catppuccin", 0xFFCBA6F7),
+    TOKYONIGHT("tokyonight", "Tokyo Night", 0xFF7AA2F7),
+    GLASSY("glassy", "Glassy", 0xFF38BDF8),
+    NATIVE("native", "Native", 0xFF3B82F6),
+    CAFFEINE("caffeine", "Caffeine", 0xFFD97706),
+    NEON("neon", "Neon", 0xFFF43F5E),
+    BREEZE("breeze", "Breeze", 0xFF22C55E);
+
+    companion object {
+        fun fromId(id: String?): AppColorScheme? =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) }
+    }
+}
+
 /**
  * How the app's SF Pro Display is set. [DEFAULT] draws each weight one cut
  * lighter and spaces it to Apple Music's own screens; [LEGACY] is the cut the
@@ -416,6 +434,8 @@ object AppSettings {
 
     val playbackSpeed = MutableStateFlow(1.0f)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
+    val colorScheme = MutableStateFlow(AppColorScheme.MONOCHROME)
+    val matchLinkedTheme = MutableStateFlow(false)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
 
     /** Keep playing similar music once the queue runs out. */
@@ -1142,6 +1162,9 @@ object AppSettings {
         uiStyle.value = runCatching {
             UiStyle.valueOf(prefs.getString(KEY_UI_STYLE, null) ?: UiStyle.DEFAULT.name)
         }.getOrDefault(UiStyle.DEFAULT)
+        colorScheme.value = AppColorScheme.fromId(prefs.getString(KEY_COLOR_SCHEME, null))
+            ?: AppColorScheme.MONOCHROME
+        matchLinkedTheme.value = prefs.getBoolean(KEY_MATCH_LINKED_THEME, false)
         homeStyle.value = runCatching {
             HomeStyle.valueOf(prefs.getString(KEY_HOME_STYLE, null) ?: HomeStyle.NOCTURNE_MUSIC.name)
         }.getOrDefault(HomeStyle.NOCTURNE_MUSIC)
@@ -1498,9 +1521,32 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LISTEN_TOGETHER_BUTTON, value).apply()
     }
 
-    fun setThemeMode(value: ThemeMode) {
+    fun themeUpdatedAtMs(): Long = prefs.getLong(KEY_THEME_UPDATED_AT, 0L)
+
+    fun setThemeUpdatedAtMs(atMs: Long) {
+        prefs.edit().putLong(KEY_THEME_UPDATED_AT, atMs).apply()
+    }
+
+    fun setThemeMode(value: ThemeMode, fromSync: Boolean = false) {
         themeMode.value = value
-        prefs.edit().putString(KEY_THEME, value.name).apply()
+        val editor = prefs.edit().putString(KEY_THEME, value.name)
+        if (!fromSync) editor.putLong(KEY_THEME_UPDATED_AT, System.currentTimeMillis())
+        editor.apply()
+    }
+
+    fun setColorScheme(value: AppColorScheme, fromSync: Boolean = false) {
+        colorScheme.value = value
+        val editor = prefs.edit().putString(KEY_COLOR_SCHEME, value.id)
+        if (!fromSync) editor.putLong(KEY_THEME_UPDATED_AT, System.currentTimeMillis())
+        editor.apply()
+    }
+
+    fun setMatchLinkedTheme(value: Boolean) {
+        matchLinkedTheme.value = value
+        val editor = prefs.edit().putBoolean(KEY_MATCH_LINKED_THEME, value)
+        // Switching Match on stamps -1 so the linked desktop's look wins initially.
+        if (value) editor.putLong(KEY_THEME_UPDATED_AT, -1L)
+        editor.apply()
     }
 
     fun setAppFont(value: AppFont) {
@@ -2525,6 +2571,9 @@ object AppSettings {
     private const val KEY_EQ_BANDS = "equalizer_bands"
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_THEME = "theme_mode"
+    private const val KEY_COLOR_SCHEME = "color_scheme"
+    private const val KEY_MATCH_LINKED_THEME = "match_linked_theme"
+    private const val KEY_THEME_UPDATED_AT = "theme_updated_at_ms"
     private const val KEY_APP_FONT = "app_font"
     private const val KEY_AUTOPLAY = "autoplay"
     private const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"

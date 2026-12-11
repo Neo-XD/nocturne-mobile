@@ -42,7 +42,7 @@ class DeviceLinkSync(
                     is LinkEvent.HostChanged -> onHostChanged(event.hostId)
                     is LinkEvent.Remote -> onRemote(event.action)
                     LinkEvent.Kicked -> DeviceLink.handleKicked()
-                    LinkEvent.Joined -> Unit
+                    LinkEvent.Joined, is LinkEvent.Sync, is LinkEvent.PeerOnline -> Unit
                 }
             }
         }
@@ -217,7 +217,11 @@ class DeviceLinkSync(
                 com.nocturne.music.data.settings.AppSettings.setPlaybackReverb(action.reverb.toFloat())
                 com.nocturne.music.data.settings.AppSettings.setVocalReduction(action.vocalReduction.toFloat())
             }
-            is RemoteAction.SetAutoplay, RemoteAction.TakeOver -> Unit
+            is RemoteAction.SetAutoplay,
+            RemoteAction.TakeOver,
+            is RemoteAction.SyncHello,
+            is RemoteAction.SyncTheme,
+            -> Unit
         }
     }
 

@@ -23,11 +23,15 @@ import com.nocturne.music.data.listentogether.limusic.PairStartResult
 import com.nocturne.music.data.listentogether.limusic.PlaybackActionPayload
 import com.nocturne.music.data.listentogether.limusic.RemoteAction
 import com.nocturne.music.data.listentogether.relayUrls
+import com.nocturne.music.data.settings.AppColorScheme
+import com.nocturne.music.data.settings.AppSettings
+import com.nocturne.music.data.settings.ThemeMode
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.websocket.WebSockets
 import java.security.SecureRandom
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +42,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -104,6 +109,11 @@ object DeviceLink {
     private val _pendingLinkCode = MutableStateFlow<String?>(null)
     val pendingLinkCode: StateFlow<String?> = _pendingLinkCode
 
+    private val themePeers = ConcurrentHashMap<String, Boolean>()
+
+    @Volatile
+    private var themeSyncStarted = false
+
     /** Extracts a 6-char pairing code from a `nocturne://link?code=XXXXXX` QR deep link. */
     fun consumeLinkIntent(intent: Intent?) {
         val data = intent?.data ?: return
@@ -134,10 +144,126 @@ object DeviceLink {
         authStore = store
         ensureDeviceId()
         watchNetwork(context.applicationContext)
-        if (com.nocturne.music.data.settings.AppSettings.musicSource.value == "spotify") return
+        startThemeSync()
+        if (AppSettings.musicSource.value == "spotify") return
         val secret = store.deviceLinkSecret?.takeIf { it.isNotBlank() } ?: return
         val server = store.deviceLinkServer.orEmpty()
         session.open(server = server, secret = secret, deviceId = deviceId, name = deviceName)
+    }
+
+    private fun startThemeSync() {
+        if (themeSyncStarted) return
+        themeSyncStarted = true
+        scope.launch {
+            session.events.collect { event ->
+                when (event) {
+                    LinkEvent.Joined -> {
+                        themePeers.clear()
+                        sendHelloToOnlinePeers(reply = true)
+                    }
+                    is LinkEvent.PeerOnline -> {
+                        if (event.userId != deviceId) {
+                            sendHello(event.userId, reply = true)
+                        }
+                    }
+                    is LinkEvent.Sync -> onSync(event.from, event.action)
+                    else -> Unit
+                }
+            }
+        }
+    }
+
+    private fun onSync(from: String, action: RemoteAction) {
+        when (action) {
+            is RemoteAction.SyncHello -> {
+                themePeers[from] = action.theme
+                if (action.reply) sendHello(from, reply = false)
+                if (action.theme) sendTheme(from)
+            }
+            is RemoteAction.SyncTheme -> {
+                if (!AppSettings.matchLinkedTheme.value) return
+                if (action.atMs <= AppSettings.themeUpdatedAtMs()) return
+                AppSettings.setThemeUpdatedAtMs(action.atMs)
+                action.theme?.let { id ->
+                    AppColorScheme.fromId(id)?.let { AppSettings.setColorScheme(it, fromSync = true) }
+                }
+                when (action.mode?.lowercase()) {
+                    "light" -> AppSettings.setThemeMode(ThemeMode.LIGHT, fromSync = true)
+                    "dark" -> AppSettings.setThemeMode(ThemeMode.DARK, fromSync = true)
+                    "system" -> AppSettings.setThemeMode(ThemeMode.SYSTEM, fromSync = true)
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    private fun sendHelloToOnlinePeers(reply: Boolean) {
+        val self = deviceId
+        for (peer in session.state.value.users) {
+            if (peer.userId != self && peer.isConnected) {
+                sendHello(peer.userId, reply = reply)
+            }
+        }
+    }
+
+    private fun sendHello(to: String, reply: Boolean) {
+        session.remote(
+            RemoteAction.SyncHello(
+                reply = reply,
+                history = false,
+                searches = false,
+                theme = AppSettings.matchLinkedTheme.value,
+                playsSince = 0L,
+            ),
+            to = to,
+        )
+    }
+
+    private fun sendTheme(to: String) {
+        val mode = when (AppSettings.themeMode.value) {
+            ThemeMode.LIGHT -> "light"
+            ThemeMode.DARK -> "dark"
+            ThemeMode.SYSTEM -> "system"
+        }
+        session.remote(
+            RemoteAction.SyncTheme(
+                theme = AppSettings.colorScheme.value.id,
+                mode = mode,
+                atMs = AppSettings.themeUpdatedAtMs(),
+            ),
+            to = to,
+        )
+    }
+
+    /** Pushes the local colour scheme and light/dark mode to linked peers that opted into theme sync. */
+    fun pushTheme() {
+        if (session.state.value.connection != LinkConnection.CONNECTED) return
+        val self = deviceId
+        for (peer in session.state.value.users) {
+            if (peer.userId != self && peer.isConnected && themePeers[peer.userId] == true) {
+                sendTheme(peer.userId)
+            }
+        }
+    }
+
+    /** Broadcasts updated theme-sync preference to online linked peers. */
+    fun onMatchThemeChanged(on: Boolean) {
+        if (session.state.value.connection != LinkConnection.CONNECTED) return
+        val self = deviceId
+        for (peer in session.state.value.users) {
+            if (peer.userId != self && peer.isConnected) {
+                session.remote(
+                    RemoteAction.SyncHello(
+                        reply = false,
+                        history = false,
+                        searches = false,
+                        theme = on,
+                        playsSince = 0L,
+                    ),
+                    to = peer.userId,
+                )
+            }
+        }
     }
 
     /** Closes the Play Anywhere relay socket while in Spotify mode without erasing pairing secrets. */

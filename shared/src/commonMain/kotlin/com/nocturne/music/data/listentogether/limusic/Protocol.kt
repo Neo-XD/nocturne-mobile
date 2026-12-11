@@ -468,4 +468,21 @@ sealed interface RemoteAction {
 
     /** To a device that isn't playing: play what the player plays, from where it is now. */
     data object TakeOver : RemoteAction
+
+    /** Device-to-device sync handshake riding on `remote`. */
+    data class SyncHello(
+        val reply: Boolean = true,
+        val history: Boolean = false,
+        val searches: Boolean = false,
+        val theme: Boolean = false,
+        val playsSince: Long = 0L,
+    ) : RemoteAction
+
+    /** Appearance snapshot synced between linked devices. */
+    data class SyncTheme(
+        val theme: String? = null,
+        val mode: String? = null,
+        val accent: String? = null,
+        val atMs: Long = 0L,
+    ) : RemoteAction
 }

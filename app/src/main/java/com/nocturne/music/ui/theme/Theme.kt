@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nocturne.music.R
+import com.nocturne.music.data.settings.AppColorScheme
 import com.nocturne.music.data.settings.AppFont
 import com.nocturne.music.data.settings.UiStyle
 
@@ -219,23 +220,220 @@ private val M3ETypography = Typography(
     labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp, letterSpacing = 0.4.sp),
 ).withFamily(SFProDisplay)
 
+private val AmoledDarkColors = darkColorScheme(
+    primary = Color.White,
+    onPrimary = Color.Black,
+    background = Color.Black,
+    onBackground = Color.White,
+    surface = Color(0xFF060608),
+    onSurface = Color.White,
+    surfaceVariant = Color(0xFF141418),
+    onSurfaceVariant = Color(0xFF9A9AA2),
+    outline = Color(0xFF242429),
+)
+
+private val CatppuccinDarkColors = darkColorScheme(
+    primary = Color(0xFFCBA6F7),
+    onPrimary = Color(0xFF11111B),
+    secondary = Color(0xFFF5C2E7),
+    onSecondary = Color(0xFF11111B),
+    background = Color(0xFF1E1E2E),
+    onBackground = Color(0xFFCDD6F4),
+    surface = Color(0xFF181825),
+    onSurface = Color(0xFFCDD6F4),
+    surfaceVariant = Color(0xFF313244),
+    onSurfaceVariant = Color(0xFFA6ADC8),
+    outline = Color(0xFF45475A),
+)
+
+private val CatppuccinLightColors = lightColorScheme(
+    primary = Color(0xFF8839EF),
+    onPrimary = Color.White,
+    secondary = Color(0xFFEA76CB),
+    onSecondary = Color.White,
+    background = Color(0xFFEFF1F5),
+    onBackground = Color(0xFF4C4F69),
+    surface = Color(0xFFE6E9EF),
+    onSurface = Color(0xFF4C4F69),
+    surfaceVariant = Color(0xFFCCD0DA),
+    onSurfaceVariant = Color(0xFF6C6F85),
+    outline = Color(0xFFBCC0CC),
+)
+
+private val TokyoNightDarkColors = darkColorScheme(
+    primary = Color(0xFF7AA2F7),
+    onPrimary = Color(0xFF15161E),
+    secondary = Color(0xFFBB9AF7),
+    onSecondary = Color(0xFF15161E),
+    background = Color(0xFF1A1B26),
+    onBackground = Color(0xFFC0CAF5),
+    surface = Color(0xFF16161E),
+    onSurface = Color(0xFFC0CAF5),
+    surfaceVariant = Color(0xFF24283B),
+    onSurfaceVariant = Color(0xFF9AA5CE),
+    outline = Color(0xFF414868),
+)
+
+private val TokyoNightLightColors = lightColorScheme(
+    primary = Color(0xFF2E7DE9),
+    onPrimary = Color.White,
+    secondary = Color(0xFF7847BD),
+    onSecondary = Color.White,
+    background = Color(0xFFE1E2E7),
+    onBackground = Color(0xFF3760BF),
+    surface = Color(0xFFD5D6DB),
+    onSurface = Color(0xFF343B58),
+    surfaceVariant = Color(0xFFC4C8DA),
+    onSurfaceVariant = Color(0xFF6172B0),
+    outline = Color(0xFFA8AECB),
+)
+
+private val GlassyDarkColors = darkColorScheme(
+    primary = Color(0xFF38BDF8),
+    onPrimary = Color(0xFF082F49),
+    secondary = Color(0xFF818CF8),
+    onSecondary = Color(0xFF1E1B4B),
+    background = Color(0xFF0B1120),
+    onBackground = Color(0xFFF1F5F9),
+    surface = Color(0xFF111827),
+    onSurface = Color(0xFFF1F5F9),
+    surfaceVariant = Color(0xFF1E293B),
+    onSurfaceVariant = Color(0xFF94A3B8),
+    outline = Color(0xFF334155),
+)
+
+private val GlassyLightColors = lightColorScheme(
+    primary = Color(0xFF0284C7),
+    onPrimary = Color.White,
+    secondary = Color(0xFF4F46E5),
+    onSecondary = Color.White,
+    background = Color(0xFFF0F9FF),
+    onBackground = Color(0xFF0F172A),
+    surface = Color(0xFFE0F2FE),
+    onSurface = Color(0xFF0F172A),
+    surfaceVariant = Color(0xFFBAE6FD),
+    onSurfaceVariant = Color(0xFF475569),
+    outline = Color(0xFF7DD3FC),
+)
+
+private val CaffeineDarkColors = darkColorScheme(
+    primary = Color(0xFFE5A96D),
+    onPrimary = Color(0xFF1C1410),
+    secondary = Color(0xFFD97706),
+    onSecondary = Color(0xFF1C1410),
+    background = Color(0xFF161210),
+    onBackground = Color(0xFFFEF3C7),
+    surface = Color(0xFF1C1714),
+    onSurface = Color(0xFFFEF3C7),
+    surfaceVariant = Color(0xFF29211C),
+    onSurfaceVariant = Color(0xFFA89382),
+    outline = Color(0xFF3E3129),
+)
+
+private val CaffeineLightColors = lightColorScheme(
+    primary = Color(0xFF9A5B25),
+    onPrimary = Color.White,
+    secondary = Color(0xFFB45309),
+    onSecondary = Color.White,
+    background = Color(0xFFFBF7F4),
+    onBackground = Color(0xFF2C1E16),
+    surface = Color(0xFFF2EAE4),
+    onSurface = Color(0xFF2C1E16),
+    surfaceVariant = Color(0xFFE6D8CE),
+    onSurfaceVariant = Color(0xFF6B5446),
+    outline = Color(0xFFD4C1B3),
+)
+
+private val NeonDarkColors = darkColorScheme(
+    primary = Color(0xFFF43F8E),
+    onPrimary = Color.White,
+    secondary = Color(0xFFA855F7),
+    onSecondary = Color.White,
+    background = Color(0xFF0E0A14),
+    onBackground = Color(0xFFFDF2F8),
+    surface = Color(0xFF16101F),
+    onSurface = Color(0xFFFDF2F8),
+    surfaceVariant = Color(0xFF241A33),
+    onSurfaceVariant = Color(0xFFC4A7D6),
+    outline = Color(0xFF3B2A52),
+)
+
+private val NeonLightColors = lightColorScheme(
+    primary = Color(0xFFDB2777),
+    onPrimary = Color.White,
+    secondary = Color(0xFF9333EA),
+    onSecondary = Color.White,
+    background = Color(0xFFFFF5FA),
+    onBackground = Color(0xFF2A0F24),
+    surface = Color(0xFFFCE7F3),
+    onSurface = Color(0xFF2A0F24),
+    surfaceVariant = Color(0xFFFBCFE8),
+    onSurfaceVariant = Color(0xFF831843),
+    outline = Color(0xFFF9A8D4),
+)
+
+private val BreezeDarkColors = darkColorScheme(
+    primary = Color(0xFF34D399),
+    onPrimary = Color(0xFF042F2E),
+    secondary = Color(0xFF2DD4BF),
+    onSecondary = Color(0xFF042F2E),
+    background = Color(0xFF0A1310),
+    onBackground = Color(0xFFECFDF5),
+    surface = Color(0xFF101D18),
+    onSurface = Color(0xFFECFDF5),
+    surfaceVariant = Color(0xFF1A2E26),
+    onSurfaceVariant = Color(0xFF86B8A3),
+    outline = Color(0xFF28473B),
+)
+
+private val BreezeLightColors = lightColorScheme(
+    primary = Color(0xFF059669),
+    onPrimary = Color.White,
+    secondary = Color(0xFF0D9488),
+    onSecondary = Color.White,
+    background = Color(0xFFF0FDF4),
+    onBackground = Color(0xFF064E3B),
+    surface = Color(0xFFDCFCE7),
+    onSurface = Color(0xFF064E3B),
+    surfaceVariant = Color(0xFFBBF7D0),
+    onSurfaceVariant = Color(0xFF047857),
+    outline = Color(0xFF86EFAC),
+)
+
 @Composable
 fun NocturneTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     font: AppFont = AppFont.DEFAULT,
     uiStyle: UiStyle = UiStyle.DEFAULT,
+    colorScheme: AppColorScheme = AppColorScheme.MONOCHROME,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val colorScheme = when (uiStyle) {
-        UiStyle.M3E -> when {
+    val resolvedColors = when (colorScheme) {
+        AppColorScheme.MONOCHROME -> when (uiStyle) {
+            UiStyle.M3E -> when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+                    if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+                }
+                darkTheme -> M3EDarkColors
+                else -> M3ELightColors
+            }
+            UiStyle.DEFAULT -> if (darkTheme) DarkColors else LightColors
+        }
+        AppColorScheme.AMOLED -> if (darkTheme) AmoledDarkColors else LightColors
+        AppColorScheme.CATPPUCCIN -> if (darkTheme) CatppuccinDarkColors else CatppuccinLightColors
+        AppColorScheme.TOKYONIGHT -> if (darkTheme) TokyoNightDarkColors else TokyoNightLightColors
+        AppColorScheme.GLASSY -> if (darkTheme) GlassyDarkColors else GlassyLightColors
+        AppColorScheme.NATIVE -> when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
                 if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             }
             darkTheme -> M3EDarkColors
             else -> M3ELightColors
         }
-        UiStyle.DEFAULT -> if (darkTheme) DarkColors else LightColors
+        AppColorScheme.CAFFEINE -> if (darkTheme) CaffeineDarkColors else CaffeineLightColors
+        AppColorScheme.NEON -> if (darkTheme) NeonDarkColors else NeonLightColors
+        AppColorScheme.BREEZE -> if (darkTheme) BreezeDarkColors else BreezeLightColors
     }
     val typography = when {
         uiStyle == UiStyle.M3E -> M3ETypography
@@ -245,7 +443,7 @@ fun NocturneTheme(
     val shapes = if (uiStyle == UiStyle.M3E) M3EShapes else MaterialTheme.shapes
     CompositionLocalProvider(LocalUiStyle provides uiStyle) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = resolvedColors,
             typography = typography,
             shapes = shapes,
             content = content,
