@@ -2,6 +2,8 @@ package com.nocturne.music.cmfwatch
 
 import android.content.ComponentName
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.media.AudioManager
 import android.os.Bundle
 import androidx.core.content.ContextCompat
@@ -9,6 +11,11 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
 import com.nocturne.music.data.OfflinePlaylists
 import com.nocturne.music.data.YtMusicRepository
 import com.nocturne.music.data.devicelink.DeviceLink
@@ -58,6 +65,8 @@ object CmfWatchBridge {
     @Volatile private var channel: CmfWatchChannel? = null
     @Volatile private var heartbeatJob: Job? = null
     @Volatile private var linkObserveJob: Job? = null
+    @Volatile private var colourJob: Job? = null
+    @Volatile private var lastArtworkUrl: String? = null
 
     @Volatile private var lastTitle = ""
     @Volatile private var lastArtist = ""
@@ -146,10 +155,84 @@ object CmfWatchBridge {
         }
         lastQueue = q
         lastQueueIndex = player.currentMediaItemIndex.coerceAtLeast(0)
+        updateArtworkColour(context.applicationContext, snapshot.artworkUrl)
         if (_status.value.connected) {
             scope.launch { pushNowPlaying() }
         }
     }
+
+    private fun updateArtworkColour(context: Context, artworkUrl: String?) {
+        val url = artworkUrl?.takeIf { it.isNotBlank() } ?: return
+        if (url == lastArtworkUrl) return
+        lastArtworkUrl = url
+        colourJob?.cancel()
+        colourJob = scope.launch {
+            val rgb565 = extractPrimaryRgb565(context, url) ?: return@launch
+            if (rgb565 != lastColour565) {
+                lastColour565 = rgb565
+                if (_status.value.connected) pushNowPlaying()
+            }
+        }
+    }
+
+    private suspend fun extractPrimaryRgb565(context: Context, url: String): Int? = runCatching {
+        val req = ImageRequest.Builder(context)
+            .data(url)
+            .size(48)
+            .allowHardware(false)
+            .build()
+        val result = SingletonImageLoader.get(context).execute(req) as? SuccessResult ?: return null
+        val bmp = result.image.toBitmap()
+        val w = bmp.width
+        val h = bmp.height
+        if (w <= 0 || h <= 0) return null
+        val hsv = FloatArray(3)
+        var bestScore = -1f
+        var bestColor = 0
+        var rSum = 0L
+        var gSum = 0L
+        var bSum = 0L
+        var count = 0L
+        for (y in 0 until h step 2) {
+            for (x in 0 until w step 2) {
+                val px = bmp.getPixel(x, y)
+                val r = Color.red(px)
+                val g = Color.green(px)
+                val b = Color.blue(px)
+                rSum += r
+                gSum += g
+                bSum += b
+                count++
+                Color.RGBToHSV(r, g, b, hsv)
+                val sat = hsv[1]
+                val v = hsv[2]
+                // Prefer vivid, mid-to-bright tones that glow cleanly on black AMOLED.
+                if (v in 0.22f..0.96f && sat >= 0.20f) {
+                    val score = sat * 1.4f + (1f - kotlin.math.abs(v - 0.65f))
+                    if (score > bestScore) {
+                        bestScore = score
+                        bestColor = px
+                    }
+                }
+            }
+        }
+        val chosen = if (bestScore > 0f) {
+            bestColor
+        } else if (count > 0L) {
+            Color.rgb((rSum / count).toInt(), (gSum / count).toInt(), (bSum / count).toInt())
+        } else {
+            return null
+        }
+        Color.RGBToHSV(Color.red(chosen), Color.green(chosen), Color.blue(chosen), hsv)
+        hsv[2] = hsv[2].coerceAtLeast(0.55f)
+        if (hsv[1] > 0.12f) hsv[1] = hsv[1].coerceAtLeast(0.45f)
+        val boosted = Color.HSVToColor(hsv)
+        val r5 = (Color.red(boosted) ushr 3) and 0x1F
+        val g6 = (Color.green(boosted) ushr 2) and 0x3F
+        val b5 = (Color.blue(boosted) ushr 3) and 0x1F
+        val rgb565 = (r5 shl 11) or (g6 shl 5) or b5
+        rgb565.takeIf { it != 0 }
+    }.getOrNull()
 
     private fun start(app: Context) {
         val ch = CmfWatchChannel(
@@ -191,6 +274,7 @@ object CmfWatchBridge {
                     lastQueue = link.queue.take(CmfWatchProtocol.MAX_QUEUE).map {
                         CmfWatchProtocol.QueueEntry(it.title, it.artist)
                     }
+                    appContext?.let { ctx -> updateArtworkColour(ctx, t.thumbnail) }
                     if (_status.value.connected) pushNowPlaying()
                 }
                 if (_status.value.connected) pushDevices()
