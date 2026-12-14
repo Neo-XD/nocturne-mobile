@@ -475,7 +475,10 @@ private fun ColumnScope.AppearancePage(
                 accentPresets.forEach { (hex, label) ->
                     val selected = hex == accentColorHex
                     Surface(
-                        onClick = { AppSettings.setAccentColorHex(hex) },
+                        onClick = {
+                            AppSettings.setAccentColorHex(hex)
+                            DeviceLink.pushTheme()
+                        },
                         shape = CircleShape,
                         color = if (selected) Color.White else Color.White.copy(alpha = 0.12f),
                         border = BorderStroke(

@@ -50,6 +50,11 @@ enum class LyricsSource(
         detail = "The same Apple timings, matched on the recording itself",
         wordSynced = true,
     ),
+    LIMUSIC(
+        label = "Limusic",
+        detail = "Community-synced lyrics matched by YouTube video ID",
+        wordSynced = true,
+    ),
     BETTER_LYRICS(
         label = "BetterLyrics",
         detail = "Apple Music timings, word by word",

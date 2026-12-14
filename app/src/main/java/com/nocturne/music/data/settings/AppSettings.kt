@@ -1549,10 +1549,11 @@ object AppSettings {
         editor.apply()
     }
 
-    fun setAccentColorHex(value: Long?) {
+    fun setAccentColorHex(value: Long?, fromSync: Boolean = false) {
         accentColorHex.value = value
         val editor = prefs.edit()
         if (value == null) editor.remove(KEY_ACCENT_COLOR_HEX) else editor.putLong(KEY_ACCENT_COLOR_HEX, value)
+        if (!fromSync) editor.putLong(KEY_THEME_UPDATED_AT, System.currentTimeMillis())
         editor.apply()
     }
 

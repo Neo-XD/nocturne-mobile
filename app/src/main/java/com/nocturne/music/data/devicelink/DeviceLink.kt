@@ -192,6 +192,8 @@ object DeviceLink {
                     "dark" -> AppSettings.setThemeMode(ThemeMode.DARK, fromSync = true)
                     "system" -> AppSettings.setThemeMode(ThemeMode.SYSTEM, fromSync = true)
                 }
+                val parsedAccent = parseSyncedAccent(action.accent)
+                AppSettings.setAccentColorHex(parsedAccent, fromSync = true)
             }
             else -> Unit
         }
@@ -225,14 +227,31 @@ object DeviceLink {
             ThemeMode.DARK -> "dark"
             ThemeMode.SYSTEM -> "system"
         }
+        val accentStr = when (val hex = AppSettings.accentColorHex.value) {
+            null -> null
+            AppSettings.ACCENT_MONOCHROME -> "monochrome"
+            else -> String.format("#%06x", hex and 0xFFFFFFL)
+        }
         session.remote(
             RemoteAction.SyncTheme(
                 theme = AppSettings.colorScheme.value.id,
                 mode = mode,
+                accent = accentStr,
                 atMs = AppSettings.themeUpdatedAtMs(),
             ),
             to = to,
         )
+    }
+
+    private fun parseSyncedAccent(raw: String?): Long? {
+        val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (trimmed.equals("monochrome", ignoreCase = true)) return AppSettings.ACCENT_MONOCHROME
+        val hex = trimmed.removePrefix("#")
+        if (hex.length == 6) {
+            val rgb = hex.toLongOrNull(16) ?: return null
+            return 0xFF000000L or rgb
+        }
+        return null
     }
 
     /** Pushes the local colour scheme and light/dark mode to linked peers that opted into theme sync. */

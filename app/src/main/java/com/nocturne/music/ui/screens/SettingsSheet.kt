@@ -1270,7 +1270,10 @@ fun SettingsScreen(
                         val (hex, label) = accentPresets[index]
                         val selected = hex == accentColorHex
                         androidx.compose.material3.Surface(
-                            onClick = { AppSettings.setAccentColorHex(hex) },
+                            onClick = {
+                                AppSettings.setAccentColorHex(hex)
+                                com.nocturne.music.data.devicelink.DeviceLink.pushTheme()
+                            },
                             shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
                             color = if (selected) {
                                 MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
