@@ -13,8 +13,10 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -37,13 +40,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nocturne.music.data.devicelink.DeviceLink
+import com.nocturne.music.data.settings.AppColorScheme
+import com.nocturne.music.data.settings.AppSettings
+import com.nocturne.music.data.settings.ThemeMode
+import com.nocturne.music.ui.components.IosSwitch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -107,16 +120,16 @@ fun OnboardingScreen(
     var name by rememberSaveable { mutableStateOf(initialName) }
     val focusManager = LocalFocusManager.current
 
-    BackHandler(enabled = page == PAGE_CONNECT) { page = PAGE_NAME }
-    // "Sign in with Google" goes through the app's own sign-in WebView, raised
-    // over this page; the account landing is what ends the welcome.
-    LaunchedEffect(signedIn, page) {
-        if (signedIn && page == PAGE_CONNECT) onFinish()
-    }
+    BackHandler(enabled = page > PAGE_NAME) { page = (page - 1).coerceAtLeast(PAGE_NAME) }
 
     // The mesh never settles on one palette: each crossfade is as long as the
     // hold, so one runs straight into the next.
-    val palette = cyclingMeshPalette(if (page == PAGE_NAME) WelcomeMeshPalettes else ConnectPalettes)
+    val palette = cyclingMeshPalette(
+        when (page) {
+            PAGE_CONNECT -> ConnectPalettes
+            else -> WelcomeMeshPalettes
+        },
+    )
 
     Box(
         modifier
@@ -148,40 +161,60 @@ fun OnboardingScreen(
                 ),
         )
 
-        AnimatedContent(
-            targetState = page,
-            transitionSpec = {
-                val forward = targetState > initialState
-                val slide = tween<IntOffset>(420)
-                (slideInHorizontally(slide) { if (forward) it / 3 else -it / 3 } + fadeIn(tween(320, 100)))
-                    .togetherWith(
-                        slideOutHorizontally(slide) { if (forward) -it / 3 else it / 3 } + fadeOut(tween(200)),
-                    )
-            },
-            label = "onboardingPage",
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
                 .imePadding(),
-        ) { shown ->
-            OnboardingPage {
-                when (shown) {
-                    PAGE_NAME -> NamePage(
-                        name = name,
-                        onNameChange = { name = it.take(NAME_LIMIT) },
-                        onNext = next@{
-                            val chosen = name.trim()
-                            if (chosen.isEmpty()) return@next
-                            focusManager.clearFocus()
-                            onNameChosen(chosen)
-                            if (signedIn) onFinish() else page = PAGE_CONNECT
-                        },
-                    )
-                    else -> ConnectPage(
-                        onBack = { page = PAGE_NAME },
-                        onSignIn = onSignIn,
-                        onSkip = onFinish,
-                    )
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            OnboardingStepPills(
+                currentStep = page,
+                onSelect = { target ->
+                    if (target == PAGE_NAME || name.isNotBlank()) {
+                        focusManager.clearFocus()
+                        if (name.isNotBlank()) onNameChosen(name.trim())
+                        page = target
+                    }
+                },
+            )
+            AnimatedContent(
+                targetState = page,
+                transitionSpec = {
+                    val forward = targetState > initialState
+                    val slide = tween<IntOffset>(420)
+                    (slideInHorizontally(slide) { if (forward) it / 3 else -it / 3 } + fadeIn(tween(320, 100)))
+                        .togetherWith(
+                            slideOutHorizontally(slide) { if (forward) -it / 3 else it / 3 } + fadeOut(tween(200)),
+                        )
+                },
+                label = "onboardingPage",
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) { shown ->
+                OnboardingPage {
+                    when (shown) {
+                        PAGE_NAME -> NamePage(
+                            name = name,
+                            onNameChange = { name = it.take(NAME_LIMIT) },
+                            onNext = next@{
+                                val chosen = name.trim()
+                                if (chosen.isEmpty()) return@next
+                                focusManager.clearFocus()
+                                onNameChosen(chosen)
+                                page = PAGE_APPEARANCE
+                            },
+                        )
+                        PAGE_APPEARANCE -> AppearancePage(
+                            onBack = { page = PAGE_NAME },
+                            onNext = { page = PAGE_CONNECT },
+                        )
+                        else -> ConnectPage(
+                            signedIn = signedIn,
+                            onBack = { page = PAGE_APPEARANCE },
+                            onSignIn = onSignIn,
+                            onFinish = onFinish,
+                        )
+                    }
                 }
             }
         }
@@ -258,43 +291,308 @@ private fun ColumnScope.NamePage(
 }
 
 @Composable
+private fun OnboardingStepPills(
+    currentStep: Int,
+    onSelect: (Int) -> Unit,
+) {
+    val labels = listOf("Welcome", "Appearance", "Sync")
+    Row(
+        modifier = Modifier
+            .widthIn(max = 520.dp)
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        labels.forEachIndexed { index, label ->
+            val active = index == currentStep
+            val completed = index < currentStep
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(
+                        if (active) Color.White.copy(alpha = 0.22f)
+                        else Color.White.copy(alpha = 0.08f),
+                    )
+                    .clickable { onSelect(index) }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(width = if (active) 14.dp else 6.dp, height = 6.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                active -> Color.White
+                                completed -> Color.White.copy(alpha = 0.72f)
+                                else -> Color.White.copy(alpha = 0.35f)
+                            },
+                        ),
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (active) Color.White else Color.White.copy(alpha = 0.68f),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColumnScope.AppearancePage(
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+) {
+    val themeMode by AppSettings.themeMode.collectAsStateWithLifecycle()
+    val colorScheme by AppSettings.colorScheme.collectAsStateWithLifecycle()
+    val accentColorHex by AppSettings.accentColorHex.collectAsStateWithLifecycle()
+    val accentPresets = remember {
+        listOf(
+            null to "Theme",
+            0xFFE11D48L to "Rose",
+            0xFF2563EBL to "Blue",
+            0xFF0EA5E9L to "Sky",
+            0xFF10B981L to "Emerald",
+            0xFFF59E0BL to "Amber",
+            0xFF8B5CF6L to "Purple",
+            0xFFEC4899L to "Pink",
+        )
+    }
+
+    Spacer(Modifier.height(8.dp))
+    BackButton(onBack)
+    Spacer(Modifier.height(16.dp))
+    Title("Make it yours")
+    Spacer(Modifier.height(6.dp))
+    Text(
+        text = "Pick your theme mode, desktop colour scheme, and accent.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = Color.White.copy(alpha = 0.72f),
+    )
+    Spacer(Modifier.height(18.dp))
+
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "THEME MODE",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.6f),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(ThemeMode.DARK, ThemeMode.LIGHT, ThemeMode.SYSTEM).forEach { mode ->
+                    val selected = themeMode == mode
+                    Surface(
+                        onClick = {
+                            AppSettings.setThemeMode(mode)
+                            DeviceLink.pushTheme()
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (selected) Color.White else Color.White.copy(alpha = 0.12f),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = mode.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (selected) Color.Black else Color.White,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 11.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "COLOUR SCHEME",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.6f),
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AppColorScheme.entries.forEach { scheme ->
+                    val selected = scheme == colorScheme
+                    Surface(
+                        onClick = {
+                            AppSettings.setColorScheme(scheme)
+                            DeviceLink.pushTheme()
+                        },
+                        shape = CircleShape,
+                        color = if (selected) Color.White else Color.White.copy(alpha = 0.12f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) Color.White else Color.White.copy(alpha = 0.18f),
+                        ),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(scheme.swatchHex))
+                                    .border(0.5.dp, Color.White.copy(alpha = 0.4f), CircleShape),
+                            )
+                            Text(
+                                text = scheme.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) Color.Black else Color.White,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "ACCENT COLOUR",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.6f),
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                accentPresets.forEach { (hex, label) ->
+                    val selected = hex == accentColorHex
+                    Surface(
+                        onClick = { AppSettings.setAccentColorHex(hex) },
+                        shape = CircleShape,
+                        color = if (selected) Color.White else Color.White.copy(alpha = 0.12f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) Color.White else Color.White.copy(alpha = 0.18f),
+                        ),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(hex ?: colorScheme.swatchHex)),
+                            )
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) Color.Black else Color.White,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Spacer(Modifier.height(16.dp))
+    PillButton(
+        label = stringResource(R.string.onboarding_next),
+        onClick = onNext,
+        primary = true,
+    )
+    Spacer(Modifier.height(16.dp))
+}
+
+@Composable
 private fun ColumnScope.ConnectPage(
+    signedIn: Boolean,
     onBack: () -> Unit,
     onSignIn: () -> Unit,
-    onSkip: () -> Unit,
+    onFinish: () -> Unit,
 ) {
-    Spacer(Modifier.height(16.dp))
+    val matchLinkedTheme by AppSettings.matchLinkedTheme.collectAsStateWithLifecycle()
+
+    Spacer(Modifier.height(8.dp))
     BackButton(onBack)
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(16.dp))
     Title(stringResource(R.string.onboarding_connect_title))
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(10.dp))
     Text(
         text = stringResource(R.string.onboarding_connect_body),
         style = MaterialTheme.typography.bodyLarge,
-        fontSize = 17.sp,
-        lineHeight = 23.sp,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
         color = Color.White.copy(alpha = 0.72f),
     )
 
+    Spacer(Modifier.height(20.dp))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color.White.copy(alpha = 0.12f))
+            .clickable {
+                val next = !matchLinkedTheme
+                AppSettings.setMatchLinkedTheme(next)
+                DeviceLink.onMatchThemeChanged(next)
+            }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = "Match Linked Devices",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+            )
+            Text(
+                text = "Sync colour scheme & Dark/Light mode with paired Nocturne PC",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.68f),
+            )
+        }
+        IosSwitch(
+            checked = matchLinkedTheme,
+            onCheckedChange = { on ->
+                AppSettings.setMatchLinkedTheme(on)
+                DeviceLink.onMatchThemeChanged(on)
+            },
+        )
+    }
+
     Spacer(Modifier.weight(1f))
 
+    if (!signedIn) {
+        PillButton(
+            label = stringResource(R.string.onboarding_sign_in_google),
+            onClick = onSignIn,
+            primary = true,
+            leading = {
+                Image(
+                    painter = painterResource(Res.drawable.ic_google_g),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+            },
+        )
+        Spacer(Modifier.height(12.dp))
+    }
     PillButton(
-        label = stringResource(R.string.onboarding_sign_in_google),
-        onClick = onSignIn,
-        primary = true,
-        leading = {
-            Image(
-                painter = painterResource(Res.drawable.ic_google_g),
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-            )
-        },
-    )
-    Spacer(Modifier.height(12.dp))
-    PillButton(
-        label = stringResource(R.string.onboarding_skip_sign_in),
-        onClick = onSkip,
-        primary = false,
+        label = if (signedIn) "Start Listening" else stringResource(R.string.onboarding_skip_sign_in),
+        onClick = onFinish,
+        primary = signedIn,
     )
     Spacer(Modifier.height(16.dp))
 }
@@ -434,7 +732,8 @@ private fun BackButton(onClick: () -> Unit) {
 }
 
 private const val PAGE_NAME = 0
-private const val PAGE_CONNECT = 1
+private const val PAGE_APPEARANCE = 1
+private const val PAGE_CONNECT = 2
 
 /** Long enough for a full name; the party server keeps the first 80. */
 private const val NAME_LIMIT = 40

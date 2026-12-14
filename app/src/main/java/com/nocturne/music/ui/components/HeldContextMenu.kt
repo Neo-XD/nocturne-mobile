@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nocturne.music.data.settings.AppSettings
+import com.nocturne.music.ui.components.backdrop.Backdrop
 import com.nocturne.music.ui.player.additiveChrome
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
@@ -87,6 +88,7 @@ fun <T : Any> HeldContextMenu(
     onDismiss: () -> Unit,
     /** Tapping the lifted item — open what it stands for. Null leaves it inert. */
     onPreviewClick: ((T) -> Unit)?,
+    backdrop: Backdrop? = null,
     actions: @Composable (T) -> Unit,
 ) {
     val requested = if (item != null && held != null) item to held else null
@@ -200,7 +202,18 @@ fun <T : Any> HeldContextMenu(
                     .then(if (reduceMotion) Modifier else Modifier.shadow(20.dp, cardShape, clip = false))
                     .pointerInput(Unit) {}
                     .clip(cardShape)
-                    .background(plate)
+                    .then(
+                        if (reduceDynamicBlur) {
+                            Modifier.background(plate)
+                        } else if (backdrop != null && isGlassSupported()) {
+                            Modifier.menuBackdropFrost(backdrop, cardShape, plate)
+                        } else {
+                            val plateStyle = remember(dark, plate) {
+                                menuFrost(if (dark) Color.Black else Color.White, alpha = plate.alpha)
+                            }
+                            Modifier.optimizedHazeEffect(state = hazeState, style = plateStyle)
+                        },
+                    )
                     .border(0.5.dp, hairline, cardShape)
                     .then(
                         if (onPreviewClick != null) {
@@ -226,7 +239,13 @@ fun <T : Any> HeldContextMenu(
                     .pointerInput(Unit) {}
                     // The same frosted plate the held item sits on, so the
                     // item and its menu read as one thing lifted off the page.
-                    .iosMenuPanel(fillOverride = plate, rimOverride = hairline)
+                    .iosMenuPanel(
+                        translucent = true,
+                        backdrop = backdrop,
+                        hazeState = hazeState,
+                        fillOverride = plate,
+                        rimOverride = hairline,
+                    )
                     .padding(vertical = 8.dp),
             ) {
                 // Added onto the plate, on a dark one only: see [IosMenuPopover].

@@ -435,6 +435,7 @@ object AppSettings {
     val playbackSpeed = MutableStateFlow(1.0f)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
     val colorScheme = MutableStateFlow(AppColorScheme.MONOCHROME)
+    val accentColorHex = MutableStateFlow<Long?>(null)
     val matchLinkedTheme = MutableStateFlow(false)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
 
@@ -1164,6 +1165,11 @@ object AppSettings {
         }.getOrDefault(UiStyle.DEFAULT)
         colorScheme.value = AppColorScheme.fromId(prefs.getString(KEY_COLOR_SCHEME, null))
             ?: AppColorScheme.MONOCHROME
+        accentColorHex.value = if (prefs.contains(KEY_ACCENT_COLOR_HEX)) {
+            prefs.getLong(KEY_ACCENT_COLOR_HEX, 0L).takeIf { it != 0L }
+        } else {
+            null
+        }
         matchLinkedTheme.value = prefs.getBoolean(KEY_MATCH_LINKED_THEME, false)
         homeStyle.value = runCatching {
             HomeStyle.valueOf(prefs.getString(KEY_HOME_STYLE, null) ?: HomeStyle.NOCTURNE_MUSIC.name)
@@ -1538,6 +1544,13 @@ object AppSettings {
         colorScheme.value = value
         val editor = prefs.edit().putString(KEY_COLOR_SCHEME, value.id)
         if (!fromSync) editor.putLong(KEY_THEME_UPDATED_AT, System.currentTimeMillis())
+        editor.apply()
+    }
+
+    fun setAccentColorHex(value: Long?) {
+        accentColorHex.value = value
+        val editor = prefs.edit()
+        if (value == null) editor.remove(KEY_ACCENT_COLOR_HEX) else editor.putLong(KEY_ACCENT_COLOR_HEX, value)
         editor.apply()
     }
 
@@ -2572,6 +2585,7 @@ object AppSettings {
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_THEME = "theme_mode"
     private const val KEY_COLOR_SCHEME = "color_scheme"
+    private const val KEY_ACCENT_COLOR_HEX = "accent_color_hex"
     private const val KEY_MATCH_LINKED_THEME = "match_linked_theme"
     private const val KEY_THEME_UPDATED_AT = "theme_updated_at_ms"
     private const val KEY_APP_FONT = "app_font"

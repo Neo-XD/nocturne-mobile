@@ -207,6 +207,7 @@ fun SettingsScreen(
     onEqualizer: () -> Unit,
     onOpenReplay: () -> Unit,
     onLyricsSources: () -> Unit,
+    onContributeLyrics: () -> Unit = {},
     onTranslationLanguage: () -> Unit,
     onSources: () -> Unit,
     onListenTogether: () -> Unit,
@@ -276,7 +277,6 @@ fun SettingsScreen(
     val transparentPlayerButtons by AppSettings.transparentPlayerButtons.collectAsStateWithLifecycle()
     val classicSkipIcons by AppSettings.classicSkipIcons.collectAsStateWithLifecycle()
     val unifiedNavBar by AppSettings.unifiedNavBar.collectAsStateWithLifecycle()
-    val appBackdrop by AppSettings.appBackdrop.collectAsStateWithLifecycle()
     val appBackdropBlur by AppSettings.appBackdropBlur.collectAsStateWithLifecycle()
     val appBackdropDim by AppSettings.appBackdropDim.collectAsStateWithLifecycle()
     val uiStyle by AppSettings.uiStyle.collectAsStateWithLifecycle()
@@ -286,6 +286,7 @@ fun SettingsScreen(
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val colorScheme by AppSettings.colorScheme.collectAsStateWithLifecycle()
+    val accentColorHex by AppSettings.accentColorHex.collectAsStateWithLifecycle()
     val matchLinkedTheme by AppSettings.matchLinkedTheme.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
@@ -1147,11 +1148,15 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
-            row("Colour Scheme", "color scheme", "palette", "catppuccin", "tokyo night", "amoled", "neon", "caffeine", "breeze", "glassy") {
+            row("Colour Scheme", "color scheme", "palette", "catppuccin", "tokyo night", "amoled", "neon", "caffeine", "breeze", "glassy", "backdrop", "artwork") {
                 SettingsRow(
                     icon = Icons.Rounded.Brightness4,
                     title = "Colour Scheme",
-                    subtitle = colorScheme.label,
+                    subtitle = if (colorScheme == AppColorScheme.GLASSY) {
+                        "Glassy — blurred artwork backdrop"
+                    } else {
+                        colorScheme.label
+                    },
                 )
                 androidx.compose.foundation.lazy.LazyRow(
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
@@ -1199,6 +1204,102 @@ fun SettingsScreen(
                                 )
                                 Text(
                                     text = scheme.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                if (colorScheme == AppColorScheme.GLASSY) {
+                    SliderRow(
+                        icon = SfIcons.BlurOn,
+                        title = stringResource(R.string.app_backdrop_blur),
+                        value = "${appBackdropBlur.roundToInt()} dp",
+                        sliderValue = appBackdropBlur,
+                        onSliderValue = AppSettings::setAppBackdropBlur,
+                        valueRange = AppSettings.APP_BACKDROP_BLUR_RANGE,
+                        steps = 0,
+                    )
+                    SliderRow(
+                        icon = SfIcons.Gradient,
+                        title = stringResource(R.string.app_backdrop_dim),
+                        value = "${(appBackdropDim * 100).roundToInt()}%",
+                        sliderValue = appBackdropDim,
+                        onSliderValue = AppSettings::setAppBackdropDim,
+                        valueRange = 0f..1f,
+                        steps = 0,
+                    )
+                }
+            }
+            row("Accent Colour", "accent", "color", "tint", "rose", "blue", "green", "purple", "orange") {
+                val accentPresets = remember {
+                    listOf(
+                        null to "Theme",
+                        0xFFE11D48L to "Rose",
+                        0xFF2563EBL to "Blue",
+                        0xFF0EA5E9L to "Sky",
+                        0xFF10B981L to "Emerald",
+                        0xFF84CC16L to "Lime",
+                        0xFFF59E0BL to "Amber",
+                        0xFFF97316L to "Orange",
+                        0xFF8B5CF6L to "Purple",
+                        0xFFEC4899L to "Pink",
+                    )
+                }
+                val selectedLabel = accentPresets.firstOrNull { it.first == accentColorHex }?.second ?: "Custom"
+                SettingsRow(
+                    icon = SfIcons.Gradient,
+                    title = "Accent Colour",
+                    subtitle = selectedLabel,
+                )
+                androidx.compose.foundation.lazy.LazyRow(
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        start = ROW_INSET,
+                        end = ROW_INSET,
+                        bottom = 14.dp,
+                    ),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                ) {
+                    items(accentPresets.size) { index ->
+                        val (hex, label) = accentPresets[index]
+                        val selected = hex == accentColorHex
+                        androidx.compose.material3.Surface(
+                            onClick = { AppSettings.setAccentColorHex(hex) },
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                            },
+                            border = androidx.compose.foundation.BorderStroke(
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                                },
+                            ),
+                        ) {
+                            androidx.compose.foundation.layout.Row(
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            ) {
+                                androidx.compose.foundation.layout.Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .background(
+                                            color = if (hex != null) Color(hex) else Color(colorScheme.swatchHex),
+                                            shape = androidx.compose.foundation.shape.CircleShape,
+                                        ),
+                                )
+                                Text(
+                                    text = label,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = if (selected) {
                                         MaterialTheme.colorScheme.primary
@@ -1341,38 +1442,6 @@ fun SettingsScreen(
             }
         }
         SearchableSettingsGroup(search, header = stringResource(R.string.appearance_group_effects)) {
-            val appBackdropTitle = stringResource(R.string.app_backdrop)
-            row(appBackdropTitle, "background", "artwork", "album art", "blur", "backdrop", "wallpaper") {
-                SettingsRow(
-                    icon = SfIcons.BlurOn,
-                    title = appBackdropTitle,
-                    subtitle = stringResource(R.string.app_backdrop_subtitle),
-                    trailing = {
-                        IosSwitch(checked = appBackdrop, onCheckedChange = AppSettings::setAppBackdrop)
-                    },
-                    onClick = { AppSettings.setAppBackdrop(!appBackdrop) },
-                )
-                if (appBackdrop) {
-                    SliderRow(
-                        icon = SfIcons.BlurOn,
-                        title = stringResource(R.string.app_backdrop_blur),
-                        value = "${appBackdropBlur.roundToInt()} dp",
-                        sliderValue = appBackdropBlur,
-                        onSliderValue = AppSettings::setAppBackdropBlur,
-                        valueRange = AppSettings.APP_BACKDROP_BLUR_RANGE,
-                        steps = 0,
-                    )
-                    SliderRow(
-                        icon = SfIcons.Gradient,
-                        title = stringResource(R.string.app_backdrop_dim),
-                        value = "${(appBackdropDim * 100).roundToInt()}%",
-                        sliderValue = appBackdropDim,
-                        onSliderValue = AppSettings::setAppBackdropDim,
-                        valueRange = 0f..1f,
-                        steps = 0,
-                    )
-                }
-            }
             val fontTitle = stringResource(R.string.font)
             row(fontTitle, "typeface", "sf pro", "legacy") {
                 SettingsRow(
@@ -1737,6 +1806,15 @@ fun SettingsScreen(
                             .ifEmpty { stringResource(R.string.no_lyrics_sources_enabled) },
                         trailing = { Chevron() },
                         onClick = onLyricsSources,
+                    )
+                }
+                row("Contribute Lyrics", "limusic", "lyrics", "sync", "community", "submit") {
+                    SettingsRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = "Contribute Lyrics",
+                        subtitle = "Sync and share community lyrics (Powered by Limusic)",
+                        trailing = { Chevron() },
+                        onClick = onContributeLyrics,
                     )
                 }
                 val translationLanguageTitle = stringResource(R.string.translation_language)

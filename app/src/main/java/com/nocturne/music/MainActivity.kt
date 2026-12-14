@@ -428,6 +428,7 @@ class MainActivity : AppCompatActivity() {
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val colorScheme by AppSettings.colorScheme.collectAsStateWithLifecycle()
+            val accentColorHex by AppSettings.accentColorHex.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
             val uiStyle by AppSettings.uiStyle.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
@@ -443,7 +444,13 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            NocturneTheme(darkTheme = darkTheme, font = appFont, uiStyle = uiStyle, colorScheme = colorScheme) {
+            NocturneTheme(
+                darkTheme = darkTheme,
+                font = appFont,
+                uiStyle = uiStyle,
+                colorScheme = colorScheme,
+                accentColorHex = accentColorHex,
+            ) {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for BitChord, is a page that
                 // paints no background of its own. Everywhere a page is not
@@ -687,6 +694,7 @@ private fun BitChordApp(
     var editingSignatureApi by remember { mutableStateOf(false) }
     var librarySortMenuOpen by remember { mutableStateOf(false) }
     var showLyricsSources by remember { mutableStateOf(false) }
+    var showLimusicContribute by remember { mutableStateOf(false) }
     var showAppLanguage by remember { mutableStateOf(false) }
     var showTranslationLanguage by remember { mutableStateOf(false) }
     var showAccountSelector by remember { mutableStateOf(false) }
@@ -3266,6 +3274,7 @@ private fun BitChordApp(
                                         navigator.push(AppRoute.Replay)
                                     },
                                     onLyricsSources = { showLyricsSources = true },
+                                    onContributeLyrics = { showLimusicContribute = true },
                                     onTranslationLanguage = { showTranslationLanguage = true },
                                     onSources = { navigator.push(AppRoute.Sources) },
                                     onListenTogether = { navigator.push(AppRoute.ListenTogether) },
@@ -5091,6 +5100,7 @@ private fun BitChordApp(
                         viewModel.openDetail(id, song.albumName ?: song.title, song.artist, song.thumbnailUrl, BrowseType.ALBUM)
                     }
                 },
+                backdrop = pageBackdrop,
             ) { song ->
                 songMenuBody(song)
             }
@@ -5493,6 +5503,7 @@ private fun BitChordApp(
                         )
                     }
                 },
+                backdrop = pageBackdrop,
             ) { target ->
                 browseMenuBody(target)
             }
@@ -5677,64 +5688,23 @@ private fun BitChordApp(
             }
         }
 
-        if (showLyricsSources) {
-            BackHandler { showLyricsSources = false }
-            LyricsSourcesDialog(
-                hazeState = hazeState,
-                onDismiss = { showLyricsSources = false },
-            )
-        }
-
-        if (songSortMenuOpen) {
-            BackHandler { songSortMenuOpen = false }
-            FrostedSortMenu(
-                hazeState = hazeState,
-                selected = songSort,
-                onSelect = { option ->
-                    detail?.browseId?.let { AppSettings.setDetailSongSort(it, option) }
-                    songSortMenuOpen = false
-                },
-                // Flipping the date direction deliberately leaves the menu up:
-                // closing it here would cut the arrow's rotation animation off
-                // before it played, and the open menu lets the direction flip
-                // read against the list reordering behind the frost.
-                onFlipDateDirection = {
-                    detail?.browseId?.let { browseId ->
-                        val next = when (songSort) {
-                            SongSort.DATE_ADDED_DESC -> SongSort.DATE_ADDED_ASC
-                            SongSort.DATE_ADDED_ASC -> SongSort.DATE_ADDED_DESC
-                            else -> SongSort.DATE_ADDED_DESC
-                        }
-                        AppSettings.setDetailSongSort(browseId, next)
-                    }
-                },
-                onDismiss = { songSortMenuOpen = false },
-            )
-        }
-
-        val menuFolder = detail?.browseId?.takeIf { it.isDeviceFolder() }
-        if (folderMenuOpen && menuFolder != null) {
-            BackHandler { folderMenuOpen = false }
-            val downloadsFolder = menuFolder == "local:downloads"
-            val viewType = folderViewTypeOf(menuFolder)
-            FrostedFolderMenu(
-                hazeState = hazeState,
-                sort = folderSortOf(menuFolder),
-                viewType = viewType,
-                onSort = { option ->
-                    if (downloadsFolder) AppSettings.setDownloadedMusicSort(option)
-                    else AppSettings.setLocalMusicSort(option)
-                    folderMenuOpen = false
-                },
-                onToggleViewType = {
-                    val next = if (viewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID
-                    if (downloadsFolder) AppSettings.setDownloadedMusicViewType(next)
-                    else AppSettings.setLocalMusicViewType(next)
-                    folderMenuOpen = false
-                },
-                onDismiss = { folderMenuOpen = false },
-            )
-        }
+        BitChordAuxiliaryMenusHost(
+            showLyricsSources = showLyricsSources,
+            showLimusicContribute = showLimusicContribute,
+            hazeState = hazeState,
+            currentSong = activeTrack ?: playerSong,
+            currentPositionMs = { player.position.positionMs },
+            onDismissLyricsSources = { showLyricsSources = false },
+            onDismissLimusicContribute = { showLimusicContribute = false },
+            songSortMenuOpen = songSortMenuOpen,
+            songSort = songSort,
+            detailBrowseId = detail?.browseId,
+            onDismissSongSort = { songSortMenuOpen = false },
+            folderMenuOpen = folderMenuOpen,
+            folderSortOf = folderSortOf,
+            folderViewTypeOf = folderViewTypeOf,
+            onDismissFolderMenu = { folderMenuOpen = false },
+        )
 
         BitChordAccountAndLanguageDialogs(
             showAccountSelector = showAccountSelector,
@@ -6612,6 +6582,86 @@ private const val TAB_LIBRARY = 1
 private const val TAB_YOU = 2
 private const val TAB_SEARCH = 3
 
+/** Non-inline host so auxiliary dialogs compile outside BitChordApp's 64 KB bytecode limit. */
+@Composable
+private fun BitChordAuxiliaryMenusHost(
+    showLyricsSources: Boolean,
+    showLimusicContribute: Boolean,
+    hazeState: dev.chrisbanes.haze.HazeState,
+    currentSong: com.nocturne.music.data.model.Song?,
+    currentPositionMs: () -> Long,
+    onDismissLyricsSources: () -> Unit,
+    onDismissLimusicContribute: () -> Unit,
+    songSortMenuOpen: Boolean,
+    songSort: SongSort,
+    detailBrowseId: String?,
+    onDismissSongSort: () -> Unit,
+    folderMenuOpen: Boolean,
+    folderSortOf: (String) -> LocalMusicSort,
+    folderViewTypeOf: (String) -> LibraryViewType,
+    onDismissFolderMenu: () -> Unit,
+) {
+    if (showLyricsSources) {
+        BackHandler { onDismissLyricsSources() }
+        LyricsSourcesDialog(
+            hazeState = hazeState,
+            onDismiss = onDismissLyricsSources,
+        )
+    }
+    if (showLimusicContribute) {
+        com.nocturne.music.ui.components.LimusicContributeSheet(
+            currentSong = currentSong,
+            currentPositionMs = currentPositionMs,
+            onDismiss = onDismissLimusicContribute,
+        )
+    }
+    if (songSortMenuOpen) {
+        BackHandler { onDismissSongSort() }
+        FrostedSortMenu(
+            hazeState = hazeState,
+            selected = songSort,
+            onSelect = { option ->
+                detailBrowseId?.let { AppSettings.setDetailSongSort(it, option) }
+                onDismissSongSort()
+            },
+            onFlipDateDirection = {
+                detailBrowseId?.let { browseId ->
+                    val next = when (songSort) {
+                        SongSort.DATE_ADDED_DESC -> SongSort.DATE_ADDED_ASC
+                        SongSort.DATE_ADDED_ASC -> SongSort.DATE_ADDED_DESC
+                        else -> SongSort.DATE_ADDED_DESC
+                    }
+                    AppSettings.setDetailSongSort(browseId, next)
+                }
+            },
+            onDismiss = onDismissSongSort,
+        )
+    }
+    val menuFolder = detailBrowseId?.takeIf { it.isDeviceFolder() }
+    if (folderMenuOpen && menuFolder != null) {
+        BackHandler { onDismissFolderMenu() }
+        val downloadsFolder = menuFolder == "local:downloads"
+        val viewType = folderViewTypeOf(menuFolder)
+        FrostedFolderMenu(
+            hazeState = hazeState,
+            sort = folderSortOf(menuFolder),
+            viewType = viewType,
+            onSort = { option ->
+                if (downloadsFolder) AppSettings.setDownloadedMusicSort(option)
+                else AppSettings.setLocalMusicSort(option)
+                onDismissFolderMenu()
+            },
+            onToggleViewType = {
+                val next = if (viewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID
+                if (downloadsFolder) AppSettings.setDownloadedMusicViewType(next)
+                else AppSettings.setLocalMusicViewType(next)
+                onDismissFolderMenu()
+            },
+            onDismiss = onDismissFolderMenu,
+        )
+    }
+}
+
 /** The artwork under the pages, in one layer; a non-inline host so the pages compile outside BitChordApp's 64 KB method. */
 @Composable
 private fun ArtworkPageLayer(
@@ -6627,13 +6677,13 @@ private fun ArtworkPageLayer(
     }
 }
 
-/** The track's cover behind every page, blurred and dimmed as the user has it set. */
+/** The track's cover behind every page, active under the Glassy theme. */
 @Composable
 private fun AppArtworkBackdrop(artUrlOrNull: String?, darkTheme: Boolean, reduceDynamicBlur: Boolean) {
-    val artBackdropOn by AppSettings.appBackdrop.collectAsStateWithLifecycle()
+    val colorScheme by AppSettings.colorScheme.collectAsStateWithLifecycle()
     val artBackdropBlur by AppSettings.appBackdropBlur.collectAsStateWithLifecycle()
     val artBackdropDim by AppSettings.appBackdropDim.collectAsStateWithLifecycle()
-    if (artBackdropOn && artUrlOrNull != null) {
+    if (colorScheme == com.nocturne.music.data.settings.AppColorScheme.GLASSY && artUrlOrNull != null) {
         androidx.compose.animation.Crossfade(
             targetState = artUrlOrNull,
             animationSpec = tween(600),
