@@ -1236,10 +1236,11 @@ fun SettingsScreen(
                     )
                 }
             }
-            row("Accent Colour", "accent", "color", "tint", "rose", "blue", "green", "purple", "orange") {
+            row("Accent Colour", "accent", "color", "tint", "monochrome", "white", "black", "rose", "blue", "green", "purple", "orange") {
                 val accentPresets = remember {
                     listOf(
                         null to "Theme",
+                        AppSettings.ACCENT_MONOCHROME to "Monochrome",
                         0xFFE11D48L to "Rose",
                         0xFF2563EBL to "Blue",
                         0xFF0EA5E9L to "Sky",
@@ -1294,7 +1295,11 @@ fun SettingsScreen(
                                     modifier = Modifier
                                         .size(10.dp)
                                         .background(
-                                            color = if (hex != null) Color(hex) else Color(colorScheme.swatchHex),
+                                            color = when (hex) {
+                                                null -> Color(colorScheme.swatchHex)
+                                                AppSettings.ACCENT_MONOCHROME -> MaterialTheme.colorScheme.onSurface
+                                                else -> Color(hex)
+                                            },
                                             shape = androidx.compose.foundation.shape.CircleShape,
                                         ),
                                 )

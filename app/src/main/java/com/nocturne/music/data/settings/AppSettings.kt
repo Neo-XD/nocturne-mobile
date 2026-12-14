@@ -435,6 +435,8 @@ object AppSettings {
     val playbackSpeed = MutableStateFlow(1.0f)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
     val colorScheme = MutableStateFlow(AppColorScheme.MONOCHROME)
+    /** Null = theme default; [ACCENT_MONOCHROME] = adaptive black/white; else ARGB hex. */
+    const val ACCENT_MONOCHROME: Long = -1L
     val accentColorHex = MutableStateFlow<Long?>(null)
     val matchLinkedTheme = MutableStateFlow(false)
     val appFont = MutableStateFlow(AppFont.DEFAULT)

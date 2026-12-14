@@ -353,6 +353,7 @@ private fun ColumnScope.AppearancePage(
     val accentPresets = remember {
         listOf(
             null to "Theme",
+            AppSettings.ACCENT_MONOCHROME to "Monochrome",
             0xFFE11D48L to "Rose",
             0xFF2563EBL to "Blue",
             0xFF0EA5E9L to "Sky",
@@ -491,7 +492,13 @@ private fun ColumnScope.AppearancePage(
                                 Modifier
                                     .size(10.dp)
                                     .clip(CircleShape)
-                                    .background(Color(hex ?: colorScheme.swatchHex)),
+                                    .background(
+                                        when (hex) {
+                                            null -> Color(colorScheme.swatchHex)
+                                            AppSettings.ACCENT_MONOCHROME -> Color.White
+                                            else -> Color(hex)
+                                        },
+                                    ),
                             )
                             Text(
                                 text = label,

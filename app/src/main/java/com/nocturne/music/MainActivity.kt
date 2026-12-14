@@ -2999,7 +2999,9 @@ private fun BitChordApp(
                             .then(
                                 when {
                                     reduceDynamicBlur -> Modifier
-                                    glassActive && glassSamplesBackdrop -> Modifier.squareLayerBackdrop(squareBackdrop)
+                                    glassActive && glassSamplesBackdrop -> Modifier
+                                        .squareLayerBackdrop(squareBackdrop)
+                                        .hazeSource(hazeState)
                                     else -> Modifier.hazeSource(hazeState)
                                 },
                             ),
@@ -4480,8 +4482,8 @@ private fun BitChordApp(
         // the menus are below, so a menu opening recomposes only this.
         Isolated {
             val pageMenuUp =
-                (songActions != null && songMenuOrigin == null && !(menuFromPlayer && playerRaised)) ||
-                    (browseActions != null && browseMenuOrigin == null && !browseRenameInSheet)
+                (songActions != null && !(menuFromPlayer && playerRaised)) ||
+                    (browseActions != null && !browseRenameInSheet)
             LaunchedEffect(pageMenuUp, reduceDynamicBlur) {
                 if (pageMenuUp && !reduceDynamicBlur && isGlassSupported()) {
                     pageBackdrop.capture()

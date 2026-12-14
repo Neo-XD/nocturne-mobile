@@ -516,13 +516,17 @@ fun NocturneTheme(
         AppColorScheme.BREEZE -> if (darkTheme) BreezeDarkColors else BreezeLightColors
     }
     val resolvedColors = if (accentColorHex != null) {
-        val accent = Color(accentColorHex)
+        val accent = if (accentColorHex == com.nocturne.music.data.settings.AppSettings.ACCENT_MONOCHROME) {
+            if (darkTheme) Color.White else Color.Black
+        } else {
+            Color(accentColorHex)
+        }
         val onAccent = if (accent.luminance() > 0.52f) Color.Black else Color.White
         baseColors.copy(
             primary = accent,
             onPrimary = onAccent,
             primaryContainer = accent.copy(alpha = if (darkTheme) 0.24f else 0.16f),
-            onPrimaryContainer = if (darkTheme) accent else accent,
+            onPrimaryContainer = accent,
         )
     } else {
         baseColors
