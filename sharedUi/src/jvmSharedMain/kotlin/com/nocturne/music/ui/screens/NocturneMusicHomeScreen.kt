@@ -1,5 +1,11 @@
 package com.nocturne.music.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,11 +30,14 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,11 +49,15 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -54,6 +67,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -134,6 +148,7 @@ fun NocturneMusicHomeScreen(
     currentSong: Song? = null,
     isPlaying: Boolean = false,
     onMoodClick: ((TopPickMood, String) -> Unit)? = null,
+    onRandomRadio: (() -> Unit)? = null,
     musicSource: String = "ytm",
     spotifyConnected: Boolean = false,
     onSelectMusicSource: ((String) -> Unit)? = null,
@@ -187,6 +202,20 @@ fun NocturneMusicHomeScreen(
             ?: shelves.indexOfFirst { it.layout == ShelfLayout.LIST }.takeIf { it >= 0 }
             ?: 0
     }
+    val speedDialEntries = remember(shelves) {
+        val seen = HashSet<String>()
+        buildList {
+            for (shelf in shelves) {
+                for (item in shelf.items) {
+                    val key = item.videoId ?: item.browseId ?: item.title
+                    if (seen.add(key)) {
+                        add(item to shelf.title)
+                        if (size >= 27) return@buildList
+                    }
+                }
+            }
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         // Anchored behind the LazyColumn so overscroll bounce at the top never
@@ -222,41 +251,6 @@ fun NocturneMusicHomeScreen(
                             .fillMaxWidth()
                             .padding(top = contentPadding.calculateTopPadding()),
                     ) {
-                        if (onSelectMusicSource != null && (spotifyConnected || musicSource == "spotify")) {
-                            Row(
-                                modifier = Modifier
-                                    .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                listOf("ytm" to "YouTube Music", "spotify" to "Spotify · Exp").forEach { (id, label) ->
-                                    val active = musicSource == id
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = if (active) {
-                                            if (id == "spotify") Color(0xFF1DB954) else MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
-                                        },
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .clickable { onSelectMusicSource(id) },
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (active) {
-                                                if (id == "spotify") Color.Black else MaterialTheme.colorScheme.onPrimary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            },
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                                        )
-                                    }
-                                }
-                            }
-                        }
                         // Horizontal Mood Chips
                         if (onMoodClick != null) {
                             Row(
@@ -368,15 +362,25 @@ fun NocturneMusicHomeScreen(
                         }
                     }
 
-                    val shortcutItems = shelves.firstOrNull()?.items?.take(6).orEmpty()
-                    if (shortcutItems.size >= 2) {
+                    if (speedDialEntries.size >= 3) {
                         item(key = "nocturne-shortcuts", contentType = "shortcuts") {
-                            NocturneShortcutsGrid(
-                                items = shortcutItems,
-                                shelfTitle = shelves.first().title,
+                            NocturneSpeedDialGrid(
+                                entries = speedDialEntries,
+                                listenerName = listenerName,
+                                avatarUrl = avatarUrl,
                                 onItemClick = onItemClick,
                                 onItemLongPress = onItemLongPress,
                                 currentSong = currentSong,
+                                isPlaying = isPlaying,
+                                onRandomRadio = {
+                                    if (onRandomRadio != null) {
+                                        onRandomRadio()
+                                    } else {
+                                        speedDialEntries.randomOrNull()?.let { (item, title) ->
+                                            onItemClick(item, title)
+                                        }
+                                    }
+                                },
                             )
                         }
                     }
@@ -499,73 +503,305 @@ private fun NocturneHomeBackdrop(
     }
 }
 
-/** 2-column compact Quick Shortcuts grid inspired by LiMusic's ShortcutsSection. */
+/** YouTube Music–style Speed Dial: swipeable 3×3 pages of square artwork tiles with titles overlaid. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NocturneShortcutsGrid(
-    items: List<ShelfItem>,
-    shelfTitle: String,
+private fun NocturneSpeedDialGrid(
+    entries: List<Pair<ShelfItem, String>>,
+    listenerName: String?,
+    avatarUrl: String?,
     onItemClick: (ShelfItem, String) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
     currentSong: Song?,
+    isPlaying: Boolean,
+    onRandomRadio: () -> Unit,
 ) {
+    // 8 artwork tiles per 3x3 page + 1 bottom-right Dice tile = 9 tiles per page.
+    val pages = remember(entries) { entries.chunked(8).take(3) }
+    if (pages.isEmpty()) return
+    val pagerState = rememberPagerState(pageCount = { pages.size })
+    val kicker = remember(listenerName) {
+        listenerName?.trim()?.takeIf { it.isNotBlank() }?.uppercase() ?: "YOUR FAVOURITES"
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(top = 6.dp, bottom = 14.dp),
     ) {
-        items.chunked(2).forEach { pair ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // Header row matching YTM Speed Dial: small avatar + kicker + bold "Speed dial"
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (!avatarUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = avatarUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .border(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), CircleShape),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = kicker,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "Speed dial",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
+
+        HorizontalPager(
+            state = pagerState,
+            pageSpacing = 0.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) { pageIndex ->
+            val pageEntries = pages[pageIndex]
+            val slots: List<Pair<ShelfItem, String>?> = buildList(9) {
+                addAll(pageEntries.take(8))
+                while (size < 8) add(null)
+                // Slot 8 (index 8, bottom-right) is reserved for the Random Radio dice tile.
+                add(null)
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PAGE_GUTTER),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                pair.forEach { item ->
-                    val active = currentSong != null && item.videoId != null && item.videoId == currentSong.videoId
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (active) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(56.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .longPressMenuClickable(
-                                onClick = { onItemClick(item, shelfTitle) },
-                                onLongClick = onItemLongPress?.let { { it(item) } },
-                            )
-                            .contextClick(onItemLongPress?.let { { it(item) } }),
+                for (rowIdx in 0 until 3) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            AsyncImage(
-                                model = item.thumbnailUrl?.artworkAt(ROW_ART_PX),
-                                contentDescription = item.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(56.dp)
-                                    .clip(RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp)),
-                            )
-                            Text(
-                                text = item.title,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 10.dp),
-                            )
+                        for (colIdx in 0 until 3) {
+                            val slotIdx = rowIdx * 3 + colIdx
+                            val tileShape = RoundedCornerShape(10.dp)
+                            if (slotIdx == 8) {
+                                // Bottom-right tile IS a full die that rolls on tap and starts a personalized radio.
+                                SpeedDialDiceTile(
+                                    onRoll = onRandomRadio,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .aspectRatio(1f),
+                                )
+                            } else {
+                                val entry = slots[slotIdx]
+                                if (entry == null) {
+                                    Spacer(Modifier.weight(1f).aspectRatio(1f))
+                                } else {
+                                    val (item, shelfTitle) = entry
+                                    val active = currentSong != null && item.videoId != null && item.videoId == currentSong.videoId
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .aspectRatio(1f)
+                                            .clip(tileShape)
+                                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                                            .then(
+                                                if (active) {
+                                                    Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, tileShape)
+                                                } else {
+                                                    Modifier.border(
+                                                        0.5.dp,
+                                                        Color.White.copy(alpha = 0.10f),
+                                                        tileShape,
+                                                    )
+                                                },
+                                            )
+                                            .longPressMenuClickable(
+                                                onClick = { onItemClick(item, shelfTitle) },
+                                                onLongClick = onItemLongPress?.let { { it(item) } },
+                                            )
+                                            .contextClick(onItemLongPress?.let { { it(item) } }),
+                                    ) {
+                                        AsyncImage(
+                                            model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),
+                                            contentDescription = item.title,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .background(
+                                                    Brush.verticalGradient(
+                                                        0.40f to Color.Transparent,
+                                                        1.0f to Color.Black.copy(alpha = 0.85f),
+                                                    ),
+                                                ),
+                                        )
+                                        if (active && isPlaying) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .padding(6.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color.Black.copy(alpha = 0.55f))
+                                                    .padding(4.dp),
+                                            ) {
+                                                SearchPlayingBars()
+                                            }
+                                        }
+                                        Text(
+                                            text = item.title,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color.White,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier
+                                                .align(Alignment.BottomStart)
+                                                .padding(horizontal = 8.dp, vertical = 7.dp),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                if (pair.size == 1) {
-                    Spacer(Modifier.weight(1f))
+            }
+        }
+
+        if (pages.size > 1) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(pages.size) { idx ->
+                    val selected = pagerState.currentPage == idx
+                    Box(
+                        modifier = Modifier
+                            .size(if (selected) 7.dp else 5.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (selected) {
+                                    MaterialTheme.colorScheme.onBackground
+                                } else {
+                                    MaterialTheme.colorScheme.onBackground.copy(alpha = 0.28f)
+                                },
+                            ),
+                    )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Full-tile stylized die for Speed Dial's bottom-right slot.
+ * Tapping spins and bounces the die while cycling its pip face (1–6), then starts a personalized radio.
+ */
+@Composable
+private fun SpeedDialDiceTile(
+    onRoll: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    var face by remember { mutableIntStateOf(5) }
+    var rolling by remember { mutableStateOf(false) }
+    val rotation = remember { Animatable(0f) }
+    val scale = remember { Animatable(1f) }
+    val tileShape = RoundedCornerShape(14.dp)
+    val bgStart = MaterialTheme.colorScheme.primaryContainer
+    val bgEnd = MaterialTheme.colorScheme.secondaryContainer
+    val pipColor = MaterialTheme.colorScheme.onPrimaryContainer
+    val borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
+
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                rotationZ = rotation.value
+                scaleX = scale.value
+                scaleY = scale.value
+            }
+            .clip(tileShape)
+            .background(Brush.linearGradient(listOf(bgStart, bgEnd)))
+            .border(1.dp, borderColor, tileShape)
+            .clickable(enabled = !rolling) {
+                rolling = true
+                scope.launch {
+                    // Kick off bounce + 360° roll while cycling pip faces mid-air.
+                    launch {
+                        scale.animateTo(0.84f, tween(90))
+                        scale.animateTo(1.06f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium))
+                        scale.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow))
+                    }
+                    launch {
+                        repeat(4) {
+                            delay(75)
+                            face = ((face % 6) + 1)
+                        }
+                        face = (1..6).random()
+                    }
+                    rotation.snapTo(0f)
+                    rotation.animateTo(360f, tween(420, easing = FastOutSlowInEasing))
+                    rotation.snapTo(0f)
+                    rolling = false
+                    onRoll()
+                }
+            },
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val pipR = minOf(w, h) * 0.088f
+            val lo = 0.27f
+            val mid = 0.50f
+            val hi = 0.73f
+
+            // Subtle inner die recess highlight
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = 0.16f),
+                    0.5f to Color.Transparent,
+                    1f to Color.Black.copy(alpha = 0.14f),
+                ),
+            )
+
+            val coords: List<Pair<Float, Float>> = when (face) {
+                1 -> listOf(mid to mid)
+                2 -> listOf(lo to lo, hi to hi)
+                3 -> listOf(lo to lo, mid to mid, hi to hi)
+                4 -> listOf(lo to lo, hi to lo, lo to hi, hi to hi)
+                5 -> listOf(lo to lo, hi to lo, mid to mid, lo to hi, hi to hi)
+                else -> listOf(lo to lo, hi to lo, lo to mid, hi to mid, lo to hi, hi to hi)
+            }
+            coords.forEach { (fx, fy) ->
+                val cx = w * fx
+                val cy = h * fy
+                // Soft pip shadow for tactile depth
+                drawCircle(
+                    color = Color.Black.copy(alpha = 0.22f),
+                    radius = pipR,
+                    center = Offset(cx, cy + pipR * 0.18f),
+                )
+                drawCircle(
+                    color = pipColor,
+                    radius = pipR,
+                    center = Offset(cx, cy),
+                )
             }
         }
     }

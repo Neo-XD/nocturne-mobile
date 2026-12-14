@@ -76,6 +76,8 @@ fun TopBarAccountMenuOverlay(
     onOpenDeviceLink: () -> Unit,
     onOpenListenTogether: () -> Unit,
     onOpenSettings: () -> Unit,
+    musicSource: String = "ytm",
+    onSelectMusicSource: ((String) -> Unit)? = null,
 ) {
     val glassActive = LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur
     val glassConfig = rememberSquareGlassConfig()
@@ -152,6 +154,57 @@ fun TopBarAccountMenuOverlay(
                     )
                     .padding(vertical = 8.dp),
             ) {
+                if (onSelectMusicSource != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        listOf("ytm" to "YouTube Music", "spotify" to "Spotify · Exp").forEach { (id, label) ->
+                            val active = musicSource == id
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(
+                                        when {
+                                            active && id == "spotify" -> Color(0xFF1DB954)
+                                            active -> MaterialTheme.colorScheme.primary
+                                            else -> Color.Transparent
+                                        },
+                                    )
+                                    .clickable {
+                                        if (!active) onSelectMusicSource(id)
+                                        onDismiss()
+                                    }
+                                    .padding(vertical = 7.dp, horizontal = 6.dp),
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    color = when {
+                                        active && id == "spotify" -> Color.Black
+                                        active -> MaterialTheme.colorScheme.onPrimary
+                                        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 6.dp, horizontal = 14.dp),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                    )
+                }
+
                 if (googleAccounts.isNotEmpty()) {
                     googleAccounts.forEach { acc ->
                         val isCurrent = acc.accountId == activeAccountId

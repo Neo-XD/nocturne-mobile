@@ -12,6 +12,7 @@ import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.memory.MemoryCache
 import coil3.request.allowHardware
+import coil3.request.allowRgb565
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
@@ -234,7 +235,7 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
             }
             .memoryCache {
                 MemoryCache.Builder()
-                    .maxSizePercent(context, 0.20)
+                    .maxSizePercent(context, 0.15)
                     .build()
             }
             .diskCache {
@@ -243,9 +244,9 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
                     .maxSizeBytes(100L * 1024 * 1024)
                     .build()
             }
-            // Covers arriving with a hard cut read as the list flickering as
-            // it scrolls; a short fade reads as them developing.
-            .crossfade(200)
+            // Shorter crossfade + RGB_565 for opaque covers halves cover bitmap RAM and smooths fast flings.
+            .crossfade(120)
+            .allowRgb565(true)
             .allowHardware(!emulatedGpu)
             .build()
 

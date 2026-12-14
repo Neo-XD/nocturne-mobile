@@ -1110,17 +1110,6 @@ private fun SquareExactGlassNavBar(
         Color(grey, grey, grey, alpha)
     }
 
-    val barSurface = if (useLiquidGlass) {
-        Modifier.squareLiquidGlass(
-            config = barConfig,
-            shape = ContinuousCapsule(),
-            blurRadiusDp = barConfig.blurRadius,
-            highlightAlpha = 0.3f,
-        )
-    } else {
-        fallbackSurface()
-    }
-
     // Tabs order from MainActivity: 0=Home, 1=Library, 2=You, 3=Search.
     // Left pill: [Home (0), Library (1)]; Right pill: [Search (3), You (2)].
     val leftIndices = remember(tabs.size) {
@@ -1133,8 +1122,21 @@ private fun SquareExactGlassNavBar(
 
     val isMinimized = scrollConnection.isInline
     var expandedSection by remember { mutableStateOf<String?>(null) }
+    var isMorphingWidth by remember { mutableStateOf(false) }
     LaunchedEffect(isMinimized) {
         if (!isMinimized) expandedSection = null
+    }
+
+    val barSurface = if (useLiquidGlass) {
+        Modifier.squareLiquidGlass(
+            config = barConfig,
+            shape = ContinuousCapsule(),
+            blurRadiusDp = barConfig.blurRadius,
+            highlightAlpha = 0.3f,
+            heldWhileMoving = { isMorphingWidth },
+        )
+    } else {
+        fallbackSurface()
     }
 
     val leftLocalSelected = leftIndices.indexOf(selectedIndex)
@@ -1400,6 +1402,7 @@ private fun SquareExactGlassNavBar(
                     val animLeftW by animateDpAsState(targetLeftW, widthSpring, label = "navLeftW")
                     val animCenterW by animateDpAsState(targetCenterW, widthSpring, label = "navCenterW")
                     val animRightW by animateDpAsState(targetRightW, widthSpring, label = "navRightW")
+                    isMorphingWidth = animLeftW != targetLeftW || animCenterW != targetCenterW || animRightW != targetRightW
 
                     // Smooth downward slide + fade for the (+) button when minimizing into the inline player.
                     val plusHideProgress by animateFloatAsState(
