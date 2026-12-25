@@ -245,6 +245,7 @@ fun SettingsScreen(
     val smartFade by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
     val automixPerformance by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()
     val skipSilence by AppSettings.skipSilence.collectAsStateWithLifecycle()
+    val autoSkipAiTracks by AppSettings.autoSkipAiTracks.collectAsStateWithLifecycle()
     val dolbyAtmos by AppSettings.dolbyAtmos.collectAsStateWithLifecycle()
     val directSourceStream by AppSettings.directSourceStream.collectAsStateWithLifecycle()
     // A property of the hardware, so it is read once rather than remembered
@@ -280,6 +281,8 @@ fun SettingsScreen(
     val appBackdropBlur by AppSettings.appBackdropBlur.collectAsStateWithLifecycle()
     val appBackdropDim by AppSettings.appBackdropDim.collectAsStateWithLifecycle()
     val uiStyle by AppSettings.uiStyle.collectAsStateWithLifecycle()
+    val cornerRadiusDp by AppSettings.cornerRadiusDp.collectAsStateWithLifecycle()
+    val nocturneArcUi by AppSettings.nocturneArcUi.collectAsStateWithLifecycle()
     val homeStyle by AppSettings.homeStyle.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
@@ -983,6 +986,21 @@ fun SettingsScreen(
                     )
                 }
             }
+            val autoSkipAiTitle = "Auto-skip AI-generated tracks"
+            row(autoSkipAiTitle, "ai", "suno", "udio", "skip") {
+                SettingsRow(
+                    icon = SfIcons.AutoAwesome,
+                    title = autoSkipAiTitle,
+                    subtitle = "Automatically skip tracks flagged by SoulOverAI or explicit AI title markers.",
+                    trailing = {
+                        IosSwitch(
+                            checked = autoSkipAiTracks,
+                            onCheckedChange = AppSettings::setAutoSkipAiTracks,
+                        )
+                    },
+                    onClick = { AppSettings.setAutoSkipAiTracks(!autoSkipAiTracks) },
+                )
+            }
             val spatialAudioTitle = stringResource(R.string.spatial_audio)
             row(spatialAudioTitle, "surround", "3d") {
                 BypassedByBitPerfect(bitPerfectReady) {
@@ -1342,7 +1360,7 @@ fun SettingsScreen(
                 )
             }
             val uiStyleTitle = stringResource(R.string.ui_style)
-            row(uiStyleTitle, "m3e", "material", "expressive", "liquid glass", "design") {
+            row(uiStyleTitle, "m3e", "material", "expressive", "liquid glass", "design", "nocturne") {
                 SettingsRow(
                     icon = SfIcons.Apps,
                     title = uiStyleTitle,
@@ -1381,10 +1399,8 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
-        }
-        SearchableSettingsGroup(search, header = stringResource(R.string.appearance_group_player)) {
             val playerStyleTitle = stringResource(R.string.player_style)
-            row(playerStyleTitle, "player", "nocturne", "classic", "layout") {
+            row(playerStyleTitle, "player", "nocturne", "legacy", "classic", "layout") {
                 SettingsRow(
                     icon = SfIcons.Fullscreen,
                     title = playerStyleTitle,
@@ -1405,6 +1421,36 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
+            val playerThemeTitle = stringResource(R.string.player_theme)
+            row(playerThemeTitle, "background", "player", "mesh", "gradient", "legacy", "simple", "blur") {
+                SettingsRow(
+                    icon = SfIcons.Gradient,
+                    title = playerThemeTitle,
+                    subtitle = playerTheme.description(),
+                )
+                SegmentedControl(
+                    options = PlayerTheme.entries.map { it.localizedLabel() },
+                    selectedIndex = PlayerTheme.entries.indexOf(playerTheme),
+                    onSelect = { AppSettings.setPlayerTheme(PlayerTheme.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            row("Corner Radius", "corner", "radius", "round", "sharp", "border", "shape", "nocturne") {
+                SettingsRow(
+                    icon = SfIcons.Apps,
+                    title = "Corner Radius",
+                    subtitle = "${cornerRadiusDp.toInt()} dp (shared by all rounded elements)",
+                )
+                androidx.compose.material3.Slider(
+                    value = cornerRadiusDp,
+                    onValueChange = { AppSettings.setCornerRadiusDp(it) },
+                    valueRange = 0f..28f,
+                    steps = 27,
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 10.dp),
+                )
+            }
+        }
+        SearchableSettingsGroup(search, header = stringResource(R.string.appearance_group_player)) {
             val transparentButtonsTitle = stringResource(R.string.transparent_player_buttons)
             row(transparentButtonsTitle, "player", "buttons", "transparent", "background", "controls") {
                 SettingsRow(
@@ -1659,20 +1705,6 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setFullBleedDetailArtwork(!fullBleedDetailArtwork) },
-                )
-            }
-            val playerThemeTitle = stringResource(R.string.player_theme)
-            row(playerThemeTitle, "background", "player", "mesh", "gradient", "legacy", "simple", "blur") {
-                SettingsRow(
-                    icon = SfIcons.Gradient,
-                    title = playerThemeTitle,
-                    subtitle = playerTheme.description(),
-                )
-                SegmentedControl(
-                    options = PlayerTheme.entries.map { it.localizedLabel() },
-                    selectedIndex = PlayerTheme.entries.indexOf(playerTheme),
-                    onSelect = { AppSettings.setPlayerTheme(PlayerTheme.entries[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
             val animatedCoverArtTitle = stringResource(R.string.animated_cover_art)
@@ -2071,6 +2103,20 @@ fun SettingsScreen(
         // No footer: it only restated the stop-on-close row's own subtitle,
         // which sits four rows above it and says the same thing in fewer words.
         if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(search, header = stringResource(R.string.miscellaneous)) {
+            row("Arc-design UI", "arc", "curve", "docked", "nocturne", "experimental") {
+                SettingsRow(
+                    icon = SfIcons.Miscellaneous,
+                    title = "Arc-design UI (Experimental)",
+                    subtitle = "Docked curved top & bottom bars in Nocturne UI",
+                    trailing = {
+                        IosSwitch(
+                            checked = nocturneArcUi,
+                            onCheckedChange = AppSettings::setNocturneArcUi,
+                        )
+                    },
+                    onClick = { AppSettings.setNocturneArcUi(!nocturneArcUi) },
+                )
+            }
             val playNextOnSwipeTitle = stringResource(R.string.play_next_on_swipe)
             row(playNextOnSwipeTitle, "swipe", "queue") {
                 SettingsRow(
@@ -2711,6 +2757,7 @@ private fun UiStyle.localizedLabel(): String = stringResource(
     when (this) {
         UiStyle.DEFAULT -> R.string.ui_style_default
         UiStyle.M3E -> R.string.ui_style_m3e
+        UiStyle.NOCTURNE -> R.string.ui_style_nocturne
     },
 )
 
@@ -2719,6 +2766,7 @@ private fun UiStyle.description(): String = stringResource(
     when (this) {
         UiStyle.DEFAULT -> R.string.ui_style_default_subtitle
         UiStyle.M3E -> R.string.ui_style_m3e_subtitle
+        UiStyle.NOCTURNE -> R.string.ui_style_nocturne_subtitle
     },
 )
 
@@ -2744,6 +2792,7 @@ private fun PlayerStyle.localizedLabel(): String = stringResource(
         PlayerStyle.SQUARE -> R.string.player_style_square
         PlayerStyle.CLASSIC -> R.string.player_style_classic
         PlayerStyle.M3E -> R.string.player_style_m3e
+        PlayerStyle.NOCTURNE -> R.string.player_style_nocturne
     },
 )
 
@@ -2753,6 +2802,7 @@ private fun PlayerStyle.description(): String = stringResource(
         PlayerStyle.SQUARE -> R.string.player_style_square_subtitle
         PlayerStyle.CLASSIC -> R.string.player_style_classic_subtitle
         PlayerStyle.M3E -> R.string.player_style_m3e_subtitle
+        PlayerStyle.NOCTURNE -> R.string.player_style_nocturne_subtitle
     },
 )
 

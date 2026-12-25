@@ -132,7 +132,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nocturne.music.auth.DiscordLoginScreen
-import com.nocturne.music.auth.SpotifyLoginScreen
 import com.nocturne.music.auth.WebSessionMode
 import com.nocturne.music.auth.YtMusicLoginScreen
 import com.nocturne.music.data.AppUpdateChecker
@@ -152,7 +151,6 @@ import com.nocturne.music.data.model.SearchResult
 import com.nocturne.music.data.model.ShelfItem
 import com.nocturne.music.data.model.Song
 import com.nocturne.music.data.model.artworkAt
-import com.nocturne.music.data.model.isUnresolvedSpotify
 import com.nocturne.music.data.model.UiState
 import com.nocturne.music.data.model.withoutVideos
 import com.nocturne.music.data.model.UserPlaylist
@@ -180,7 +178,6 @@ import com.nocturne.music.ui.navigation.AppDestination
 import com.nocturne.music.ui.navigation.AppRoute
 import com.nocturne.music.ui.screens.EqualizerPresetPage
 import com.nocturne.music.ui.screens.SettingsChoicePage
-import com.nocturne.music.ui.components.SpotifyImportAlert
 import com.nocturne.music.ui.screens.WearOsScreen
 import com.nocturne.music.ui.screens.AccountAndScrobblingScreen
 import com.nocturne.music.ui.screens.DiscordDialog
@@ -203,8 +200,6 @@ import com.nocturne.music.ui.screens.SourceEditorAlert
 import com.nocturne.music.ui.screens.SourcesScreen
 import com.nocturne.music.data.sources.TrackMatcher
 import com.nocturne.music.ui.screens.SpotifyCanvasAuthScreen
-import com.nocturne.music.ui.screens.SpotifyLibraryScreen
-import com.nocturne.music.data.spotify.SPOTIFY_PAGE_PREFIX
 import com.nocturne.music.playback.AudioCache
 import com.nocturne.music.playback.LinkRequest
 import com.nocturne.music.playback.MusicLink
@@ -383,6 +378,7 @@ import com.nocturne.music.ui.replay.ReplayStories
 import com.nocturne.music.ui.replay.ReplayStoryPage
 import com.nocturne.music.ui.replay.rememberReplayState
 import com.nocturne.music.ui.theme.NocturneTheme
+import com.nocturne.music.ui.player.tripleTapDetector
 import com.nocturne.music.ui.theme.rememberArtworkPalette
 import com.nocturne.music.data.canvas.AppleArtistArtRepository
 import com.nocturne.music.data.canvas.keyColors
@@ -431,6 +427,7 @@ class MainActivity : AppCompatActivity() {
             val accentColorHex by AppSettings.accentColorHex.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
             val uiStyle by AppSettings.uiStyle.collectAsStateWithLifecycle()
+            val cornerRadiusDp by AppSettings.cornerRadiusDp.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
             val iosOverscrollFactory = rememberIosOverscrollFactory()
@@ -450,6 +447,7 @@ class MainActivity : AppCompatActivity() {
                 uiStyle = uiStyle,
                 colorScheme = colorScheme,
                 accentColorHex = accentColorHex,
+                cornerRadiusDp = cornerRadiusDp,
             ) {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for BitChord, is a page that
@@ -575,7 +573,7 @@ private fun BitChordApp(
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val uiStyle by AppSettings.uiStyle.collectAsStateWithLifecycle()
     val homeStyle by AppSettings.homeStyle.collectAsStateWithLifecycle()
-    val glassSamplesBackdrop = glassActive && uiStyle != UiStyle.M3E && !reduceDynamicBlur
+    val glassSamplesBackdrop = glassActive && uiStyle == UiStyle.DEFAULT && !reduceDynamicBlur
     // What folds [GlassNavBar] between its expanded and inline shapes. Held here
     // rather than inside the bar because the page's scroll is what drives it,
     // and the page is a sibling of the bar rather than a child.
@@ -671,6 +669,7 @@ private fun BitChordApp(
     /** Which story card the share sheet is for, or null for the whole Replay. */
     var replaySharePage by rememberSaveable { mutableStateOf<ReplayStoryPage?>(null) }
     var showSpotifyCanvasAuth by remember { mutableStateOf(false) }
+    var isDrivingMode by rememberSaveable { mutableStateOf(false) }
 
     // Hosted here rather than inside SourcesScreen so its frosted card has
     // something to blur: that screen is drawn inside the `hazeSource` subtree,
@@ -1100,16 +1099,7 @@ private fun BitChordApp(
     }
     // Playlists imported without (or instead of) a YouTube Music account live
     // in the app's own store, and sit on the same shelf as the downloaded ones.
-    val localPlaylists by com.nocturne.music.data.spotify.LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
-    val localPlaylistItems = localPlaylists.map { playlist ->
-        ShelfItem(
-            title = playlist.title,
-            subtitle = stringResource(R.string.local_playlist_subtitle, playlist.songs.size),
-            thumbnailUrl = playlist.songs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl,
-            videoId = null,
-            browseId = playlist.browseId,
-        )
-    }
+    val localPlaylistItems = emptyList<ShelfItem>()
     // What a browse id is recorded under in Downloads.collections, when it names
     // a release downloaded whole — see BrowseTarget.downloadId. A downloaded
     // playlist's own page and its card both carry the id under the
@@ -1128,8 +1118,7 @@ private fun BitChordApp(
         // An album or artist out of one of those folders goes stale with it.
         val folder = LocalGroups.folderOf(open) ?: open
         if (openPage.songs !is UiState.Loading &&
-            (folder == "local:downloads" || folder == CACHE_FOLDER_BROWSE_ID || Downloads.recordIdOf(open) != null ||
-                com.nocturne.music.data.spotify.LocalPlaylistStore.getPlaylist(open) != null)
+            (folder == "local:downloads" || folder == CACHE_FOLDER_BROWSE_ID || Downloads.recordIdOf(open) != null)
         ) {
             viewModel.reloadLocalDetail(open)
         }
@@ -1618,8 +1607,7 @@ private fun BitChordApp(
     ) {
         // A Spotify page lists songs it has not found on YouTube Music yet (or
         // never will); those can't be queued, so play the rest in their order.
-        if (allSongs.getOrNull(allIndex)?.isUnresolvedSpotify == true) return
-        val songs = allSongs.filterNot { it.isUnresolvedSpotify }
+        val songs = allSongs
         val index = songs.indexOf(allSongs.getOrNull(allIndex)).coerceAtLeast(0)
         playRequestGeneration++
         activeRadioSeed = null
@@ -2628,6 +2616,7 @@ private fun BitChordApp(
                         it.memberId == playback.startedBy
                     }?.displayName?.takeIf(String::isNotBlank)
             }
+        Box {
         NowPlayingScreen(
             song = displayedSong,
             playedBy = playedBy,
@@ -2868,6 +2857,7 @@ private fun BitChordApp(
                 }
             },
         )
+        }
     }
 
     // One step back, from anywhere: the page on top of the stack, then a mood
@@ -3153,21 +3143,6 @@ private fun BitChordApp(
                                     contentPadding = listPadding,
                                     listState = replayListState,
                                     landingPage = replayLandingPage,
-                                )
-                            } else if (pageRoute == AppRoute.Spotify) {
-                                SpotifyLibraryScreen(
-                                    onOpenPlaylist = { playlist ->
-                                        viewModel.openDetail(
-                                            browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
-                                            title = playlist.name,
-                                            subtitle = playlist.owner ?: context.getString(R.string.spotify),
-                                            thumbnailUrl = playlist.imageUrl,
-                                            type = BrowseType.PLAYLIST,
-                                        )
-                                    },
-                                    onOpenLogin = { showSpotifyLogin = true },
-                                    onOpenTokenSetup = { showSpotifyCanvasAuth = true },
-                                    contentPadding = listPadding,
                                 )
                             } else if (pageRoute == AppRoute.Discord) {
                                 DiscordScreen(
@@ -3475,6 +3450,23 @@ private fun BitChordApp(
                                     } else {
                                         null
                                     },
+                                    onOpenMoreMenu = if (uiStyle == UiStyle.NOCTURNE && page.type == BrowseType.PLAYLIST) {
+                                        {
+                                            val releaseSongs = (page.songs as? UiState.Success)?.data.orEmpty()
+                                            openBrowseMenu(
+                                                BrowseTarget(
+                                                    browseId = page.browseId,
+                                                    title = page.title,
+                                                    subtitle = page.subtitle,
+                                                    thumbnailUrl = page.thumbnailUrl,
+                                                    type = page.type,
+                                                    songs = releaseSongs.sortedForDetail(songSort),
+                                                    fromCard = false,
+                                                    downloadId = downloadIdFor(page.browseId),
+                                                ),
+                                            )
+                                        }
+                                    } else null,
                                     // Same rule for the artist page's subscribe circle:
                                     // a channel subscription is the account's, so a
                                     // guest is never shown the button.
@@ -3525,6 +3517,7 @@ private fun BitChordApp(
                                 )
                             } else when ((destination as? AppDestination.Tab)?.index ?: selectedTab) {
                                 TAB_HOME -> if (homeStyle == HomeStyle.NOCTURNE_MUSIC) {
+                                    val nocturneArcUi by AppSettings.nocturneArcUi.collectAsStateWithLifecycle()
                                     NocturneMusicHomeScreen(
                                         state = visibleHomeState,
                                         listState = homeListState,
@@ -3532,6 +3525,16 @@ private fun BitChordApp(
                                         isPlaying = player.isPlaying,
                                         listenerName = account?.name,
                                         avatarUrl = account?.thumbnailUrl,
+                                        showGreeting = !nocturneArcUi,
+                                        greetingLogo = {
+                                            androidx.compose.foundation.Image(
+                                                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_logo),
+                                                contentDescription = null,
+                                                modifier = Modifier
+                                                    .size(30.dp)
+                                                    .clip(androidx.compose.foundation.shape.CircleShape),
+                                            )
+                                        },
                                         onOpenAccountSettings = { navigator.push(AppRoute.AccountScrobbling) },
                                         signedIn = signedIn,
                                         onSignIn = { webSession = WebSessionMode.SIGN_IN },
@@ -3557,6 +3560,7 @@ private fun BitChordApp(
                                         onRefresh = { viewModel.refresh(MainViewModel.Feed.HOME) },
                                         pullState = homePull,
                                         contentPadding = listPadding,
+                                        m3eWaveHeader = null,
                                         onLoadMore = viewModel::loadMoreHome,
                                         loadingMore = homeLoadingMore,
                                         onMoodClick = playMood.takeUnless { hideHomeMoods },
@@ -3613,9 +3617,9 @@ private fun BitChordApp(
                                                 }
                                             }
                                         },
-                                        musicSource = AppSettings.musicSource.collectAsStateWithLifecycle().value,
-                                        spotifyConnected = com.nocturne.music.spotifynative.SquareSpotifyEngine.state.collectAsStateWithLifecycle().value is com.nocturne.music.spotifynative.SquareSpotifyState.Connected || com.nocturne.music.spotifynative.SquareSpotifyEngine.hasSavedCredentials(context),
-                                        onSelectMusicSource = viewModel::setMusicSource,
+                                        musicSource = "ytm",
+                                        spotifyConnected = false,
+                                        onSelectMusicSource = null,
                                     )
                                 } else HomeScreen(
                                     state = visibleHomeState,
@@ -3894,68 +3898,26 @@ private fun BitChordApp(
                                     },
                                 )
                                 TAB_LIBRARY -> {
-                                    var librarySpotifySource by rememberSaveable { mutableStateOf(false) }
-                                    val isSpotifyMode = AppSettings.musicSource.collectAsStateWithLifecycle().value == "spotify"
-                                    val spotifyLabel = stringResource(R.string.spotify)
-                                    if (isSpotifyMode || librarySpotifySource) {
-                                        SpotifyLibraryScreen(
-                                            onOpenPlaylist = { playlist ->
-                                                val targetBrowseId = if (isSpotifyMode && com.nocturne.music.spotifynative.SquareSpotifyEngine.isConnected) {
-                                                    com.nocturne.music.spotifynative.SquareSpotifyCatalog.wrapContextUri(playlist.id)
-                                                } else {
-                                                    SPOTIFY_PAGE_PREFIX + playlist.id
-                                                }
-                                                viewModel.openDetail(
-                                                    browseId = targetBrowseId,
-                                                    title = playlist.name,
-                                                    subtitle = playlist.owner ?: spotifyLabel,
-                                                    thumbnailUrl = playlist.imageUrl,
-                                                    type = BrowseType.PLAYLIST,
-                                                )
-                                            },
-                                            onOpenLogin = { navigator.push(AppRoute.AccountScrobbling) },
-                                            onOpenTokenSetup = { showSpotifyCanvasAuth = true },
-                                            contentPadding = listPadding,
-                                            topSlot = if (isSpotifyMode) null else {
-                                                {
-                                                    LibrarySourceSwitch(
-                                                        spotifySelected = true,
-                                                        onSelect = { librarySpotifySource = it },
-                                                    )
-                                                }
-                                            },
-                                        )
-                                    } else {
-                                        LibraryScreen(
-                                            signedIn = signedIn,
-                                            state = libraryState,
-                                            listState = libraryListState,
-                                            onShelfItemClick = onLibraryItemClick,
-                                            // Every shelf here has a menu behind it now — the account's
-                                            // own playlists get rename and delete on top of what a saved
-                                            // album or a Liked Music card gets. Holding an artist still
-                                            // does nothing; see [onBrowseLongPress].
-                                            onShelfItemLongPress = onBrowseLongPress,
-                                            onNewPlaylist = { creatingPlaylist = true },
-                                            onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
-                                            onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
-                                            replay = {},
-                                            onSignIn = { webSession = WebSessionMode.SIGN_IN },
-                                            onRetry = viewModel::loadLibrary,
-                                            refreshing = MainViewModel.Feed.LIBRARY in refreshing,
-                                            onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
-                                            pullState = libraryPull,
-                                            contentPadding = listPadding,
-                                            links = libraryLinks(),
-                                            deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
-                                            sourceSwitch = {
-                                                LibrarySourceSwitch(
-                                                    spotifySelected = false,
-                                                    onSelect = { librarySpotifySource = it },
-                                                )
-                                            },
-                                        )
-                                    }
+                                    LibraryScreen(
+                                        signedIn = signedIn,
+                                        state = libraryState,
+                                        listState = libraryListState,
+                                        onShelfItemClick = onLibraryItemClick,
+                                        onShelfItemLongPress = onBrowseLongPress,
+                                        onNewPlaylist = { creatingPlaylist = true },
+                                        onImportSpotifyPlaylist = null,
+                                        onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
+                                        replay = {},
+                                        onSignIn = { webSession = WebSessionMode.SIGN_IN },
+                                        onRetry = viewModel::loadLibrary,
+                                        refreshing = MainViewModel.Feed.LIBRARY in refreshing,
+                                        onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
+                                        pullState = libraryPull,
+                                        contentPadding = listPadding,
+                                        links = libraryLinks(),
+                                        deviceItems = libraryDeviceItems(downloadedReleases),
+                                        sourceSwitch = null,
+                                    )
                                 }
                                 TAB_YOU -> YouScreen(
                                     account = account,
@@ -3993,7 +3955,7 @@ private fun BitChordApp(
                                     onShelfItemClick = onLibraryItemClick,
                                     onShelfItemLongPress = onBrowseLongPress,
                                     onNewPlaylist = { creatingPlaylist = true },
-                                    onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
+                                    onImportSpotifyPlaylist = null,
                                     onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
                                     replay = {},
                                     onSignIn = { webSession = WebSessionMode.SIGN_IN },
@@ -4095,8 +4057,9 @@ private fun BitChordApp(
                 val showTopBarIdentity = detail == null
                 val topBarGreeting = remember(account?.name) { formatTopBarGreeting(account?.name) }
 
+                val nocturneArcUi by AppSettings.nocturneArcUi.collectAsStateWithLifecycle()
                 FrostedTopBar(
-                    leadingGreeting = if (showTopBarIdentity) topBarGreeting else null,
+                    leadingGreeting = if (nocturneArcUi && showTopBarIdentity) topBarGreeting else null,
                     title = when (route) {
                         AppRoute.Spotify -> stringResource(R.string.spotify)
                         AppRoute.Downloads -> stringResource(R.string.downloads)
@@ -4128,7 +4091,7 @@ private fun BitChordApp(
                     // Every page, in either material, uses separated floating
                     // circles over the shared gradient — no full-width pane.
                     transparentBackdrop = true,
-                    artworkPageChrome = true,
+                    artworkPageChrome = uiStyle != UiStyle.NOCTURNE,
                     backButtonHazeState = hazeState,
                     trailingTitle = if (detail != null && detailActiveShelf != null) detail.title else null,
                     // Search has no large in-list header to hand the title back to —
@@ -4212,6 +4175,13 @@ private fun BitChordApp(
                             }
                         }
                         if (showTopBarIdentity) {
+                            IconButton(onClick = { navigator.push(AppRoute.DeviceLink) }) {
+                                Icon(
+                                    Icons.Rounded.Devices,
+                                    contentDescription = stringResource(R.string.device_link_title),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
                             TopBarAccountMenuButton(
                                 accountThumbnailUrl = account?.thumbnailUrl,
                                 onClick = { topBarAccountMenuOpen = true },
@@ -4290,7 +4260,9 @@ private fun BitChordApp(
                                         tint = MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
-                                if (isReleaseDetail && releaseSongs.isNotEmpty()) {
+                                if (isReleaseDetail && releaseSongs.isNotEmpty() &&
+                                    !(uiStyle == UiStyle.NOCTURNE && detail.type == BrowseType.PLAYLIST)
+                                ) {
                                     // The page's own tracks, in the order the page
                                     // shows them, so the sheet has them already and
                                     // Play, Shuffle and Open are the buttons beside
@@ -4401,6 +4373,7 @@ private fun BitChordApp(
                 ) {
                     QueueActionNoticeHost(queueNotice)
                     val navSurfaceStyle = when {
+                        uiStyle == UiStyle.NOCTURNE -> NavBarSurfaceStyle.NOCTURNE
                         uiStyle == UiStyle.M3E -> NavBarSurfaceStyle.M3E
                         glassActive -> NavBarSurfaceStyle.LIQUID_GLASS
                         else -> NavBarSurfaceStyle.FROSTED
@@ -4471,8 +4444,11 @@ private fun BitChordApp(
                 onOpenDeviceLink = { navigator.push(AppRoute.DeviceLink) },
                 onOpenListenTogether = { navigator.push(AppRoute.ListenTogether) },
                 onOpenSettings = { navigator.push(AppRoute.Settings) },
+                onSignOut = { viewModel.signOut() },
             )
         }
+
+        // Driving Mode now renders in place inside the player UI (no separate overlay).
 
         val playerRaised = showNowPlaying && (activeTrack != null || playerSong != null)
 
@@ -5231,33 +5207,7 @@ private fun BitChordApp(
             )
         }
 
-        if (showSpotifyImportDialog) {
-            BackHandler { showSpotifyImportDialog = false }
-            SpotifyImportAlert(
-                hazeState = hazeState,
-                signedIn = signedIn,
-                onImported = { title, privacy, songs ->
-                    viewModel.createPlaylistWithVideoIds(
-                        title,
-                        privacy,
-                        songs.map { it.videoId },
-                        songs,
-                    ) { browseId, pTitle, savedLocally ->
-                        showQueueNotice(
-                            context.getString(
-                                if (savedLocally && signedIn) R.string.spotify_import_local_fallback
-                                else R.string.spotify_import_done,
-                                pTitle,
-                            ),
-                        )
-                        browseId?.let { id ->
-                            viewModel.openDetail(id, pTitle, "${songs.size} songs", songs.firstOrNull()?.thumbnailUrl)
-                        }
-                    }
-                },
-                onDismiss = { showSpotifyImportDialog = false },
-            )
-        }
+        // SpotifyImportAlert removed with Spotify mode cleanup.
 
         // ---- Album / playlist actions ----
         // Opened by holding a card on any tab, or from the release page's own
@@ -5964,13 +5914,7 @@ private fun BitChordApp(
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                     }
-                    SpotifyLoginScreen(
-                        modifier = Modifier.navigationBarsPadding(),
-                        onConnected = { token ->
-                            AppSettings.setSpotifySpdcToken(token)
-                            showSpotifyLogin = false
-                        },
-                    )
+                    // SpotifyLoginScreen removed with Spotify mode cleanup.
                 }
             }
         }
@@ -6664,6 +6608,37 @@ private fun BitChordAuxiliaryMenusHost(
     }
 }
 
+@Composable
+private fun DrivingModeBitChordHost(
+    visible: Boolean,
+    song: Song?,
+    isPlaying: Boolean,
+    positionMs: Long,
+    durationMs: Long,
+    queue: List<Song>,
+    controller: MediaController?,
+    onTogglePlayPause: () -> Unit,
+    onExit: () -> Unit,
+) {
+    com.nocturne.music.ui.player.DrivingModeHost(
+        visible = visible,
+        song = song,
+        isPlaying = isPlaying,
+        positionMs = positionMs,
+        durationMs = durationMs,
+        queue = queue,
+        currentIndex = controller?.currentMediaItemIndex ?: 0,
+        onTogglePlayPause = onTogglePlayPause,
+        onNext = { controller?.seekToNextMediaItem() },
+        onPrevious = { controller?.seekToPrevious() },
+        onSelectQueueItem = { idx ->
+            controller?.seekTo(idx, 0L)
+            controller?.play()
+        },
+        onExit = onExit,
+    )
+}
+
 /** The artwork under the pages, in one layer; a non-inline host so the pages compile outside BitChordApp's 64 KB method. */
 @Composable
 private fun ArtworkPageLayer(
@@ -6935,5 +6910,69 @@ private fun BitChordAccountAndLanguageDialogs(
             },
             onDismiss = onDismissListenBrainzLogin,
         )
+    }
+}
+
+@Composable
+private fun M3EHomeWaveHeader(greeting: String) {
+    val navPalette = androidx.compose.ui.graphics.lerp(
+        Color(0xFF040404),
+        MaterialTheme.colorScheme.surfaceContainerHigh,
+        0.34f,
+    )
+    val waveBack = navPalette.copy(alpha = 0.96f)
+    val waveFront = androidx.compose.ui.graphics.lerp(
+        navPalette,
+        MaterialTheme.colorScheme.primaryContainer,
+        0.16f,
+    ).copy(alpha = 0.84f)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(210.dp),
+    ) {
+        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val p1 = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0f, 0f)
+                lineTo(w, 0f)
+                lineTo(w, h * 0.72f)
+                cubicTo(w * 0.78f, h * 0.98f, w * 0.56f, h * 0.56f, w * 0.30f, h * 0.82f)
+                cubicTo(w * 0.14f, h * 0.96f, w * 0.05f, h * 0.84f, 0f, h * 0.74f)
+                close()
+            }
+            drawPath(p1, color = waveBack)
+            val p2 = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0f, 0f)
+                lineTo(w, 0f)
+                lineTo(w, h * 0.56f)
+                cubicTo(w * 0.72f, h * 0.78f, w * 0.46f, h * 0.46f, w * 0.22f, h * 0.68f)
+                cubicTo(w * 0.10f, h * 0.76f, w * 0.04f, h * 0.68f, 0f, h * 0.60f)
+                close()
+            }
+            drawPath(p2, color = waveFront)
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(start = 16.dp, end = 80.dp, top = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = greeting,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "🌙",
+                style = MaterialTheme.typography.titleLarge,
+            )
+        }
     }
 }

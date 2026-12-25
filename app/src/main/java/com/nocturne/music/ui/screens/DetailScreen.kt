@@ -6,7 +6,19 @@ import com.nocturne.music.R
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -113,7 +125,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.border
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -335,6 +346,7 @@ fun DetailScreen(
      * wouldn't just be refused.
      */
     onToggleLibrary: (() -> Unit)? = null,
+    onOpenMoreMenu: (() -> Unit)? = null,
     /**
      * Subscribes to this artist's channel, or unsubscribes —
      * [DetailPage.subscription] says which way round. The artist page's answer
@@ -551,7 +563,41 @@ fun DetailScreen(
                 // Capping against the window's own height is what keeps the ratio's
                 // math honest once the width it's fed is no longer guaranteed to be
                 // the narrow one it was written for.
-                val artHeight = (maxWidth / ARTIST_PHOTO_RATIO).coerceAtMost(maxHeight * 0.6f)
+                val collapsedArtHeight = (maxWidth / ARTIST_PHOTO_RATIO).coerceAtMost(maxHeight * 0.50f)
+                val expandedArtHeight = (maxHeight * 0.78f).coerceAtLeast(collapsedArtHeight)
+                var bannerExpanded by rememberSaveable(page.browseId) { mutableStateOf(false) }
+                val artHeight by animateDpAsState(
+                    targetValue = if (isArtist && bannerExpanded) expandedArtHeight else collapsedArtHeight,
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 320f),
+                    label = "artistBannerHeight",
+                )
+                val bannerScrollConnection = remember(isArtist) {
+                    object : NestedScrollConnection {
+                        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                            if (!isArtist) return Offset.Zero
+                            // Scrolling down (negative y) collapses an expanded banner smoothly.
+                            if (bannerExpanded && available.y < -24f) {
+                                bannerExpanded = false
+                            }
+                            return Offset.Zero
+                        }
+
+                        override fun onPostScroll(
+                            consumed: Offset,
+                            available: Offset,
+                            source: NestedScrollSource,
+                        ): Offset {
+                            if (!isArtist) return Offset.Zero
+                            // Pulling down / overscrolling up at the top expands the banner like desktop.
+                            val atTop = listState.firstVisibleItemIndex == 0 &&
+                                listState.firstVisibleItemScrollOffset == 0
+                            if (atTop && !bannerExpanded && available.y > 42f) {
+                                bannerExpanded = true
+                            }
+                            return Offset.Zero
+                        }
+                    }
+                }
                 val sleeveSize = (maxWidth * SLEEVE_FRACTION).coerceAtMost(maxHeight * SLEEVE_MAX_HEIGHT)
                 val fullBleedSleeve = fullBleedArtwork && maxWidth <= maxHeight * FULL_BLEED_MAX_HEIGHT
                 // A folder's grid view: the same column count the Library's
@@ -572,13 +618,41 @@ fun DetailScreen(
                         heroUrl = appleArt?.heroUrl,
                         modifier = Modifier.matchParentSize(),
                     )
+                    // Desktop-matched top-right "View banner" / "Collapse banner" pill toggle.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = contentPadding.calculateTopPadding() + 10.dp, end = 14.dp)
+                            .clip(RoundedCornerShape(com.nocturne.music.ui.theme.LocalCornerRadiusDp.current.dp))
+                            .background(Color.Black.copy(alpha = 0.48f))
+                            .border(0.75.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(5.dp))
+                            .clickable { bannerExpanded = !bannerExpanded }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (bannerExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = if (bannerExpanded) "Collapse banner" else "View banner",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                        )
+                    }
                 }
 
                 if (reorder != null) {
                     reorder(palette)
                 } else LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(bannerScrollConnection),
                     // The artist photo runs edge-to-edge up under the glass bar;
                     // a release header clears the bar itself, see [ReleaseHeader].
                     contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
@@ -599,6 +673,7 @@ fun DetailScreen(
                         // A folder's credit says where its tracks live, not who made them.
                         onArtistClick = onArtistClick.takeIf { folder == null },
                         onToggleLibrary = onToggleLibrary,
+                        onOpenMoreMenu = onOpenMoreMenu,
                         onDownloadAll = folder?.onDownload?.let { download -> { download(songs) } },
                     )
                 }
@@ -629,6 +704,7 @@ fun DetailScreen(
                         onToggleSubscription = onToggleSubscription,
                         bottomSpace = 22.dp,
                         playColor = appleArt?.keyColor?.let { Color(it) },
+                        artistName = page.title,
                     )
                 }
             }
@@ -928,6 +1004,7 @@ private fun ReleaseHeader(
     onShuffle: () -> Unit,
     onArtistClick: ((String, String) -> Unit)?,
     onToggleLibrary: (() -> Unit)?,
+    onOpenMoreMenu: (() -> Unit)? = null,
     /** The Cached songs folder's: saves every track on it to Downloads. Null hides it. */
     onDownloadAll: (() -> Unit)? = null,
 ) {
@@ -941,14 +1018,33 @@ private fun ReleaseHeader(
     // to the page's width it would only tint the top of the screen.
     val bleed = fullBleed && page.thumbnailUrl != null && !artFailed
 
+    val uiStyle by AppSettings.uiStyle.collectAsStateWithLifecycle()
+    val isNocturnePlaylist = uiStyle == com.nocturne.music.data.settings.UiStyle.NOCTURNE &&
+        page.type == BrowseType.PLAYLIST
+    val nocturneCorner = RoundedCornerShape(com.nocturne.music.ui.theme.LocalCornerRadiusDp.current.dp)
+    val glowColor = palette.elevated.takeIf { it != Color.Transparent } ?: Color(0xFF4C1D95)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (isNocturnePlaylist) {
+                    Modifier.background(
+                        Brush.verticalGradient(
+                            0f to glowColor.copy(alpha = 0.52f),
+                            0.55f to glowColor.copy(alpha = 0.14f),
+                            1f to Color.Transparent,
+                        ),
+                    )
+                } else {
+                    Modifier
+                },
+            )
             // Clear of the floating bar, which only a full-bleed sleeve runs under.
-            .padding(top = if (bleed) 0.dp else topBarContentPadding(), bottom = 18.dp),
+            .padding(top = if (bleed && !isNocturnePlaylist) 0.dp else topBarContentPadding(), bottom = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (bleed) {
+        if (bleed && !isNocturnePlaylist) {
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -1003,10 +1099,20 @@ private fun ReleaseHeader(
             }
         } else Box(
             Modifier
-                .size(sleeveSize)
-                .shadow(SLEEVE_SHADOW, SLEEVE_SHAPE)
-                .background(palette.elevated)
-                .thumbnailBorder(SLEEVE_SHAPE),
+                .size(if (isNocturnePlaylist) sleeveSize.coerceAtMost(210.dp) else sleeveSize)
+                .then(
+                    if (isNocturnePlaylist) {
+                        Modifier
+                            .clip(nocturneCorner)
+                            .background(palette.elevated)
+                            .border(1.dp, Color.White.copy(alpha = 0.14f), nocturneCorner)
+                    } else {
+                        Modifier
+                            .shadow(SLEEVE_SHADOW, SLEEVE_SHAPE)
+                            .background(palette.elevated)
+                            .thumbnailBorder(SLEEVE_SHAPE)
+                    },
+                ),
         ) {
             // A cover that isn't there, or wouldn't load — a device folder, a
             // playlist with nothing on it yet, files with no picture — gets a
@@ -1040,10 +1146,23 @@ private fun ReleaseHeader(
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
+        if (page.type == BrowseType.PLAYLIST) {
+            Text(
+                text = "PLAYLIST",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    letterSpacing = 1.6.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = palette.onBackgroundVariant,
+            )
+            Spacer(Modifier.height(4.dp))
+        }
         Text(
             text = page.title,
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontWeight = FontWeight.ExtraBold,
+            ),
             color = palette.onBackground,
             textAlign = TextAlign.Center,
             maxLines = 2,
@@ -1069,7 +1188,7 @@ private fun ReleaseHeader(
                         if (id == null || onArtistClick == null) {
                             m
                         } else {
-                            m.clip(RoundedCornerShape(6.dp))
+                            m.clip(MaterialTheme.shapes.small)
                                 .clickable { onArtistClick(id, artist.artist) }
                         }
                     },
@@ -1131,6 +1250,110 @@ private fun ReleaseHeader(
                             onClick = it,
                             size = RELEASE_SIDE_BUTTON,
                         )
+                    }
+                    return@Row
+                }
+                if (isNocturnePlaylist) {
+                    // Desktop/mockup-matched Nocturne UI playlist action row:
+                    // Solid white [▷ Play] + bordered [Shuffle] on left, bordered [Save] on right.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .height(46.dp)
+                                    .clip(nocturneCorner)
+                                    .background(Color.White)
+                                    .clickable(onClick = onPlay)
+                                    .padding(horizontal = 24.dp),
+                            ) {
+                                Icon(
+                                    imageVector = NocturneIcons.Play,
+                                    contentDescription = stringResource(R.string.play),
+                                    tint = Color(0xFF070707),
+                                    modifier = Modifier.size(19.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.play),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF070707),
+                                )
+                            }
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(nocturneCorner)
+                                    .background(Color(0xFF171717))
+                                    .border(1.dp, Color.White.copy(alpha = 0.16f), nocturneCorner)
+                                    .clickable(onClick = onShuffle),
+                            ) {
+                                Icon(
+                                    imageVector = NocturneIcons.Shuffle,
+                                    contentDescription = stringResource(R.string.shuffle),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (library != null) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier
+                                        .height(46.dp)
+                                        .clip(nocturneCorner)
+                                        .background(Color(0xFF171717))
+                                        .border(1.dp, Color.White.copy(alpha = 0.16f), nocturneCorner)
+                                        .clickable { onToggleLibrary?.invoke() }
+                                        .padding(horizontal = 14.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = if (library.saved) NocturneIcons.Check else NocturneIcons.Plus,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = if (library.saved) "Saved" else "Save",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color.White,
+                                    )
+                                }
+                            }
+                            if (onOpenMoreMenu != null) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(46.dp)
+                                        .clip(nocturneCorner)
+                                        .background(Color(0xFF171717))
+                                        .border(1.dp, Color.White.copy(alpha = 0.16f), nocturneCorner)
+                                        .clickable(onClick = onOpenMoreMenu),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MoreVert,
+                                        contentDescription = "More options",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
                     return@Row
                 }
@@ -1595,47 +1818,144 @@ private fun ActionRow(
     onToggleSubscription: (() -> Unit)? = null,
     /** Apple's fill for the Play circle; null leaves it white. */
     playColor: Color? = null,
+    artistName: String = "",
 ) {
+    val haptics = rememberHaptics()
+    val corner = RoundedCornerShape(com.nocturne.music.ui.theme.LocalCornerRadiusDp.current.dp)
+    val pillBg = Color(0xFF171717).copy(alpha = 0.84f)
+    val pillBorder = Color.White.copy(alpha = 0.16f)
+    var isBlocked by remember(artistName) {
+        mutableStateOf(
+            artistName.isNotBlank() &&
+                com.nocturne.music.data.settings.BlockedArtists.artists.value.any {
+                    it.name.equals(artistName, ignoreCase = true)
+                },
+        )
+    }
+
+    // Desktop-matched artist action row: Shuffle (solid white), Radio, + Subscribe, × Block
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = HEADER_GUTTER),
-        horizontalArrangement = Arrangement.spacedBy(ARTIST_ACTION_GAP, Alignment.CenterHorizontally),
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = ARTIST_CONTENT_GUTTER),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CircleIconButton(
-            icon = NocturneIcons.Shuffle,
-            contentDescription = stringResource(R.string.shuffle),
-            onClick = onShuffle,
-            haptic = Haptic.Resume,
-            size = ARTIST_SIDE_BUTTON,
-        )
-
-        PlayCircle(
-            onClick = onPlay,
-            size = ARTIST_PLAY_BUTTON,
-            iconScale = ARTIST_PLAY_ICON_SCALE,
-            containerColor = playColor ?: Color.White,
-        )
-
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .clip(corner)
+                .background(Color.White)
+                .clickable {
+                    haptics.play(Haptic.Resume)
+                    onShuffle()
+                }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            Icon(
+                imageVector = NocturneIcons.Shuffle,
+                contentDescription = stringResource(R.string.shuffle),
+                tint = Color(0xFF070707),
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = stringResource(R.string.shuffle),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF070707),
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .clip(corner)
+                .background(pillBg)
+                .border(0.75.dp, pillBorder, corner)
+                .clickable {
+                    haptics.play(Haptic.Resume)
+                    onPlay()
+                }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Radio,
+                contentDescription = "Radio",
+                tint = Color.White,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = "Radio",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+            )
+        }
         if (subscription != null) {
-            CircleIconButton(
-                icon = if (subscription.subscribed) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                contentDescription = stringResource(
-                    if (subscription.subscribed) R.string.unsubscribe else R.string.subscribe,
-                ),
-                onClick = { onToggleSubscription?.invoke() },
-                haptic = if (subscription.subscribed) Haptic.ToggleOff else Haptic.ToggleOn,
-                size = ARTIST_SIDE_BUTTON,
-            )
-        } else {
-            CircleIconButton(
-                icon = Icons.Rounded.StarBorder,
-                contentDescription = stringResource(R.string.subscribe),
-                onClick = {},
-                size = ARTIST_SIDE_BUTTON,
-                enabled = false,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier
+                    .clip(corner)
+                    .background(if (subscription.subscribed) Color.White.copy(alpha = 0.20f) else pillBg)
+                    .border(0.75.dp, pillBorder, corner)
+                    .clickable {
+                        haptics.play(if (subscription.subscribed) Haptic.ToggleOff else Haptic.ToggleOn)
+                        onToggleSubscription?.invoke()
+                    }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                Icon(
+                    imageVector = if (subscription.subscribed) Icons.Rounded.Check else Icons.Rounded.Add,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = if (subscription.subscribed) "Subscribed" else stringResource(R.string.subscribe),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                )
+            }
+        }
+        if (artistName.isNotBlank()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier
+                    .clip(corner)
+                    .background(if (isBlocked) Color(0xFF4C1D24) else pillBg)
+                    .border(0.75.dp, if (isBlocked) Color(0xFFEF4444).copy(alpha = 0.6f) else pillBorder, corner)
+                    .clickable {
+                        haptics.play(Haptic.Select)
+                        if (isBlocked) {
+                            com.nocturne.music.data.settings.BlockedArtists.unblock(
+                                com.nocturne.music.data.settings.BlockedArtist(name = artistName),
+                            )
+                            isBlocked = false
+                        } else {
+                            com.nocturne.music.data.settings.BlockedArtists.block(id = null, name = artistName)
+                            isBlocked = true
+                        }
+                    }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = null,
+                    tint = if (isBlocked) Color(0xFFFCA5A5) else Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.size(15.dp),
+                )
+                Text(
+                    text = if (isBlocked) "Blocked" else "Block",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isBlocked) Color(0xFFFCA5A5) else Color.White.copy(alpha = 0.88f),
+                )
+            }
         }
     }
     Spacer(Modifier.height(bottomSpace))
@@ -2061,8 +2381,8 @@ private fun CompactSongRow(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(7.dp))
-                    .thumbnailBorder(RoundedCornerShape(7.dp))
+                    .clip(MaterialTheme.shapes.small)
+                    .thumbnailBorder(MaterialTheme.shapes.small)
                     .background(palette.elevated),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -2125,8 +2445,8 @@ private fun SuggestedSongRow(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(8.dp))
-                    .thumbnailBorder(RoundedCornerShape(8.dp))
+                    .clip(MaterialTheme.shapes.small)
+                    .thumbnailBorder(MaterialTheme.shapes.small)
                     .background(palette.elevated),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -2368,8 +2688,8 @@ private fun SectionCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(10.dp))
-                .thumbnailBorder(RoundedCornerShape(10.dp))
+                .clip(MaterialTheme.shapes.small)
+                .thumbnailBorder(MaterialTheme.shapes.small)
                 .background(palette.elevated),
         )
         Spacer(Modifier.height(8.dp))

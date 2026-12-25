@@ -72,6 +72,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nocturne.music.data.model.CARD_ART_PX
 import com.nocturne.music.data.model.HomeShelf
@@ -152,6 +153,9 @@ fun NocturneMusicHomeScreen(
     musicSource: String = "ytm",
     spotifyConnected: Boolean = false,
     onSelectMusicSource: ((String) -> Unit)? = null,
+    m3eWaveHeader: (@Composable () -> Unit)? = null,
+    showGreeting: Boolean = true,
+    greetingLogo: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val pageBackground = MaterialTheme.colorScheme.background
@@ -244,13 +248,44 @@ fun NocturneMusicHomeScreen(
                     bottom = contentPadding.calculateBottomPadding(),
                 ),
             ) {
-                // ── Mood Chips ─────────
+                // ── Mood Chips (+ optional scrolling M3E wave header) ─────────
                 item(key = "nocturne-home-header", contentType = "mood-chips") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = contentPadding.calculateTopPadding()),
-                    ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        m3eWaveHeader?.invoke()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    top = when {
+                                        m3eWaveHeader != null -> 96.dp
+                                        showGreeting -> (contentPadding.calculateTopPadding() - 42.dp).coerceAtLeast(16.dp)
+                                        else -> contentPadding.calculateTopPadding()
+                                    },
+                                ),
+                        ) {
+                        if (showGreeting) {
+                            // Larger home-only greeting with logo on the left, pulled up next to the compact top-bar pill.
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier
+                                    .padding(horizontal = PAGE_GUTTER)
+                                    .padding(bottom = 6.dp),
+                            ) {
+                                greetingLogo?.invoke()
+                                Text(
+                                    text = if (firstName != null) "$greeting, $firstName" else greeting,
+                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 31.sp,
+                                        lineHeight = 36.sp,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                         // Horizontal Mood Chips
                         if (onMoodClick != null) {
                             Row(
@@ -264,18 +299,18 @@ fun NocturneMusicHomeScreen(
                                 NocturneMoodChips.forEach { entry ->
                                     val selected = selectedChip == entry.label
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = MaterialTheme.shapes.small,
                                         color = if (selected) {
                                             MaterialTheme.colorScheme.primary
                                         } else {
                                             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
                                         },
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .clip(MaterialTheme.shapes.small)
                                             .border(
                                                 width = 0.75.dp,
                                                 color = if (selected) Color.Transparent else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                                                shape = RoundedCornerShape(12.dp),
+                                                shape = MaterialTheme.shapes.small,
                                             )
                                             .clickable {
                                                 selectedChip = entry.label
@@ -300,6 +335,7 @@ fun NocturneMusicHomeScreen(
                             }
                         }
                         Spacer(Modifier.height(6.dp))
+                    }
                     }
                 }
 
@@ -326,12 +362,12 @@ fun NocturneMusicHomeScreen(
                     if (selectedChip != "All" && activeEntry?.mood != null && onMoodClick != null) {
                         item(key = "nocturne-mood-banner-$selectedChip", contentType = "mood-banner") {
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
+                                shape = MaterialTheme.shapes.small,
                                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = PAGE_GUTTER, vertical = 6.dp)
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(MaterialTheme.shapes.small)
                                     .clickable { onMoodClick(activeEntry.mood, activeEntry.label) },
                             ) {
                                 Row(
@@ -594,7 +630,7 @@ private fun NocturneSpeedDialGrid(
                     ) {
                         for (colIdx in 0 until 3) {
                             val slotIdx = rowIdx * 3 + colIdx
-                            val tileShape = RoundedCornerShape(10.dp)
+                            val tileShape = MaterialTheme.shapes.small
                             if (slotIdx == 8) {
                                 // Bottom-right tile IS a full die that rolls on tap and starts a personalized radio.
                                 SpeedDialDiceTile(
@@ -723,7 +759,7 @@ private fun SpeedDialDiceTile(
     var rolling by remember { mutableStateOf(false) }
     val rotation = remember { Animatable(0f) }
     val scale = remember { Animatable(1f) }
-    val tileShape = RoundedCornerShape(14.dp)
+    val tileShape = MaterialTheme.shapes.small
     val bgStart = MaterialTheme.colorScheme.primaryContainer
     val bgEnd = MaterialTheme.colorScheme.secondaryContainer
     val pipColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -880,7 +916,7 @@ private fun NocturneHeroCarousel(
                         modifier = Modifier
                             .width(cardWidth)
                             .height(cardHeight)
-                            .clip(RoundedCornerShape(22.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .longPressMenuClickable(
                                 onClick = { onItemClick(item) },
@@ -1035,7 +1071,7 @@ private fun NocturneCardShelf(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1f)
-                            .clip(RoundedCornerShape(18.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                     ) {
                         AsyncImage(

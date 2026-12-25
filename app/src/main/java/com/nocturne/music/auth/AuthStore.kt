@@ -3,7 +3,6 @@
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import com.nocturne.music.data.spotify.SpotifyTokens
 
 /**
  * Encrypted-at-rest storage for credentials.
@@ -127,46 +126,9 @@ class AuthStore(context: Context) {
         remove(KEY_DEVICE_LINK_SERVER)
     }
 
-    var spotifyClientId: String?
-        get() = prefs.getString(KEY_SPOTIFY_CLIENT_ID, null)
-        set(value) = prefs.edit { putString(KEY_SPOTIFY_CLIENT_ID, value) }
-
     var spotifySpdc: String?
         get() = prefs.getString(KEY_SPOTIFY_SPDC, null)
         set(value) = prefs.edit { putString(KEY_SPOTIFY_SPDC, value) }
-
-    var spotifyTokens: SpotifyTokens?
-        get() {
-            val access = prefs.getString(KEY_SPOTIFY_ACCESS_TOKEN, null) ?: return null
-            val refresh = prefs.getString(KEY_SPOTIFY_REFRESH_TOKEN, null) ?: return null
-            if (!prefs.contains(KEY_SPOTIFY_EXPIRES_AT_MS)) return null
-            return SpotifyTokens(access, refresh, prefs.getLong(KEY_SPOTIFY_EXPIRES_AT_MS, 0L))
-        }
-        set(value) {
-            prefs.edit {
-                if (value == null) {
-                    remove(KEY_SPOTIFY_ACCESS_TOKEN)
-                    remove(KEY_SPOTIFY_REFRESH_TOKEN)
-                    remove(KEY_SPOTIFY_EXPIRES_AT_MS)
-                } else {
-                    putString(KEY_SPOTIFY_ACCESS_TOKEN, value.accessToken)
-                    putString(KEY_SPOTIFY_REFRESH_TOKEN, value.refreshToken)
-                    putLong(KEY_SPOTIFY_EXPIRES_AT_MS, value.expiresAtMs)
-                }
-            }
-        }
-
-    var spotifyDisplayName: String?
-        get() = prefs.getString(KEY_SPOTIFY_DISPLAY_NAME, null)
-        set(value) = prefs.edit { putString(KEY_SPOTIFY_DISPLAY_NAME, value) }
-
-    /** Keeps client id for one-tap re-login and leaves the separate sp_dc session intact. */
-    fun clearSpotifyOAuth() = prefs.edit {
-        remove(KEY_SPOTIFY_ACCESS_TOKEN)
-        remove(KEY_SPOTIFY_REFRESH_TOKEN)
-        remove(KEY_SPOTIFY_EXPIRES_AT_MS)
-        remove(KEY_SPOTIFY_DISPLAY_NAME)
-    }
 
     /**
      * The WebDAV server password. Encrypted like every other credential here:

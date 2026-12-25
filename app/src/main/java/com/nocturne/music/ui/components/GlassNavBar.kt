@@ -25,6 +25,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -67,6 +68,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -159,6 +161,7 @@ enum class NavBarSurfaceStyle {
     LIQUID_GLASS,
     FROSTED,
     M3E,
+    NOCTURNE,
 }
 
 @OptIn(ExperimentalHazeMaterialsApi::class)
@@ -195,6 +198,7 @@ fun GlassNavBar(
     val contentColor = when (surfaceStyle) {
         NavBarSurfaceStyle.M3E -> MaterialTheme.colorScheme.onSurface
         NavBarSurfaceStyle.FROSTED -> MaterialTheme.colorScheme.onSurface
+        NavBarSurfaceStyle.NOCTURNE -> MaterialTheme.colorScheme.onSurface
         NavBarSurfaceStyle.LIQUID_GLASS -> glassContentColor()
     }
     val selectedColor = when (surfaceStyle) {
@@ -233,6 +237,13 @@ fun GlassNavBar(
                     },
                 )
                 .border(0.75.dp, Color.White.copy(alpha = 0.18f), pillShape)
+            NavBarSurfaceStyle.NOCTURNE -> {
+                val rShape = RoundedCornerShape(com.nocturne.music.ui.theme.LocalCornerRadiusDp.current.dp)
+                Modifier
+                    .clip(rShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.86f))
+                    .border(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.8f), rShape)
+            }
             NavBarSurfaceStyle.M3E -> Modifier
                 .clip(pillShape)
                 .then(
@@ -247,6 +258,53 @@ fun GlassNavBar(
                 )
                 .border(0.75.dp, m3eBorder, pillShape)
         }
+    }
+
+    if (surfaceStyle == NavBarSurfaceStyle.M3E) {
+        M3EExpandingNavBar(
+            tabs = tabs,
+            selectedIndex = selectedIndex,
+            onTabSelected = onTabSelected,
+            scrollConnection = scrollConnection,
+            song = song,
+            isPlaying = isPlaying,
+            isLoading = isLoading,
+            onPlayPause = onPlayPause,
+            onNext = onNext,
+            onPrevious = onPrevious,
+            onExpand = onExpand,
+            controlsLocked = controlsLocked,
+            onBlockedControl = onBlockedControl,
+            dock = dock,
+            pull = pull,
+            hazeState = hazeState,
+            reduceDynamicBlur = reduceDynamicBlur,
+            modifier = modifier,
+        )
+        return
+    }
+    if (surfaceStyle == NavBarSurfaceStyle.NOCTURNE) {
+        NocturneUiNavBar(
+            tabs = tabs,
+            selectedIndex = selectedIndex,
+            onTabSelected = onTabSelected,
+            scrollConnection = scrollConnection,
+            song = song,
+            isPlaying = isPlaying,
+            isLoading = isLoading,
+            onPlayPause = onPlayPause,
+            onNext = onNext,
+            onPrevious = onPrevious,
+            onExpand = onExpand,
+            controlsLocked = controlsLocked,
+            onBlockedControl = onBlockedControl,
+            dock = dock,
+            pull = pull,
+            hazeState = hazeState,
+            reduceDynamicBlur = reduceDynamicBlur,
+            modifier = modifier,
+        )
+        return
     }
 
     val useLiquidGlass =
@@ -288,6 +346,7 @@ fun GlassNavBar(
     val capsuleIndicatorVisible = selectedIndex < capsuleTabs.size
     val standaloneSelected = standaloneTabItem != null && selectedIndex == standaloneIndex
     val indicatorColor = when (surfaceStyle) {
+        NavBarSurfaceStyle.NOCTURNE -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
         NavBarSurfaceStyle.M3E -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.88f)
         NavBarSurfaceStyle.FROSTED -> contentColor.copy(alpha = 0.22f)
         NavBarSurfaceStyle.LIQUID_GLASS -> glassIndicatorColor()
@@ -1058,7 +1117,700 @@ private val SQUARE_TAB_ICON_SIZE = 20.dp
  * - Center floating circular `+` button: Create sheet (Auto Playlist, Taste Match / Blend, Listen Together)
  * - Right pill: Search | You (with full-color PFP inside the glass selector)
  */
-@OptIn(ExperimentalSharedTransitionApi::class)
+@OptIn(
+    ExperimentalSharedTransitionApi::class,
+    ExperimentalHazeMaterialsApi::class,
+    androidx.compose.foundation.ExperimentalFoundationApi::class,
+)
+@Composable
+private fun M3EExpandingNavBar(
+    tabs: List<BottomTab>,
+    selectedIndex: Int,
+    onTabSelected: (Int) -> Unit,
+    scrollConnection: FloatingTabBarScrollConnection,
+    song: Song?,
+    isPlaying: Boolean,
+    isLoading: Boolean,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onExpand: () -> Unit,
+    controlsLocked: Boolean,
+    onBlockedControl: () -> Unit,
+    dock: PlayerDock?,
+    pull: MiniPlayerPull?,
+    hazeState: HazeState?,
+    reduceDynamicBlur: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = rememberHaptics()
+    val pillShape = remember { RoundedCornerShape(percent = 50) }
+    val containerBase = androidx.compose.ui.graphics.lerp(
+        Color(0xFF040404),
+        MaterialTheme.colorScheme.surfaceContainerHigh,
+        0.34f,
+    )
+    val artSeed = rememberArtworkColors(song?.thumbnailUrl).colors.firstOrNull()
+    val containerColor = (artSeed?.let { lerp(containerBase, it, 0.12f) } ?: containerBase)
+    val activePillColor = androidx.compose.ui.graphics.lerp(containerColor, Color.White, 0.16f)
+    val borderColor = artSeed?.copy(alpha = 0.24f) ?: MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.34f)
+    // M3E navbar: darker opaque bg, subtle 0.75dp outline, lighter selection pill for contrast.
+    val barBg = Modifier
+        .clip(pillShape)
+        .background(containerColor)
+        .border(0.75.dp, borderColor, pillShape)
+    val crispSpring = spring<androidx.compose.ui.unit.IntSize>(dampingRatio = 0.96f, stiffness = 460f)
+    // Tabs order: main pill [Home (0), Library (1), You (2)], separate circular Search (3).
+    val mainIndices = remember(tabs.size) {
+        listOf(0, 1, 2).filter { it in tabs.indices }
+    }
+    val searchIndex = if (tabs.size >= 4) 3 else -1
+
+    var manualWake by remember { mutableStateOf(false) }
+    LaunchedEffect(scrollConnection.isInline) {
+        if (!scrollConnection.isInline) manualWake = false
+    }
+    val minimized = scrollConnection.isInline && !manualWake
+    val collapse by animateFloatAsState(
+        targetValue = if (minimized) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.88f, stiffness = 380f),
+        label = "m3eNavCollapse",
+    )
+
+    BoxWithConstraints(
+        modifier = modifier
+            .windowInsetsPadding(floatingBarInsets)
+            .padding(horizontal = 14.dp)
+            .padding(bottom = 8.dp)
+            .fillMaxWidth(),
+    ) {
+        val totalW = maxWidth
+        val gap = 8.dp
+        val sideBtnSize = 56.dp
+        val barH = 60.dp
+        val expandedMiniH = if (song != null) 52.dp else 0.dp
+        val topSlotH = (expandedMiniH + (if (song != null) 8.dp else 0.dp)) * (1f - collapse)
+        val totalH = barH + topSlotH
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(totalH),
+        ) {
+            // 1. Expanded M3E row (shrinks/fades as collapse -> 1f)
+            if (collapse < 0.99f) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .graphicsLayer {
+                            alpha = (1f - collapse * 1.45f).coerceIn(0f, 1f)
+                            scaleX = 1f - 0.12f * collapse
+                            scaleY = 1f - 0.06f * collapse
+                        }
+                        .animateContentSize(crispSpring),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .height(barH)
+                            .then(barBg)
+                            .padding(horizontal = 6.dp, vertical = 6.dp)
+                            .animateContentSize(crispSpring),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        mainIndices.forEach { globalIdx ->
+                            val tab = tabs.getOrNull(globalIdx) ?: return@forEach
+                            val selected = globalIdx == selectedIndex
+                            val activeBg = activePillColor
+                            val activeFg = Color.White
+                            val idleFg = MaterialTheme.colorScheme.onSurfaceVariant
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .clip(pillShape)
+                                    .background(if (selected) activeBg else Color.Transparent)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = {
+                                            if (!selected) haptics.play(Haptic.Select)
+                                            onTabSelected(globalIdx)
+                                        },
+                                    )
+                                    .animateContentSize(crispSpring)
+                                    .padding(horizontal = if (selected) 20.dp else 15.dp),
+                            ) {
+                                if (tab.avatarUrl != null) {
+                                    AsyncImage(
+                                        model = tab.avatarUrl,
+                                        contentDescription = tab.label,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape),
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = tab.label,
+                                        tint = if (selected) activeFg else idleFg,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                                AnimatedVisibility(visible = selected) {
+                                    Row {
+                                        Spacer(Modifier.width(7.dp))
+                                        Text(
+                                            text = tab.label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = activeFg,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (searchIndex in tabs.indices) {
+                        val searchTab = tabs[searchIndex]
+                        val searchSelected = selectedIndex == searchIndex
+                        val searchBg = if (searchSelected) activePillColor else Color.Transparent
+                        val searchFg = if (searchSelected) Color.White else MaterialTheme.colorScheme.onSurface
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(barH)
+                                .then(barBg)
+                                .background(searchBg, pillShape)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        if (!searchSelected) haptics.play(Haptic.Select)
+                                        onTabSelected(searchIndex)
+                                    },
+                                ),
+                        ) {
+                            Icon(
+                                imageVector = searchTab.icon,
+                                contentDescription = searchTab.label,
+                                tint = searchFg,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 2. Minimized circular Home (left) and Search (right) icons emerging as collapse -> 1f
+            if (collapse > 0.01f) {
+                val sideAlpha = ((collapse - 0.15f) / 0.85f).coerceIn(0f, 1f)
+                val homeTab = tabs.getOrNull(0)
+                if (homeTab != null) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .size(sideBtnSize)
+                            .graphicsLayer {
+                                alpha = sideAlpha
+                                translationX = (-14.dp.toPx()) * (1f - collapse)
+                                scaleX = 0.86f + 0.14f * collapse
+                                scaleY = 0.86f + 0.14f * collapse
+                            }
+                            .then(barBg)
+                            .combinedClickable(
+                                onClick = {
+                                    if (selectedIndex != 0) haptics.play(Haptic.Select)
+                                    onTabSelected(0)
+                                },
+                                onLongClick = {
+                                    haptics.play(Haptic.Select)
+                                    manualWake = true
+                                },
+                            ),
+                    ) {
+                        Icon(
+                            imageVector = homeTab.icon,
+                            contentDescription = homeTab.label,
+                            tint = if (selectedIndex == 0) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+                if (searchIndex in tabs.indices) {
+                    val searchTab = tabs[searchIndex]
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(sideBtnSize)
+                            .graphicsLayer {
+                                alpha = sideAlpha
+                                translationX = (14.dp.toPx()) * (1f - collapse)
+                                scaleX = 0.86f + 0.14f * collapse
+                                scaleY = 0.86f + 0.14f * collapse
+                            }
+                            .then(barBg)
+                            .combinedClickable(
+                                onClick = {
+                                    if (selectedIndex != searchIndex) haptics.play(Haptic.Select)
+                                    onTabSelected(searchIndex)
+                                },
+                                onLongClick = {
+                                    haptics.play(Haptic.Select)
+                                    manualWake = true
+                                },
+                            ),
+                    ) {
+                        Icon(
+                            imageVector = searchTab.icon,
+                            contentDescription = searchTab.label,
+                            tint = if (selectedIndex == searchIndex) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+            }
+
+            // 3. Playerbar smoothly drops into the middle between Home and Search!
+            if (song != null) {
+                val targetMiniW = (totalW - sideBtnSize * 2 - gap * 2).coerceAtLeast(100.dp)
+                val currentMiniW = androidx.compose.ui.unit.lerp(totalW, targetMiniW, collapse)
+                val currentMiniH = androidx.compose.ui.unit.lerp(expandedMiniH, sideBtnSize, collapse)
+                GlassNowPlaying(
+                    song = song,
+                    isInline = minimized,
+                    isPlaying = isPlaying,
+                    isLoading = isLoading,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    onPlayPause = onPlayPause,
+                    onNext = onNext,
+                    onPrevious = onPrevious,
+                    onExpand = onExpand,
+                    controlsLocked = controlsLocked,
+                    onBlockedControl = onBlockedControl,
+                    dock = dock,
+                    pull = pull,
+                    modifier = Modifier
+                        .align(if (collapse > 0.5f) Alignment.BottomCenter else Alignment.TopCenter)
+                        .width(currentMiniW)
+                        .height(currentMiniH)
+                        .graphicsLayer {
+                            if (collapse <= 0.5f) {
+                                translationY = (totalH - currentMiniH).toPx() * collapse
+                            }
+                        }
+                        .then(barBg),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalHazeMaterialsApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun NocturneUiNavBar(
+    tabs: List<BottomTab>,
+    selectedIndex: Int,
+    onTabSelected: (Int) -> Unit,
+    scrollConnection: FloatingTabBarScrollConnection,
+    song: Song?,
+    isPlaying: Boolean,
+    isLoading: Boolean,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onExpand: () -> Unit,
+    controlsLocked: Boolean,
+    onBlockedControl: () -> Unit,
+    dock: PlayerDock?,
+    pull: MiniPlayerPull?,
+    hazeState: HazeState?,
+    reduceDynamicBlur: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = rememberHaptics()
+    val nocturneArcUi by AppSettings.nocturneArcUi.collectAsStateWithLifecycle()
+    val radius = com.nocturne.music.ui.theme.LocalCornerRadiusDp.current.dp
+    val panelShape = RoundedCornerShape(radius)
+    val arcBottomShape = remember { NocturneArcBottomShape(curveHeight = 22.dp, curveWidth = 54.dp) }
+    val subtleArcBorder = Color.White.copy(alpha = 0.14f)
+    val glassBg = androidx.compose.ui.graphics.lerp(
+        Color(0xFF070707),
+        MaterialTheme.colorScheme.surface,
+        0.44f,
+    ).copy(alpha = 0.90f)
+    val borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.88f)
+    val activeBarShape = if (nocturneArcUi) arcBottomShape else panelShape
+    val panelModifier = Modifier
+        .clip(activeBarShape)
+        .then(
+            if (hazeState != null && !reduceDynamicBlur) {
+                Modifier.optimizedHazeEffect(state = hazeState, style = HazeMaterials.regular(glassBg))
+            } else {
+                Modifier.background(glassBg)
+            },
+        )
+        .then(
+            if (nocturneArcUi) {
+                Modifier.drawBehind {
+                    val r = 22.dp.toPx().coerceAtMost(size.height * 0.45f)
+                    val cw = 54.dp.toPx().coerceAtMost(size.width * 0.35f)
+                    val path = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(0f, 0f)
+                        quadraticTo(0f, r, cw, r)
+                        lineTo(size.width - cw, r)
+                        quadraticTo(size.width, r, size.width, 0f)
+                    }
+                    drawPath(
+                        path = path,
+                        color = subtleArcBorder,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.75.dp.toPx()),
+                    )
+                }
+            } else {
+                Modifier.border(1.5.dp, borderColor, panelShape)
+            },
+        )
+    val miniPillModifier = if (nocturneArcUi) {
+        Modifier
+            .clip(CircleShape)
+            .then(
+                if (hazeState != null && !reduceDynamicBlur) {
+                    Modifier.optimizedHazeEffect(state = hazeState, style = HazeMaterials.regular(glassBg.copy(alpha = 0.78f)))
+                } else {
+                    Modifier.background(glassBg.copy(alpha = 0.82f))
+                },
+            )
+            .border(0.75.dp, subtleArcBorder, CircleShape)
+    } else {
+        panelModifier
+    }
+    val orderedIndices = remember(tabs.size) {
+        if (tabs.size >= 4) listOf(0, 1, 3, 2) else tabs.indices.toList()
+    }
+    var manualWake by remember { mutableStateOf(false) }
+    LaunchedEffect(scrollConnection.isInline) {
+        if (!scrollConnection.isInline) manualWake = false
+    }
+    val minimized = !nocturneArcUi && scrollConnection.isInline && !manualWake
+    // Continuous 0f (expanded) -> 1f (minimized) progress drives both the player flow-in and side shrink simultaneously.
+    val collapse by animateFloatAsState(
+        targetValue = if (minimized) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f),
+        label = "nocturneNavCollapse",
+    )
+    val searchIdx = if (tabs.size >= 4) 3 else tabs.lastIndex
+
+    BoxWithConstraints(
+        modifier = modifier
+            .windowInsetsPadding(floatingBarInsets)
+            .padding(horizontal = if (nocturneArcUi) 0.dp else 10.dp)
+            .padding(bottom = if (nocturneArcUi) 0.dp else 6.dp)
+            .fillMaxWidth(),
+    ) {
+        val totalW = maxWidth
+        val gap = 6.dp
+        val sideBtnW = 52.dp
+        val barH = if (nocturneArcUi) 84.dp else 54.dp
+        val expandedMiniH = if (song != null) 48.dp else 0.dp
+        val topSlotH = (expandedMiniH + (if (song != null) 6.dp else 0.dp)) * (1f - collapse)
+        val totalH = barH + topSlotH
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(totalH),
+        ) {
+            // 1. Expanded nav bar row with continuous sliding thumb picker
+            if (collapse < 0.99f) {
+                var dragSlotFrac by remember { mutableStateOf<Float?>(null) }
+                val activeSlot = orderedIndices.indexOf(selectedIndex).coerceAtLeast(0)
+                val targetSlotFrac = dragSlotFrac ?: activeSlot.toFloat()
+                val smoothSlotFrac by animateFloatAsState(
+                    targetValue = targetSlotFrac,
+                    animationSpec = if (dragSlotFrac != null) {
+                        androidx.compose.animation.core.snap()
+                    } else {
+                        // Crisp Liquid-Glass-like snap spring into the closest icon on release.
+                        spring(dampingRatio = 0.72f, stiffness = 420f)
+                    },
+                    label = "nocturneSliderSlot",
+                )
+                val slotCount = orderedIndices.size.coerceAtLeast(1)
+
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(barH)
+                        .graphicsLayer {
+                            alpha = (1f - collapse * 1.4f).coerceIn(0f, 1f)
+                            scaleX = 1f - 0.08f * collapse
+                            scaleY = 1f - 0.04f * collapse
+                        }
+                        .then(panelModifier)
+                        .pointerInput(orderedIndices, selectedIndex) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { offset ->
+                                    val w = size.width.coerceAtLeast(1).toFloat()
+                                    val raw = (offset.x / w) * slotCount - 0.5f
+                                    dragSlotFrac = raw.coerceIn(0f, (slotCount - 1).toFloat())
+                                    haptics.play(Haptic.Select)
+                                },
+                                onDragEnd = {
+                                    dragSlotFrac?.let { frac ->
+                                        val slot = frac.roundToInt().coerceIn(0, orderedIndices.lastIndex)
+                                        val target = orderedIndices[slot]
+                                        if (target != selectedIndex) {
+                                            haptics.play(Haptic.Select)
+                                            onTabSelected(target)
+                                        }
+                                    }
+                                    dragSlotFrac = null
+                                },
+                                onDragCancel = { dragSlotFrac = null },
+                            ) { change, _ ->
+                                change.consume()
+                                val w = size.width.coerceAtLeast(1).toFloat()
+                                val raw = (change.position.x / w) * slotCount - 0.5f
+                                // Liquid Glass feel: glide pill freely under finger, switch tab only on release.
+                                dragSlotFrac = raw.coerceIn(0f, (slotCount - 1).toFloat())
+                            }
+                        }
+                        .then(
+                            if (nocturneArcUi) {
+                                Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp)
+                            } else {
+                                Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                            },
+                        ),
+                ) {
+                    val slotW = maxWidth / slotCount
+                    val isDragging = dragSlotFrac != null
+                    val thumbScale by animateFloatAsState(
+                        targetValue = if (isDragging) 1.07f else 1f,
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+                        label = "nocturneThumbScale",
+                    )
+                    val thumbColor = MaterialTheme.colorScheme.primary.copy(
+                        alpha = if (isDragging) 0.28f else 0.16f,
+                    )
+                    val thumbShape = RoundedCornerShape((radius - 4.dp).coerceAtLeast(0.dp))
+                    if (nocturneArcUi) {
+                        // Subtle sliding pill indicator positioned directly beneath the active icon.
+                        Box(
+                            contentAlignment = Alignment.BottomCenter,
+                            modifier = Modifier
+                                .graphicsLayer {
+                                    translationX = smoothSlotFrac * slotW.toPx()
+                                    scaleX = thumbScale
+                                }
+                                .width(slotW)
+                                .fillMaxHeight()
+                                .padding(bottom = 2.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(slotW * 0.28f)
+                                    .height(3.5.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = if (isDragging) 1f else 0.88f)),
+                            )
+                        }
+                    } else {
+                        // Sliding highlight pill follows the finger freely while dragging and snaps into the closest icon on release.
+                        Box(
+                            modifier = Modifier
+                                .graphicsLayer {
+                                    translationX = smoothSlotFrac * slotW.toPx()
+                                    scaleX = thumbScale
+                                    scaleY = thumbScale
+                                }
+                                .width(slotW)
+                                .fillMaxHeight()
+                                .clip(thumbShape)
+                                .background(thumbColor)
+                                .border(
+                                    width = 0.75.dp,
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDragging) 0.72f else 0.36f),
+                                    shape = thumbShape,
+                                ),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        orderedIndices.forEachIndexed { slotIdx, globalIdx ->
+                            val tab = tabs.getOrNull(globalIdx) ?: return@forEachIndexed
+                            val distance = kotlin.math.abs(smoothSlotFrac - slotIdx)
+                            val focus = (1f - distance).coerceIn(0f, 1f)
+                            val selected = globalIdx == selectedIndex
+                            val fg = androidx.compose.ui.graphics.lerp(
+                                MaterialTheme.colorScheme.onSurfaceVariant,
+                                MaterialTheme.colorScheme.primary,
+                                focus,
+                            )
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = {
+                                            if (!selected) haptics.play(Haptic.Select)
+                                            onTabSelected(globalIdx)
+                                        },
+                                    ),
+                            ) {
+                                if (tab.avatarUrl != null) {
+                                    AsyncImage(
+                                        model = tab.avatarUrl,
+                                        contentDescription = tab.label,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .clip(CircleShape),
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = tab.label,
+                                        tint = fg,
+                                        modifier = Modifier.size((19f + 2f * focus).dp),
+                                    )
+                                }
+                                Text(
+                                    text = tab.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (focus > 0.5f) FontWeight.Bold else FontWeight.Medium,
+                                    color = fg,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. Minimized left (Home) and right (Search) buttons smoothly emerge from sides
+            if (collapse > 0.01f) {
+                val sideAlpha = ((collapse - 0.15f) / 0.85f).coerceIn(0f, 1f)
+                val homeTab = tabs.getOrNull(0)
+                if (homeTab != null) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .size(width = sideBtnW, height = barH)
+                            .graphicsLayer {
+                                alpha = sideAlpha
+                                translationX = (-14.dp.toPx()) * (1f - collapse)
+                                scaleX = 0.86f + 0.14f * collapse
+                                scaleY = 0.86f + 0.14f * collapse
+                            }
+                            .then(panelModifier)
+                            .combinedClickable(
+                                onClick = {
+                                    if (selectedIndex != 0) haptics.play(Haptic.Select)
+                                    onTabSelected(0)
+                                },
+                                onLongClick = {
+                                    haptics.play(Haptic.Select)
+                                    manualWake = true
+                                },
+                            ),
+                    ) {
+                        Icon(
+                            imageVector = homeTab.icon,
+                            contentDescription = homeTab.label,
+                            tint = if (selectedIndex == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    }
+                }
+                val searchTab = tabs.getOrNull(searchIdx)
+                if (searchTab != null) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(width = sideBtnW, height = barH)
+                            .graphicsLayer {
+                                alpha = sideAlpha
+                                translationX = (14.dp.toPx()) * (1f - collapse)
+                                scaleX = 0.86f + 0.14f * collapse
+                                scaleY = 0.86f + 0.14f * collapse
+                            }
+                            .then(panelModifier)
+                            .combinedClickable(
+                                onClick = {
+                                    if (selectedIndex != searchIdx) haptics.play(Haptic.Select)
+                                    onTabSelected(searchIdx)
+                                },
+                                onLongClick = {
+                                    haptics.play(Haptic.Select)
+                                    manualWake = true
+                                },
+                            ),
+                    ) {
+                        Icon(
+                            imageVector = searchTab.icon,
+                            contentDescription = searchTab.label,
+                            tint = if (selectedIndex == searchIdx) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    }
+                }
+            }
+
+            // 3. ONE continuous mini-player that seamlessly flows from full-width top row into the center slot!
+            if (song != null) {
+                val targetMiniW = (totalW - sideBtnW * 2 - gap * 2).coerceAtLeast(100.dp)
+                val arcMiniW = (totalW - 28.dp).coerceAtLeast(100.dp)
+                val miniW = if (nocturneArcUi) arcMiniW else totalW + (targetMiniW - totalW) * collapse
+                val miniH = expandedMiniH + (barH - expandedMiniH) * collapse
+                GlassNowPlaying(
+                    song = song,
+                    isInline = collapse > 0.55f,
+                    isPlaying = isPlaying,
+                    isLoading = isLoading,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    onPlayPause = onPlayPause,
+                    onNext = onNext,
+                    onPrevious = onPrevious,
+                    onExpand = onExpand,
+                    controlsLocked = controlsLocked,
+                    onBlockedControl = onBlockedControl,
+                    dock = dock,
+                    pull = pull,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .graphicsLayer {
+                            translationY = if (nocturneArcUi) 18.dp.toPx() else topSlotH.toPx() * collapse
+                        }
+                        .size(width = miniW, height = miniH)
+                        .then(miniPillModifier),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun SquareExactGlassNavBar(
     tabs: List<BottomTab>,

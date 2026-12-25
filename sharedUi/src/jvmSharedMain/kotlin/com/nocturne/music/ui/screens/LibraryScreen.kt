@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.mutableStateOf
@@ -126,17 +127,70 @@ fun LibraryScreen(
     val librarySort by AppUi.host.librarySort.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
     val shelves = (state as? UiState.Success)?.data?.shelves.orEmpty()
-    // Playlists leads, even empty, because it carries the tile that makes the first playlist.
+    // Move Downloads / Local Music links directly into the grid (and hide Spotify link).
+    val gridLinks = remember(links) {
+        links.filterNot {
+            it.item.title.contains("Spotify", ignoreCase = true) ||
+                it.logo != null
+        }
+    }
+    val allItems = buildList {
+        gridLinks.forEach { add(it.item) }
+        shelves.forEach { addAll(it.items) }
+        addAll(deviceItems)
+    }.distinctBy { it.browseId ?: it.title }
+    // Desktop-matched "All" leads, followed by Playlists (even empty) and remaining shelves.
     val tabs = buildList {
+        add(HomeShelf(title = "All", items = allItems))
         add(shelves.firstOrNull { it.title == PLAYLISTS } ?: HomeShelf(PLAYLISTS, emptyList()))
         if (signedIn) addAll(shelves.filter { it.title != PLAYLISTS })
         if (deviceItems.isNotEmpty()) add(HomeShelf(title = onDevice, items = deviceItems))
     }
-    var selectedTitle by rememberSaveable { mutableStateOf(PLAYLISTS) }
+    var selectedTitle by rememberSaveable { mutableStateOf("All") }
+    var customFolders by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var showNewFolderDialog by rememberSaveable { mutableStateOf(false) }
+    var newFolderName by rememberSaveable { mutableStateOf("") }
     val selected = tabs.firstOrNull { it.title == selectedTitle } ?: tabs.first()
     val selectedItems = selected.pinnedFirst(pinnedPlaylists).sortedForLibrary(librarySort).items
-    val isPlaylists = selected.title == PLAYLISTS
+    val isPlaylists = selected.title == PLAYLISTS || selected.title == "All"
     val isDevice = selected.title == onDevice && deviceItems.isNotEmpty()
+    if (showNewFolderDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {
+                showNewFolderDialog = false
+                newFolderName = ""
+            },
+            title = { Text("New folder") },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = newFolderName,
+                    onValueChange = { newFolderName = it },
+                    placeholder = { Text("Folder name") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        val trimmed = newFolderName.trim()
+                        if (trimmed.isNotEmpty() && trimmed !in customFolders) {
+                            customFolders = customFolders + trimmed
+                        }
+                        showNewFolderDialog = false
+                        newFolderName = ""
+                    },
+                ) { Text("Create") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        showNewFolderDialog = false
+                        newFolderName = ""
+                    },
+                ) { Text("Cancel") }
+            },
+        )
+    }
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -152,21 +206,84 @@ fun LibraryScreen(
             ) {
                 if (showTitle) {
                     item {
-                        Text(
-                            text = stringResource(Res.string.library),
-                            style = MaterialTheme.typography.displayLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.library),
+                                style = MaterialTheme.typography.displayLarge,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(MaterialTheme.shapes.small)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                                        .clickable { showNewFolderDialog = true }
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                ) {
+                                    Text(
+                                        text = "New folder",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(MaterialTheme.shapes.small)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f))
+                                        .clickable(onClick = onNewPlaylist)
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                ) {
+                                    Text(
+                                        text = "+ New playlist",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                if (customFolders.isNotEmpty()) {
+                    item(key = "folders") {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
+                        ) {
+                            customFolders.forEach { folder ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(MaterialTheme.shapes.small)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                                ) {
+                                    Text(
+                                        text = "📁 $folder",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 if (sourceSwitch != null) {
                     item(key = "source-switch") { sourceSwitch() }
                 }
                 item(key = "replay") { replay() }
-                if (links.isNotEmpty()) {
-                    item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
-                }
+                // Downloads & Local Music are now part of the grid; Spotify link row removed.
                 item(key = "tabs") {
                     LibraryTabRow(
                         titles = tabs.map { it.title },
@@ -192,7 +309,6 @@ fun LibraryScreen(
                 val cells = buildList {
                     if (isPlaylists) {
                         add(LibraryCell.NewPlaylist)
-                        if (onImportSpotifyPlaylist != null) add(LibraryCell.ImportSpotify)
                     }
                     selectedItems.forEach { add(LibraryCell.Item(it)) }
                 }
@@ -269,17 +385,17 @@ private fun LibraryTabRow(titles: List<String>, selected: String, onSelect: (Str
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .clip(CircleShape)
+                    .clip(MaterialTheme.shapes.small)
                     .background(
                         if (isSelected) {
                             MaterialTheme.colorScheme.onBackground
                         } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                         },
                     )
                     .clickable { onSelect(title) }
-                    .heightIn(min = 36.dp)
-                    .padding(horizontal = 16.dp),
+                    .heightIn(min = 34.dp)
+                    .padding(horizontal = 14.dp),
             ) {
                 Text(
                     text = title,

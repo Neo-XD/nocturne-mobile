@@ -1,4 +1,4 @@
-﻿package com.nocturne.music.ui
+package com.nocturne.music.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -28,12 +28,6 @@ import java.time.LocalDateTime
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlin.coroutines.cancellation.CancellationException
-import com.nocturne.music.data.model.SPOTIFY_MISSING_PREFIX
-import com.nocturne.music.data.model.SPOTIFY_PENDING_PREFIX
-import com.nocturne.music.data.spotify.SPOTIFY_PAGE_PREFIX
-import com.nocturne.music.data.spotify.SpotifyImporter
-import com.nocturne.music.data.spotify.SpotifyLibrary
-import com.nocturne.music.data.spotify.SpotifyTrack
 import com.nocturne.music.data.lyrics.EmbeddedLyrics
 import com.nocturne.music.data.lyrics.LyricLine
 import com.nocturne.music.data.lyrics.LyricsRepository
@@ -713,22 +707,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * registered, and people tap again.
      */
     fun setLike(videoId: String, status: LikeStatus) {
-        if (videoId.startsWith("spotify:track:")) {
-            val previous = likeStatusOf(videoId)
-            if (previous == status) return
-            LikeState.set(videoId, status)
-            val trackId = videoId.removePrefix("spotify:track:")
-            viewModelScope.launch {
-                runCatching {
-                    if (status == LikeStatus.LIKE) {
-                        SpotifyLibrary.addTracks(SpotifyLibrary.LIKED_ID, listOf(trackId))
-                    } else {
-                        SpotifyLibrary.removeTracks(SpotifyLibrary.LIKED_ID, listOf(trackId))
-                    }
-                }
-            }
-            return
-        }
         if (!requireSignIn()) return
         val previous = likeStatusOf(videoId)
         if (previous == status) return
@@ -1182,13 +1160,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         onResult?.invoke(created.browseId, created.title, false)
                     },
                     onFailure = {
-                        val local = com.nocturne.music.data.spotify.LocalPlaylistStore.savePlaylist(name, songs)
-                        onResult?.invoke(local.browseId, local.title, true)
+                        onResult?.invoke(null, name, false)
                     },
                 )
             } else {
-                val local = com.nocturne.music.data.spotify.LocalPlaylistStore.savePlaylist(name, songs)
-                onResult?.invoke(local.browseId, local.title, true)
+                onResult?.invoke(null, name, false)
             }
         }
     }
@@ -1664,10 +1640,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun loadExplore() {
-        if (AppSettings.musicSource.value == "spotify") {
-            _explore.value = UiState.Success(emptyList())
-            return
-        }
         exploreRequested = true
         _explore.value = UiState.Loading
         viewModelScope.launch { fetchExplore() }
@@ -1766,24 +1738,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         homeContinuation = null
         homeSeenTitles.clear()
         _homeLoadingMore.value = false
-        if (AppSettings.musicSource.value == "spotify") {
-            _homeRecentlyPlayedLoading.value = false
-            _homePendingShelves.value = 0
-            viewModelScope.launch {
-                com.nocturne.music.spotifynative.SquareSpotifyCatalog.home()
-                    .onSuccess { shelves ->
-                        if (isCurrentHomeLoad(identity, generation)) {
-                            _home.value = UiState.Success(shelves)
-                        }
-                    }
-                    .onFailure { failure ->
-                        if (isCurrentHomeLoad(identity, generation)) {
-                            _home.value = UiState.Error(failure.message ?: text(R.string.failed))
-                        }
-                    }
-            }
-            return
-        }
         _homeRecentlyPlayedLoading.value = _signedIn.value
         // The core feed plus one browse per supplement. Recently played is left
         // out: it has its own skeleton at the head of the page rather than the
@@ -2417,22 +2371,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // see [SourceResolver.substituteForYouTube] — which upgrades
                 // the ones it holds without any of them having to be a
                 // separate row to pick between.
-                if (AppSettings.musicSource.value == "spotify") {
-                    val result = com.nocturne.music.spotifynative.SquareSpotifyCatalog.search(
-                        request.query,
-                        request.filter,
-                    )
-                    if (request.requestId != newestRequestId.get()) return@collectLatest
-                    _results.value = result.fold(
-                        onSuccess = { rows ->
-                            searchCache.put(key, SearchCacheEntry(rows, null))
-                            UiState.Success(rows)
-                        },
-                        onFailure = { failure -> UiState.Error(failure.message ?: text(R.string.failed)) },
-                    )
-                    return@collectLatest
-                }
-
                 val result = YtMusicRepository.searchPage(request.query, request.filter, request.anonymous)
                 // A search that has been superseded shouldn't land on screen,
                 // whether it succeeded or failed.
@@ -2809,14 +2747,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 it.browseId == browseId && it.songs is UiState.Loading
             } == true
         ) return
-        if (com.nocturne.music.spotifynative.SquareSpotifyCatalog.isSpotifyBrowseId(browseId)) {
-            openNativeSpotifyContext(browseId, title, subtitle, thumbnailUrl, type)
-            return
-        }
-        if (browseId.startsWith(SPOTIFY_PAGE_PREFIX)) {
-            openSpotifyPage(browseId, title, subtitle, thumbnailUrl)
-            return
-        }
         val resolved = browseTypeOf(browseId, type)
         _detailStack.value += DetailPage(
             browseId = browseId,
@@ -2855,14 +2785,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             var monthlyListenerCount: String? = null
             /** Whether this artist is subscribed to — see [DetailPage.subscription]. */
             var subscription: SubscriptionState? = null
-            val localPlaylist = com.nocturne.music.data.spotify.LocalPlaylistStore.getPlaylist(browseId)
             val remote = remoteLibrary(browseId)
-            // A release downloaded whole and opened by its YouTube id — the
-            // Playlists shelf, a search hit — used to wait on the network for
-            // tracks already on the device, and showed an error with no
-            // connection at all. Its downloaded copy goes up first; the
-            // online listing replaces it if and when that arrives.
-            val onDevice = if (localPlaylist == null && remote == null && !browseId.startsWith("local:")) {
+            val onDevice = if (remote == null && !browseId.startsWith("local:")) {
                 downloadedCopyOf(browseId)
             } else {
                 emptyList()
@@ -2871,11 +2795,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _detailStack.value = _detailStack.value.map {
                     if (it.browseId == browseId && it.songs is UiState.Loading) it.copy(songs = UiState.Success(onDevice)) else it
                 }
-            }
-            if (localPlaylist != null) {
-                name = localPlaylist.title
-                credit = getApplication<Application>().getString(R.string.local_playlist_subtitle, localPlaylist.songs.size)
-                artwork = localPlaylist.songs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl
             }
             // Named by the store rather than by whatever opened it, which
             // may be a "Playing from" label from before a rename.
@@ -2994,229 +2913,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /**
-     * A Spotify playlist opened as an ordinary playlist page.
-     *
-     * Spotify's rows go up as soon as they are read, each marked as still
-     * waiting on its YouTube Music version (see [isMatchPending]); the matches
-     * then arrive in order and swap the rows in place, so the page is usable
-     * before the last song has been found.
-     */
-    private fun openNativeSpotifyContext(
-        browseId: String,
-        title: String,
-        subtitle: String,
-        thumbnailUrl: String?,
-        type: BrowseType,
-    ) {
-        val uri = com.nocturne.music.spotifynative.SquareSpotifyCatalog.unwrapContextUri(browseId)
-        val resolvedType = when {
-            uri.startsWith("spotify:album:") -> BrowseType.ALBUM
-            uri.startsWith("spotify:artist:") -> BrowseType.ARTIST
-            uri.startsWith("spotify:playlist:") || uri.contains(":collection") -> BrowseType.PLAYLIST
-            else -> type
-        }
-        _detailStack.value += DetailPage(
-            browseId = browseId,
-            title = title,
-            subtitle = subtitle,
-            thumbnailUrl = thumbnailUrl,
-            songs = UiState.Loading,
-            type = resolvedType,
-        )
-        viewModelScope.launch {
-            com.nocturne.music.spotifynative.SquareSpotifyCatalog.resolveContext(uri)
-                .onSuccess { songs ->
-                    val state = if (songs.isEmpty()) {
-                        UiState.Error(text(R.string.spotify_empty_tracks))
-                    } else {
-                        UiState.Success(songs)
-                    }
-                    _detailStack.value = _detailStack.value.map {
-                        if (it.browseId == browseId) it.copy(songs = state) else it
-                    }
-                }
-                .onFailure { err ->
-                    _detailStack.value = _detailStack.value.map {
-                        if (it.browseId == browseId) {
-                            it.copy(songs = UiState.Error(err.message ?: text(R.string.failed)))
-                        } else it
-                    }
-                }
-        }
-    }
-
-    private fun openSpotifyPage(browseId: String, title: String, subtitle: String, thumbnailUrl: String?) {
-        _detailStack.value += DetailPage(
-            browseId = browseId,
-            title = title,
-            subtitle = subtitle,
-            thumbnailUrl = thumbnailUrl,
-            songs = UiState.Loading,
-            type = BrowseType.PLAYLIST,
-        )
-        viewModelScope.launch {
-            val playlistId = browseId.removePrefix(SPOTIFY_PAGE_PREFIX)
-            fun open() = _detailStack.value.any { it.browseId == browseId }
-            fun setSongs(songs: UiState<List<Song>>) {
-                _detailStack.value = _detailStack.value.map {
-                    if (it.browseId == browseId) it.copy(songs = songs) else it
-                }
-            }
-            // The list only had a thumbnail; the full-size cover replaces it
-            // once this page has asked for it.
-            launch {
-                val cover = runCatching { SpotifyLibrary.cover(playlistId) }.getOrNull() ?: return@launch
-                _detailStack.value = _detailStack.value.map {
-                    if (it.browseId == browseId) it.copy(thumbnailUrl = cover) else it
-                }
-            }
-            val tracks = runCatching {
-                SpotifyLibrary.tracks(playlistId) { soFar ->
-                    setSongs(UiState.Success(soFar.map { it.asPendingSong() }))
-                }
-            }.getOrElse {
-                setSongs(UiState.Error(it.message ?: text(R.string.failed)))
-                return@launch
-            }
-            if (tracks.isEmpty()) {
-                setSongs(UiState.Error(text(R.string.spotify_empty_tracks)))
-                return@launch
-            }
-            if (AppSettings.musicSource.value == "spotify" && com.nocturne.music.spotifynative.SquareSpotifyEngine.isConnected) {
-                val spotifySongs = tracks.map { t ->
-                    Song(
-                        videoId = "spotify:track:${t.id}",
-                        title = t.title,
-                        artist = t.artist,
-                        thumbnailUrl = t.imageUrl,
-                        durationText = if (t.durationMs > 0) {
-                            val s = t.durationMs / 1000
-                            "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
-                        } else null,
-                        albumName = t.album,
-                        sourceQuality = "HIGH",
-                    )
-                }
-                if (playlistId == SpotifyLibrary.LIKED_ID) {
-                    LikeState.seedLiked(spotifySongs.mapTo(HashSet()) { it.videoId })
-                }
-                setSongs(UiState.Success(spotifySongs))
-                com.nocturne.music.download.PlaylistSync.syncLoadedPlaylist(getApplication(), browseId, spotifySongs)
-                return@launch
-            }
-            val gate = Semaphore(SPOTIFY_MATCH_PARALLELISM)
-            coroutineScope {
-                tracks.forEachIndexed { index, track ->
-                    launch {
-                        gate.withPermit {
-                            if (!open()) return@withPermit
-                            val match = runCatching { SpotifyImporter.matchTrack(track) }.getOrNull()
-                            val found = match?.copy(thumbnailUrl = match.thumbnailUrl ?: track.imageUrl)
-                                ?: track.asPendingSong().let {
-                                    it.copy(videoId = SPOTIFY_MISSING_PREFIX + track.id)
-                                }
-                            if (playlistId == SpotifyLibrary.LIKED_ID) {
-                                LikeState.seedLiked(setOf(found.videoId, "spotify:track:${track.id}"))
-                            }
-                            _detailStack.value = _detailStack.value.map { page ->
-                                val list = (page.songs as? UiState.Success<List<Song>>)?.data
-                                if (page.browseId == browseId && list != null && index < list.size) {
-                                    page.copy(songs = UiState.Success(list.toMutableList().also { it[index] = found }))
-                                } else page
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /** Remembers a manual YT Music match override for a Spotify track and updates any open page. */
-    fun overrideSpotifyMatch(browseId: String, spotifyTrackId: String, index: Int, replacement: Song) {
-        com.nocturne.music.data.spotify.SpotifyMatchOverrides.set(spotifyTrackId, replacement)
-        _detailStack.value = _detailStack.value.map { page ->
-            val list = (page.songs as? UiState.Success<List<Song>>)?.data
-            if (page.browseId == browseId && list != null && index in list.indices) {
-                page.copy(songs = UiState.Success(list.toMutableList().also { it[index] = replacement }))
-            } else page
-        }
-    }
-
-    /** Edits a Spotify playlist via the official Web API (add, remove, or reorder). */
-    fun addToSpotifyPlaylist(playlistId: String, spotifyTrackIds: List<String>, onDone: (Result<Unit>) -> Unit = {}) {
-        viewModelScope.launch {
-            onDone(runCatching { SpotifyLibrary.addTracks(playlistId, spotifyTrackIds) })
-        }
-    }
-
-    fun removeFromSpotifyPlaylist(
-        browseId: String,
-        playlistId: String,
-        spotifyTrackId: String,
-        index: Int,
-        onDone: (Result<Unit>) -> Unit = {},
-    ) {
-        viewModelScope.launch {
-            val res = runCatching { SpotifyLibrary.removeTracks(playlistId, listOf(spotifyTrackId)) }
-            if (res.isSuccess) {
-                _detailStack.value = _detailStack.value.map { page ->
-                    val list = (page.songs as? UiState.Success<List<Song>>)?.data
-                    if (page.browseId == browseId && list != null && index in list.indices) {
-                        page.copy(songs = UiState.Success(list.toMutableList().also { it.removeAt(index) }))
-                    } else page
-                }
-            }
-            onDone(res)
-        }
-    }
-
-    fun reorderSpotifyPlaylist(
-        browseId: String,
-        playlistId: String,
-        from: Int,
-        to: Int,
-        onDone: (Result<Unit>) -> Unit = {},
-    ) {
-        viewModelScope.launch {
-            val insertBefore = if (to > from) to + 1 else to
-            val res = runCatching { SpotifyLibrary.reorderTrack(playlistId, from, insertBefore) }
-            if (res.isSuccess) {
-                _detailStack.value = _detailStack.value.map { page ->
-                    val list = (page.songs as? UiState.Success<List<Song>>)?.data
-                    if (page.browseId == browseId && list != null && from in list.indices && to in list.indices) {
-                        page.copy(
-                            songs = UiState.Success(
-                                list.toMutableList().also { items ->
-                                    val moved = items.removeAt(from)
-                                    items.add(to, moved)
-                                },
-                            ),
-                        )
-                    } else page
-                }
-            }
-            onDone(res)
-        }
-    }
-
-    private fun SpotifyTrack.asPendingSong() = Song(
-        videoId = SPOTIFY_PENDING_PREFIX + id,
-        title = title,
-        artist = artist,
-        thumbnailUrl = imageUrl,
-        durationText = durationMs.takeIf { it > 0 }?.let { ms ->
-            "%d:%02d".format(ms / 60000, ms / 1000 % 60)
-        },
-        albumName = album,
-    )
-
-    /**
-     * Pushes one album, playlist or artist out of a device folder as a page of
-     * its own, with the rows the folder already had in hand — so it opens on
-     * its tracks rather than on a skeleton while the folder is read again.
-     * [reloadLocalDetail] keeps it current from there, like any `local:` page.
-     */
     fun openLocalGroup(group: LocalGroup) {
         if (_detailStack.value.lastOrNull()?.browseId == group.browseId) return
         _detailStack.value += DetailPage(
@@ -3267,9 +2963,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return nonEmpty(LocalMediaRepository.present(context, playlist.songs)) {
                 text(if (playlist.isLiked) R.string.offline_liked_empty else R.string.offline_playlist_empty)
             }
-        }
-        com.nocturne.music.data.spotify.LocalPlaylistStore.getPlaylist(browseId)?.let { playlist ->
-            return nonEmpty(playlist.songs) { text(R.string.spotify_import_empty_playlist) }
         }
         remoteLibrary(browseId)?.let { return remoteSongsState(it) }
         LocalGroups.folderOf(browseId)?.let { folderId ->

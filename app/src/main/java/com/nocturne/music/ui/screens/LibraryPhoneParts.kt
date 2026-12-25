@@ -20,12 +20,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nocturne.music.R
-import com.nocturne.music.sharedui.resources.Res
-import com.nocturne.music.sharedui.resources.spotify_logo
 import com.nocturne.music.data.model.ShelfItem
 import com.nocturne.music.data.settings.AppSettings
-import com.nocturne.music.data.spotify.SpotifyAuth
-import com.nocturne.music.data.spotify.SpotifyAuthState
 import com.nocturne.music.download.Downloads
 import com.nocturne.music.download.SavedCollection
 import com.nocturne.music.ui.components.PAGE_GUTTER
@@ -48,9 +44,6 @@ fun libraryLinks(): List<LibraryLink> {
     val smbHost by AppSettings.smbHost.collectAsStateWithLifecycle()
     val smbShare by AppSettings.smbShare.collectAsStateWithLifecycle()
     val showCacheFolder by AppSettings.showCacheFolder.collectAsStateWithLifecycle()
-    val spotifyConnected by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
-    val spotifyAuth by SpotifyAuth.state.collectAsStateWithLifecycle()
-    val hasSpotify = spotifyConnected.isNotBlank() || spotifyAuth is SpotifyAuthState.SignedIn
     fun link(title: String, subtitle: String, browseId: String, icon: ImageVector = deviceFolderIcon(browseId) ?: Icons.Rounded.Cloud) = LibraryLink(
         item = ShelfItem(
             title = title,
@@ -90,13 +83,6 @@ fun libraryLinks(): List<LibraryLink> {
             stringResource(R.string.smb_subtitle),
             com.nocturne.music.data.smb.SmbConfig.BROWSE_ID,
         ).takeIf { smbHost.isNotBlank() && smbShare.isNotBlank() },
-        // Only while signed in to Spotify in Settings → Accounts; it opens that
-        // account's playlists rather than a browse page.
-        link(
-            stringResource(R.string.spotify),
-            stringResource(R.string.spotify_library_subtitle),
-            SPOTIFY_BROWSE_ID,
-        ).takeIf { hasSpotify }?.copy(logo = Res.drawable.spotify_logo),
     )
 }
 

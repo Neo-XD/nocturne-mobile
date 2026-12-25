@@ -27,10 +27,6 @@ import com.nocturne.music.data.canvas.CanvasCache
 import com.nocturne.music.data.smb.SmbCoverFetcher
 import com.nocturne.music.data.webdav.WebDavCoilAuth
 import com.nocturne.music.data.canvas.SpotifyToken
-import com.nocturne.music.data.spotify.SpotifyAuth
-import com.nocturne.music.data.spotify.SpotifyImporter
-import com.nocturne.music.data.spotify.SpotifyLibrary
-import com.nocturne.music.data.spotify.SpotifyMatchOverrides
 import com.nocturne.music.playback.AudioCache
 import com.nocturne.music.playback.LastPlayed
 import com.nocturne.music.playback.BoundedContextPersistence
@@ -98,12 +94,6 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
         // asks for its refresh rate itself (MainActivity.applyPerformanceMode),
         // so those votes buy nothing — and they kept resetting that request.
         ComposeUiFlags.isAdaptiveRefreshRateEnabled = false
-        // The Spotify library and import live in the shared module; the tokens are the WebView's.
-        SpotifyLibrary.auth = SpotifyLibrary.Auth {
-            SpotifyToken.accessToken()?.let { SpotifyLibrary.Tokens(it, SpotifyToken.clientToken()) }
-        }
-        SpotifyLibrary.oauthToken = { SpotifyAuth.accessToken() }
-        SpotifyImporter.overrideLookup = { SpotifyMatchOverrides.get(it) }
         // The per-app language picker, which YouTube Music's `hl` follows.
         // Full tag (zh-Hant / zh-Hans preserved); Innertube maps to hl/gl.
         Innertube.appLanguage = { AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag() }
@@ -113,7 +103,6 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
         // PlaybackService shares this process, so seeding the cookie here means
         // stream resolution is authenticated from the first play onwards.
         authStore = AuthStore(this)
-        SpotifyAuth.init(authStore)
         // Migration-safe: an old single cookie becomes the first encrypted
         // session, while newer installs restore the profile the listener chose.
         val restoredSession = authStore.activeSession
@@ -125,22 +114,26 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
         if (restoredSession != null) {
             restoredSession.profiles.firstOrNull { it.profileId == restoredSession.activeProfileId }
                 ?.let { Innertube.selectChannel(it.pageId, it.dataSyncId, it.authUser) }
-            if (AppSettings.musicSource.value != "spotify") {
-                CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
-            }
+            CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
         initLikeStatePersistence()
         LastPlayed.init(this)
         ListenTogether.init(this)
-        DeviceLink.init(this, authStore)
-        com.nocturne.music.data.presence.AndroidPresence.install(this)
 
-        // Heavy disk, Keystore, Media3 SimpleCache, and non-frame-1 inits run off the main thread
-        // in parallel so MainActivity renders its first frame immediately without blocking startup.
+        // Defer non-frame-1 disk, Keystore, Media3 cache, and link inits so clean boot
+        // renders frame 1 immediately without IO/CPU contention on the main thread.
         val appCtx = this
         val startupScope = CoroutineScope(Dispatchers.IO)
         startupScope.launch {
+            kotlinx.coroutines.delay(180L)
+            DeviceLink.init(appCtx, authStore)
+            kotlinx.coroutines.withContext(Dispatchers.Main) {
+                com.nocturne.music.data.presence.AndroidPresence.install(appCtx)
+            }
+        }
+        startupScope.launch {
+            kotlinx.coroutines.delay(150L)
             com.nocturne.music.data.settings.BlockedArtists.init(appCtx)
             SearchHistory.init(appCtx)
             BoundedContextPersistence.init(appCtx)
@@ -149,14 +142,24 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
             SpotifyToken.init(appCtx)
             initLastfm()
         }
-        if (AppSettings.musicSource.value == "spotify") {
-            startupScope.launch { com.nocturne.music.spotifynative.SquareSpotifyEngine.init(appCtx) }
-        }
-        startupScope.launch { SourceRegistry.init(appCtx) }
-        startupScope.launch { AndroidStreamHooks.initInnerTubeX(appCtx) }
-        startupScope.launch { CanvasCache.init(appCtx) }
-        startupScope.launch { AudioCache.init(appCtx) }
         startupScope.launch {
+            kotlinx.coroutines.delay(220L)
+            SourceRegistry.init(appCtx)
+        }
+        startupScope.launch {
+            kotlinx.coroutines.delay(280L)
+            AndroidStreamHooks.initInnerTubeX(appCtx)
+        }
+        startupScope.launch {
+            kotlinx.coroutines.delay(350L)
+            CanvasCache.init(appCtx)
+        }
+        startupScope.launch {
+            kotlinx.coroutines.delay(400L)
+            AudioCache.init(appCtx)
+        }
+        startupScope.launch {
+            kotlinx.coroutines.delay(450L)
             Downloads.init(appCtx)
             kotlinx.coroutines.withContext(Dispatchers.Main) {
                 PlaylistSync.init(appCtx)
@@ -164,7 +167,7 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
             }
         }
         startupScope.launch {
-            SpotifyMatchOverrides.init(appCtx)
+            kotlinx.coroutines.delay(650L)
             com.nocturne.music.data.sources.addon.AddonAuth.init(appCtx)
             com.nocturne.music.playback.audio.LosslessOutput.init(appCtx)
             ListeningStats.init(appCtx)

@@ -16,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -32,6 +33,157 @@ import com.nocturne.music.data.settings.AppFont
 import com.nocturne.music.data.settings.UiStyle
 
 val LocalUiStyle = compositionLocalOf { UiStyle.DEFAULT }
+val LocalCornerRadiusDp = compositionLocalOf { 5f }
+
+object NocturneUiTokens {
+    val Black = Color(0xFF070707)
+    val BlackFg = Color(0xFF171717)
+    val White = Color(0xFFF8F8F8)
+    val BorderDark = Color(0xFF2B2B2B)
+    val BorderLight = Color(0xFFCFCFCF)
+    const val DEFAULT_RADIUS_DP = 5f
+}
+
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+val BricolageGrotesque = FontFamily(
+    Font(
+        resId = R.font.bricolage_grotesque,
+        weight = FontWeight.W400,
+        variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+            androidx.compose.ui.text.font.FontVariation.weight(400),
+        ),
+    ),
+    Font(
+        resId = R.font.bricolage_grotesque,
+        weight = FontWeight.W500,
+        variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+            androidx.compose.ui.text.font.FontVariation.weight(500),
+        ),
+    ),
+    Font(
+        resId = R.font.bricolage_grotesque,
+        weight = FontWeight.W600,
+        variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+            androidx.compose.ui.text.font.FontVariation.weight(600),
+        ),
+    ),
+    Font(
+        resId = R.font.bricolage_grotesque,
+        weight = FontWeight.W700,
+        variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+            androidx.compose.ui.text.font.FontVariation.weight(700),
+        ),
+    ),
+    Font(
+        resId = R.font.bricolage_grotesque,
+        weight = FontWeight.W800,
+        variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+            androidx.compose.ui.text.font.FontVariation.weight(800),
+        ),
+    ),
+)
+
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+val InterFont = FontFamily(
+    Font(
+        resId = R.font.inter,
+        weight = FontWeight.W400,
+        variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+            androidx.compose.ui.text.font.FontVariation.weight(400),
+        ),
+    ),
+    Font(
+        resId = R.font.inter,
+        weight = FontWeight.W500,
+        variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+            androidx.compose.ui.text.font.FontVariation.weight(500),
+        ),
+    ),
+    Font(
+        resId = R.font.inter,
+        weight = FontWeight.W600,
+        variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+            androidx.compose.ui.text.font.FontVariation.weight(600),
+        ),
+    ),
+    Font(
+        resId = R.font.inter,
+        weight = FontWeight.W700,
+        variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+            androidx.compose.ui.text.font.FontVariation.weight(700),
+        ),
+    ),
+)
+
+private val NocturneDarkColors = darkColorScheme(
+    primary = NocturneUiTokens.White,
+    onPrimary = NocturneUiTokens.Black,
+    primaryContainer = Color(0xFF262626),
+    onPrimaryContainer = NocturneUiTokens.White,
+    secondary = Color(0xFFD4D4D4),
+    onSecondary = NocturneUiTokens.Black,
+    secondaryContainer = Color(0xFF1F1F1F),
+    onSecondaryContainer = NocturneUiTokens.White,
+    background = NocturneUiTokens.Black,
+    onBackground = NocturneUiTokens.White,
+    surface = Color(0xFF0F0F0F),
+    onSurface = NocturneUiTokens.White,
+    surfaceVariant = NocturneUiTokens.BlackFg,
+    onSurfaceVariant = Color(0xFF9A9A9A),
+    surfaceContainerLow = Color(0xFF101010),
+    surfaceContainer = Color(0xFF141414),
+    surfaceContainerHigh = NocturneUiTokens.BlackFg,
+    surfaceContainerHighest = Color(0xFF232323),
+    outline = NocturneUiTokens.BorderDark,
+)
+
+private val NocturneLightColors = lightColorScheme(
+    primary = NocturneUiTokens.Black,
+    onPrimary = NocturneUiTokens.White,
+    primaryContainer = Color(0xFFE2E2E2),
+    onPrimaryContainer = NocturneUiTokens.Black,
+    secondary = Color(0xFF2E2E2E),
+    onSecondary = NocturneUiTokens.White,
+    secondaryContainer = Color(0xFFE5E5E5),
+    onSecondaryContainer = NocturneUiTokens.Black,
+    background = NocturneUiTokens.White,
+    onBackground = NocturneUiTokens.Black,
+    surface = Color(0xFFF2F2F2),
+    onSurface = NocturneUiTokens.Black,
+    surfaceVariant = Color(0xFFEAEAEA),
+    onSurfaceVariant = Color(0xFF5C5C5C),
+    surfaceContainerLow = Color(0xFFF4F4F4),
+    surfaceContainer = Color(0xFFEEEEEE),
+    surfaceContainerHigh = Color(0xFFE6E6E6),
+    surfaceContainerHighest = Color(0xFFDEDEDE),
+    outline = NocturneUiTokens.BorderLight,
+)
+
+private val NocturneTypography = Typography(
+    displayLarge = TextStyle(fontFamily = BricolageGrotesque, fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.6).sp),
+    headlineLarge = TextStyle(fontFamily = BricolageGrotesque, fontWeight = FontWeight.W800, fontSize = 30.sp, letterSpacing = (-0.5).sp),
+    headlineMedium = TextStyle(fontFamily = BricolageGrotesque, fontWeight = FontWeight.W700, fontSize = 22.sp, letterSpacing = (-0.3).sp),
+    titleLarge = TextStyle(fontFamily = BricolageGrotesque, fontWeight = FontWeight.W700, fontSize = 20.sp, letterSpacing = (-0.25).sp),
+    titleMedium = TextStyle(fontFamily = BricolageGrotesque, fontWeight = FontWeight.W600, fontSize = 16.sp, letterSpacing = (-0.1).sp),
+    bodyLarge = TextStyle(fontFamily = BricolageGrotesque, fontWeight = FontWeight.W500, fontSize = 15.5.sp),
+    bodyMedium = TextStyle(fontFamily = BricolageGrotesque, fontWeight = FontWeight.W400, fontSize = 14.sp),
+    bodySmall = TextStyle(fontFamily = InterFont, fontWeight = FontWeight.W400, fontSize = 12.sp),
+    labelLarge = TextStyle(fontFamily = BricolageGrotesque, fontWeight = FontWeight.W700, fontSize = 13.5.sp),
+    labelMedium = TextStyle(fontFamily = InterFont, fontWeight = FontWeight.W600, fontSize = 11.5.sp, letterSpacing = 0.2.sp),
+    labelSmall = TextStyle(fontFamily = InterFont, fontWeight = FontWeight.W600, fontSize = 10.5.sp, letterSpacing = 0.35.sp),
+)
+
+private fun shapesForRadius(radiusDp: Float): Shapes {
+    val r = radiusDp.coerceIn(0f, 28f).dp
+    val shape = RoundedCornerShape(r)
+    return Shapes(
+        extraSmall = shape,
+        small = shape,
+        medium = shape,
+        large = shape,
+        extraLarge = shape,
+    )
+}
 
 // Apple Music's signature red. No longer the primary accent, but kept for the
 // spots (Replay's rank badge) that want that specific red regardless of theme.
@@ -486,6 +638,7 @@ fun NocturneTheme(
     uiStyle: UiStyle = UiStyle.DEFAULT,
     colorScheme: AppColorScheme = AppColorScheme.MONOCHROME,
     accentColorHex: Long? = null,
+    cornerRadiusDp: Float = NocturneUiTokens.DEFAULT_RADIUS_DP,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -498,6 +651,7 @@ fun NocturneTheme(
                 darkTheme -> M3EDarkColors
                 else -> M3ELightColors
             }
+            UiStyle.NOCTURNE -> if (darkTheme) NocturneDarkColors else NocturneLightColors
             UiStyle.DEFAULT -> if (darkTheme) DarkColors else LightColors
         }
         AppColorScheme.AMOLED -> if (darkTheme) AmoledDarkColors else LightColors
@@ -516,28 +670,71 @@ fun NocturneTheme(
         AppColorScheme.BREEZE -> if (darkTheme) BreezeDarkColors else BreezeLightColors
     }
     val resolvedColors = if (accentColorHex != null) {
-        val accent = if (accentColorHex == com.nocturne.music.data.settings.AppSettings.ACCENT_MONOCHROME) {
-            if (darkTheme) Color.White else Color.Black
+        val isMono = accentColorHex == com.nocturne.music.data.settings.AppSettings.ACCENT_MONOCHROME
+        val accent = if (isMono) {
+            if (darkTheme) Color(0xFFF8F8F8) else Color(0xFF070707)
         } else {
             Color(accentColorHex)
         }
-        val onAccent = if (accent.luminance() > 0.52f) Color.Black else Color.White
+        val onAccent = if (accent.luminance() > 0.52f) Color(0xFF070707) else Color(0xFFF8F8F8)
+        // Neutral base surfaces ensure picking Monochrome removes any residual theme tint behind boxes,
+        // while colored accents softly tint containers, surfaces, and borders to match.
+        val tintStrength = if (isMono) 0f else if (darkTheme) 0.10f else 0.08f
+        val bgBase = if (darkTheme) Color(0xFF070707) else Color(0xFFF8F8F8)
+        val surfBase = if (darkTheme) Color(0xFF0F0F0F) else Color(0xFFF2F2F2)
+        val surfVarBase = if (darkTheme) Color(0xFF171717) else Color(0xFFEAEAEA)
+        val cLowBase = if (darkTheme) Color(0xFF101010) else Color(0xFFF4F4F4)
+        val cBase = if (darkTheme) Color(0xFF141414) else Color(0xFFEEEEEE)
+        val cHighBase = if (darkTheme) Color(0xFF1B1B1B) else Color(0xFFE6E6E6)
+        val cHighestBase = if (darkTheme) Color(0xFF232323) else Color(0xFFDEDEDE)
+        val outlineBase = if (darkTheme) Color(0xFF2B2B2B) else Color(0xFFD4D4D4)
         baseColors.copy(
             primary = accent,
             onPrimary = onAccent,
-            primaryContainer = accent.copy(alpha = if (darkTheme) 0.24f else 0.16f),
+            primaryContainer = if (isMono) {
+                if (darkTheme) Color(0xFF262626) else Color(0xFFE2E2E2)
+            } else {
+                accent.copy(alpha = if (darkTheme) 0.24f else 0.16f)
+            },
             onPrimaryContainer = accent,
+            secondary = if (isMono) {
+                if (darkTheme) Color(0xFFD4D4D4) else Color(0xFF2E2E2E)
+            } else {
+                accent
+            },
+            secondaryContainer = if (isMono) {
+                if (darkTheme) Color(0xFF1F1F1F) else Color(0xFFE5E5E5)
+            } else {
+                lerp(surfVarBase, accent, if (darkTheme) 0.20f else 0.14f)
+            },
+            onSecondaryContainer = if (darkTheme) Color(0xFFF8F8F8) else Color(0xFF070707),
+            background = lerp(bgBase, accent, tintStrength * 0.45f),
+            surface = lerp(surfBase, accent, tintStrength * 0.65f),
+            surfaceVariant = lerp(surfVarBase, accent, tintStrength),
+            surfaceContainerLow = lerp(cLowBase, accent, tintStrength * 0.5f),
+            surfaceContainer = lerp(cBase, accent, tintStrength * 0.7f),
+            surfaceContainerHigh = lerp(cHighBase, accent, tintStrength * 0.9f),
+            surfaceContainerHighest = lerp(cHighestBase, accent, tintStrength * 1.1f),
+            outline = lerp(outlineBase, accent, tintStrength * 0.85f),
         )
     } else {
         baseColors
     }
     val typography = when {
+        uiStyle == UiStyle.NOCTURNE -> NocturneTypography
         uiStyle == UiStyle.M3E -> M3ETypography
         font == AppFont.LEGACY -> LegacyTypography
         else -> BitChordTypography
     }
-    val shapes = if (uiStyle == UiStyle.M3E) M3EShapes else MaterialTheme.shapes
-    CompositionLocalProvider(LocalUiStyle provides uiStyle) {
+    val shapes = when {
+        uiStyle == UiStyle.NOCTURNE -> shapesForRadius(cornerRadiusDp)
+        uiStyle == UiStyle.M3E -> M3EShapes
+        else -> shapesForRadius(cornerRadiusDp)
+    }
+    CompositionLocalProvider(
+        LocalUiStyle provides uiStyle,
+        LocalCornerRadiusDp provides cornerRadiusDp,
+    ) {
         MaterialTheme(
             colorScheme = resolvedColors,
             typography = typography,

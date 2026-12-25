@@ -1006,7 +1006,9 @@ fun NowPlayingScreen(
     val playbackReverb by PlayerSettings.playbackReverb.collectAsStateWithLifecycle()
     val vocalReduction by PlayerSettings.vocalReduction.collectAsStateWithLifecycle()
     val anyEffectsActive = playbackSpeed != 1.0f || playbackPitch != 1.0f || playbackReverb > 0.005f || vocalReduction > 0.005f
+    val isClassicStyle = playerStyle == com.nocturne.music.data.settings.PlayerStyle.CLASSIC
     val isM3EStyle = playerStyle == com.nocturne.music.data.settings.PlayerStyle.M3E
+    val isNocturnePlayerStyle = playerStyle == com.nocturne.music.data.settings.PlayerStyle.NOCTURNE
     val isSquareStyle = playerStyle == com.nocturne.music.data.settings.PlayerStyle.SQUARE || isM3EStyle
     // Only the default artwork mesh follows a playing clip's colours.
     val tintsOffClip = playerTheme == PlayerTheme.DEFAULT
@@ -1420,7 +1422,9 @@ fun NowPlayingScreen(
     // still-art full-bleed preference. Other providers and static artwork keep
     // answering to that preference exactly as before.
     // A music video sits in the card's place at its own 16:9, never full bleed.
-    val heroMode = !videoMode && (
+    // Expanded full-bleed artwork is strictly limited to Apple Music (CLASSIC) theme;
+    // Nocturne UI and other styles keep compact artwork.
+    val heroMode = isClassicStyle && !videoMode && (
         (spotifyCanvasOnPhone && fullBleedArt) ||
             (fullBleedArt && playerFillsWindow(windowWidth))
         )
@@ -1735,6 +1739,12 @@ fun NowPlayingScreen(
                 states = lyricsProviderStates,
                 onSelect = onSelectLyricsProvider,
                 onDismiss = { showLyricsProviders = false },
+                songTitle = song.title,
+                songArtist = song.artist,
+                onOpenContribute = {
+                    // Open the host's contribute/editor sheet via the player menu or future callback.
+                    onOpenMenu()
+                },
             )
         }
         if (showAudioPipeline) {
@@ -1799,7 +1809,7 @@ fun NowPlayingScreen(
         // Straight away when it is the main player's backdrop too: the decode
         // and blur run off the main thread, and the last cover's blur is held
         // on screen until this one is ready.
-        prepare = playerTheme == PlayerTheme.SIMPLE || landscape || tabletArtworkBackdrop ||
+        prepare = playerTheme == PlayerTheme.SIMPLE || isNocturnePlayerStyle || landscape || tabletArtworkBackdrop ||
             lyricsOpen || queueOpen || infoOpen || effectsOpen || playerPrewarmStage >= 1,
     )
     // One movable Image node, not two backdrop call sites. Compose carries it
@@ -2039,6 +2049,117 @@ fun NowPlayingScreen(
                             compact = true,
                         )
                     },
+                )
+            }
+        } else if (isNocturnePlayerStyle) {
+            val nocturnePalette = rememberArtworkColors(remoteArt, null)
+            val nocturneBackdrop = nocturnePalette.colors.firstOrNull() ?: Color(0xFF1A2226)
+            val nocturneAccent = MaterialTheme.colorScheme.primary
+            var activeTab by remember {
+                mutableStateOf(
+                    when {
+                        queueOpen -> NocturnePlayerTab.QUEUE
+                        lyricsOpen -> NocturnePlayerTab.LYRICS
+                        effectsOpen -> NocturnePlayerTab.FX
+                        else -> NocturnePlayerTab.ART
+                    },
+                )
+            }
+            Box(Modifier.fillMaxSize()) {
+                NocturnePlayerLayout(
+                    song = song,
+                    contextLabel = song.albumName,
+                    artUrl = remoteArt,
+                    isPlaying = isPlaying,
+                    isLoading = isLoading || audioVersionSwitching,
+                    position = position,
+                    positionMs = position.positionMs,
+                    durationMs = durationMs,
+                    shuffleEnabled = shuffleEnabled,
+                    repeatMode = repeatMode,
+                    likeStatus = likeStatus,
+                    lyrics = lyrics,
+                    lyricsSource = lyricsSource,
+                    lyricsLoading = lyrics == null && !lyricsUnavailable,
+                    queue = queue,
+                    queueIndex = queueIndex,
+                    accentColor = nocturneAccent,
+                    backdropColor = nocturneBackdrop,
+                    backdropContent = {
+                        fullArtworkBlurContent(Modifier.fillMaxSize())
+                    },
+                    motionArtContent = { artMod ->
+                        if (canvas != null) {
+                            CanvasArtworkPlayer(
+                                canvas = canvas,
+                                isPlaying = isPlaying,
+                                pausedForTransition = dockMoving || overlayOpen.value,
+                                contentMode = CanvasContentMode.CROP,
+                                modifier = artMod,
+                            )
+                        }
+                    },
+                    qualityBadge = {
+                        PlaybackQualityLabel(
+                            song = song,
+                            isLoading = isLoading,
+                            onUpgradeQuality = onUpgradeQuality,
+                            upgradeQualityInProgress = upgradeQualityInProgress,
+                        )
+                    },
+                    playbackSpeed = playbackSpeed,
+                    playbackPitch = playbackPitch,
+                    playbackReverb = playbackReverb,
+                    vocalReduction = vocalReduction,
+                    activeTab = activeTab,
+                    onSelectTab = { tab ->
+                        activeTab = tab
+                        when (tab) {
+                            NocturnePlayerTab.ART -> {
+                                queueOpen = false
+                                effectsOpen = false
+                                infoOpen = false
+                            }
+                            NocturnePlayerTab.LYRICS -> {
+                                queueOpen = false
+                                effectsOpen = false
+                                infoOpen = false
+                            }
+                            NocturnePlayerTab.QUEUE -> {
+                                queueOpen = true
+                                effectsOpen = false
+                                infoOpen = false
+                            }
+                            NocturnePlayerTab.FX -> {
+                                queueOpen = false
+                                effectsOpen = true
+                                infoOpen = false
+                            }
+                            NocturnePlayerTab.DEVICES -> {
+                                queueOpen = false
+                                effectsOpen = false
+                                infoOpen = false
+                            }
+                        }
+                    },
+                    onDismiss = onOpenPlaybackSource,
+                    onMoreClick = onOpenMenu,
+                    onOpenAlbum = onOpenAlbum,
+                    onOpenArtist = onOpenArtist,
+                    onToggleLike = onToggleLike,
+                    onSeekTo = onSeek,
+                    onToggleShuffle = onToggleShuffle,
+                    onPrevious = onPrevious,
+                    onPlayPause = onPlayPause,
+                    onNext = onNext,
+                    onCycleRepeat = onCycleRepeat,
+                    onQueueItemClick = onJumpTo,
+                    onOpenLyricsSource = { showLyricsProviders = true },
+                    onOpenAudioOutput = openAudioOutput,
+                    onPlaybackSpeedChange = PlayerSettings::setPlaybackSpeed,
+                    onPlaybackPitchChange = PlayerSettings::setPlaybackPitch,
+                    onPlaybackReverbChange = PlayerSettings::setPlaybackReverb,
+                    onVocalReductionChange = PlayerSettings::setVocalReduction,
                 )
             }
         } else if (landscape) {

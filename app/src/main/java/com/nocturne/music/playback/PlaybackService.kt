@@ -132,7 +132,6 @@ import com.nocturne.music.data.innertube.PlayerClient
 import com.nocturne.music.data.innertube.StreamResolver
 import com.nocturne.music.data.model.LikeStatus
 import com.nocturne.music.data.model.Song
-import com.nocturne.music.data.model.isUnresolvedSpotify
 import com.nocturne.music.data.scrobbling.LastFM
 import com.nocturne.music.data.scrobbling.ListenBrainzManager
 import com.nocturne.music.data.scrobbling.ScrobbleManager
@@ -568,7 +567,6 @@ class PlaybackService : MediaLibraryService() {
      * capturing it.
      */
     private var player: ExoPlayer? = null
-    private var spotifyPlayer: com.nocturne.music.spotifynative.SquareSpotifyPlayer? = null
     private var activeSessionPlayer: SessionPlayer? = null
 
     /**
@@ -1031,6 +1029,16 @@ class PlaybackService : MediaLibraryService() {
                     reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT,
                 reason = reason,
             )
+            if (AppSettings.autoSkipAiTracks.value &&
+                reason != Player.MEDIA_ITEM_TRANSITION_REASON_SEEK &&
+                exoPlayer.hasNextMediaItem()
+            ) {
+                val song = mediaItem?.toSong()
+                if (song != null && com.nocturne.music.ui.components.AiDetector.verdict(song).music) {
+                    exoPlayer.seekToNextMediaItem()
+                    return
+                }
+            }
             // Prune consumed USER_QUEUE entries when playback enters CONTEXT,
             // keeping the timeline clean and ensuring REPEAT_MODE_ALL loops only CONTEXT items.
             QueueCoordinator.consumePlayedUserQueue(exoPlayer)
@@ -1899,30 +1907,10 @@ class PlaybackService : MediaLibraryService() {
 
     private fun swapActivePlayer(source: String) {
         val session = mediaSession ?: return
-        if (source == "spotify") {
-            // Fully stop YTM ExoPlayer, spare deck, prefetching, and Play Anywhere while in Spotify mode.
-            player?.pause()
-            player?.stop()
-            spare?.stop()
-            cancelPrefetch()
-            com.nocturne.music.data.devicelink.DeviceLink.suspendForSpotifyMode()
-            com.nocturne.music.spotifynative.SquareSpotifyEngine.ensureStarted(this)
-            val sp = spotifyPlayer ?: com.nocturne.music.spotifynative.SquareSpotifyPlayer(
-                this,
-                mainLooper,
-            ).also { spotifyPlayer = it }
-            if (session.player !== sp) {
-                session.player = sp
-            }
-        } else {
-            // Fully stop Spotify player and shut down native librespot/Connect; resume Play Anywhere for YTM.
-            spotifyPlayer?.stop()
-            com.nocturne.music.spotifynative.SquareSpotifyEngine.stopEngine()
-            com.nocturne.music.data.devicelink.DeviceLink.resumeForYtmMode()
-            val ytm = activeSessionPlayer ?: return
-            if (session.player !== ytm) {
-                session.player = ytm
-            }
+        com.nocturne.music.data.devicelink.DeviceLink.resumeForYtmMode()
+        val ytm = activeSessionPlayer ?: return
+        if (session.player !== ytm) {
+            session.player = ytm
         }
     }
 
@@ -2871,7 +2859,6 @@ class PlaybackService : MediaLibraryService() {
 
         val source = request.source
         val requestedSongs = request.songs
-            .filterNot { it.isUnresolvedSpotify }
             .map { it.copy(
                 queueTier = QueueTier.CONTEXT,
                 playbackSource = source.title,
@@ -2882,14 +2869,6 @@ class PlaybackService : MediaLibraryService() {
 
         val requestedIndex = request.startIndex
             .coerceIn(requestedSongs.indices)
-        if (requestedSongs.any { com.nocturne.music.spotifynative.SquareSpotifyPlayer.isSpotifyMediaId(it.videoId) }) {
-            swapActivePlayer("spotify")
-            val sp = spotifyPlayer ?: return
-            sp.setMediaItems(requestedSongs.map { it.toMediaItem() }, requestedIndex, 0L)
-            sp.prepare()
-            sp.play()
-            return
-        }
         val selectedKey = requestedSongs[requestedIndex].contextEntryKey()
         val contextToken = "${source.type.name}:${source.id.orEmpty()}:${UUID.randomUUID()}"
         val registered = boundedContextRegistry.register(
@@ -3514,25 +3493,6 @@ class PlaybackService : MediaLibraryService() {
         // the optimistic state with YouTube in the background.
         LikeState.set(videoId, target)
         refreshCustomLayouts()
-        if (videoId.startsWith("spotify:track:")) {
-            val trackId = videoId.removePrefix("spotify:track:")
-            favoriteActionJob = scope.launch {
-                runCatching {
-                    if (target == LikeStatus.LIKE) {
-                        com.nocturne.music.data.spotify.SpotifyLibrary.addTracks(
-                            com.nocturne.music.data.spotify.SpotifyLibrary.LIKED_ID,
-                            listOf(trackId),
-                        )
-                    } else {
-                        com.nocturne.music.data.spotify.SpotifyLibrary.removeTracks(
-                            com.nocturne.music.data.spotify.SpotifyLibrary.LIKED_ID,
-                            listOf(trackId),
-                        )
-                    }
-                }
-            }
-            return
-        }
         favoriteActionJob = scope.launch {
             YtMusicRepository.rate(videoId, target)
                 .onFailure {
@@ -7951,8 +7911,6 @@ class PlaybackService : MediaLibraryService() {
         // stop, and the next one picks the session up where it was.
         CastController.detach(castPlayback)
         castPlayback.release()
-        spotifyPlayer?.release()
-        spotifyPlayer = null
         reverbA.release(player)
         reverbB.release(spare)
         closeAudioEffectSession()

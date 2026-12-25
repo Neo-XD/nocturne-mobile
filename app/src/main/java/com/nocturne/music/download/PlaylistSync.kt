@@ -30,8 +30,6 @@ import com.nocturne.music.data.DebugLog as Log
 import com.nocturne.music.data.YtMusicRepository
 import com.nocturne.music.data.model.Song
 import com.nocturne.music.data.settings.AppSettings
-import com.nocturne.music.data.spotify.SPOTIFY_PAGE_PREFIX
-import com.nocturne.music.data.spotify.SpotifyLibrary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -165,7 +163,7 @@ object PlaylistSync {
     fun onPlaylistChanged(context: Context, browseId: String) {
         if (!AppSettings.syncDownloadedPlaylists.value) return
         val match = findDownloadedRecord(browseId) ?: return
-        if (syncableBrowseId(match) != null || syncableSpotifyPlaylistId(match) != null) {
+        if (syncableBrowseId(match) != null) {
             checkNow(context)
         }
     }
@@ -222,10 +220,6 @@ object PlaylistSync {
                             more = { YtMusicRepository.moreSongs(it) },
                         )
                     }
-                    syncableSpotifyPlaylistId(record) != null -> {
-                        val spId = syncableSpotifyPlaylistId(record)!!
-                        readSpotifyPlaylist(spId)
-                    }
                     else -> return@forEach
                 }
                 if (!listing.complete) whole = false
@@ -236,22 +230,6 @@ object PlaylistSync {
         } finally {
             running.unlock()
         }
-    }
-
-    private suspend fun readSpotifyPlaylist(playlistId: String): Listing {
-        val tracks = runCatching { SpotifyLibrary.tracks(playlistId) }.getOrNull()
-            ?: return Listing(emptyList(), complete = false)
-        val songs = tracks.map { t ->
-            Song(
-                videoId = "spotify:track:${t.id}",
-                title = t.title,
-                artist = t.artist,
-                thumbnailUrl = t.imageUrl,
-                albumName = t.album,
-                sourceQuality = "HIGH",
-            )
-        }
-        return Listing(songs, complete = true)
     }
 
     private suspend fun update(context: Context, record: SavedCollection, listing: Listing, approved: Boolean) {
@@ -358,17 +336,6 @@ object PlaylistSync {
             id.startsWith("VL") -> id
             else -> "VL$id"
         }
-    }
-
-    /** Extracts a Spotify playlist id when a Spotify playlist was downloaded whole. */
-    internal fun syncableSpotifyPlaylistId(record: SavedCollection): String? {
-        if (!record.playlist) return null
-        val id = record.id
-        return when {
-            id.startsWith(SPOTIFY_PAGE_PREFIX) -> id.removePrefix(SPOTIFY_PAGE_PREFIX)
-            id.startsWith("sp_ctx:spotify:playlist:") -> id.removePrefix("sp_ctx:spotify:playlist:")
-            else -> null
-        }?.takeIf { it.isNotBlank() }
     }
 
     /** The tracks in [listing] that [record] has never named. */

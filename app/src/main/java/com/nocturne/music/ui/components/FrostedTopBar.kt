@@ -56,6 +56,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -72,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
@@ -207,20 +210,102 @@ fun FrostedTopBar(
         label = "topBarDivider",
     )
 
+    val uiStyle by AppSettings.uiStyle.collectAsStateWithLifecycle()
+    val nocturneArcUi by AppSettings.nocturneArcUi.collectAsStateWithLifecycle()
+    val isNocturneUi = uiStyle == com.nocturne.music.data.settings.UiStyle.NOCTURNE
+    val nocturneRadius = com.nocturne.music.ui.theme.LocalCornerRadiusDp.current.dp
+    val nocturneShape = androidx.compose.foundation.shape.RoundedCornerShape(nocturneRadius.coerceAtLeast(5.dp))
+    val nocturneLineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.68f)
+    // Use the exact same blur call and dark tinted glass as NocturneUiNavBar.
+    val navMatchedGlassBg = androidx.compose.ui.graphics.lerp(
+        Color(0xFF070707),
+        MaterialTheme.colorScheme.surface,
+        0.44f,
+    ).copy(alpha = 0.90f)
+    // Slightly more translucent than the nav bar so scrolling art shows through softly.
+    val nocturneTopBarBg = navMatchedGlassBg.copy(
+        alpha = if (reduceDynamicBlur || backButtonHazeState == null) 0.78f else 0.68f,
+    )
+    // Regular Nocturne UI uses floating controls (no full-width bar); Arc mode keeps the docked curved bar.
+    val isCompactNocturnePill = isNocturneUi &&
+        !nocturneArcUi &&
+        accessory == null
+    // Never place the docked arc bar over an artist/detail banner page (onBack != null).
+    val useNocturneArcTop = isNocturneUi && nocturneArcUi && onBack == null && accessory == null
+    val arcTopShape = remember { NocturneArcTopShape(curveHeight = 22.dp, curveWidth = 54.dp) }
+    val subtleArcLineColor = Color.White.copy(alpha = 0.14f)
+    Box(modifier = modifier.fillMaxWidth()) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .then(
-                if (reduceDynamicBlur && !transparentBackdrop) {
-                    Modifier.background(MaterialTheme.colorScheme.surface)
-                } else Modifier,
-            ),
+                when {
+                    useNocturneArcTop -> Modifier
+                        .clip(arcTopShape)
+                    isNocturneUi && !isCompactNocturnePill && !(nocturneArcUi && onBack != null) -> Modifier
+                        .windowInsetsPadding(stableStatusBarInsets())
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .clip(nocturneShape)
+                        .border(1.5.dp, nocturneLineColor, nocturneShape)
+                    else -> Modifier
+                },
+            )
+            .then(
+                when {
+                    isCompactNocturnePill -> Modifier
+                    nocturneArcUi && isNocturneUi && onBack != null -> Modifier
+                    transparentBackdrop && !isNocturneUi -> Modifier
+                    isNocturneUi && (reduceDynamicBlur || backButtonHazeState == null) -> Modifier.background(
+                        nocturneTopBarBg,
+                    )
+                    isNocturneUi -> Modifier
+                        .optimizedHazeEffect(
+                            state = backButtonHazeState!!,
+                            style = HazeMaterials.regular(nocturneTopBarBg),
+                        )
+                    reduceDynamicBlur || backButtonHazeState == null -> Modifier.background(
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                    )
+                    else -> Modifier.optimizedHazeEffect(
+                        state = backButtonHazeState,
+                        style = HazeMaterials.regular(navMatchedGlassBg),
+                    )
+                },
+            )
+            .drawBehind {
+                if (useNocturneArcTop) {
+                    val r = 22.dp.toPx().coerceAtMost(size.height * 0.45f)
+                    val cw = 54.dp.toPx().coerceAtMost(size.width * 0.35f)
+                    val path = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(0f, size.height - r)
+                        quadraticTo(0f, size.height, cw, size.height)
+                        lineTo(size.width - cw, size.height)
+                        quadraticTo(size.width, size.height, size.width, size.height - r)
+                    }
+                    drawPath(
+                        path = path,
+                        color = subtleArcLineColor,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.75.dp.toPx()),
+                    )
+                } else if (!isNocturneUi && !transparentBackdrop) {
+                    drawLine(
+                        color = dividerColor,
+                        start = Offset(0f, size.height),
+                        end = Offset(size.width, size.height),
+                        strokeWidth = 1.5.dp.toPx(),
+                    )
+                }
+            },
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(stableStatusBarInsets())
-                .height(TopBarContentHeight),
+                .then(
+                    if (isNocturneUi && !isCompactNocturnePill && !useNocturneArcTop && !(nocturneArcUi && onBack != null)) Modifier
+                    else Modifier.windowInsetsPadding(stableStatusBarInsets()),
+                )
+                .height(TopBarContentHeight + if (useNocturneArcTop) 28.dp else 0.dp)
+                .then(if (useNocturneArcTop) Modifier.padding(bottom = 14.dp) else Modifier),
         ) {
             /* Temporarily hidden: keep the scrolling center-title implementation
              * intact so it can be restored without rebuilding its transitions.
@@ -293,7 +378,7 @@ fun FrostedTopBar(
             // On a pushed page the back affordance is always visible, since
             // there is no large in-list header to fall back on.
             if (onBack != null) {
-                if (useFloatingChrome) {
+                if (useFloatingChrome || isCompactNocturnePill) {
                     ArtworkPageBackButton(
                         onClick = onBack,
                         hazeState = backButtonHazeState,
@@ -319,12 +404,13 @@ fun FrostedTopBar(
             }
             if (!leadingGreeting.isNullOrBlank() && accessory == null) {
                 val startPad = when {
+                    useNocturneArcTop -> 24.dp
                     onBack != null && useFloatingChrome -> BAR_GUTTER + TOP_CONTROL_SIZE + 8.dp
                     onBack != null -> 52.dp
                     useFloatingChrome -> BAR_GUTTER
                     else -> 16.dp
                 }
-                if (useFloatingChrome) {
+                if (useFloatingChrome && !useNocturneArcTop) {
                     val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
                     val greetingColor = if (useLiquidGlass && !reduceDynamicBlur) {
                         glassContentColor()
@@ -337,7 +423,7 @@ fun FrostedTopBar(
                             .padding(start = startPad, end = 128.dp)
                             .height(TOP_CONTROL_SIZE)
                             .then(artworkPageSurface(shape = CircleShape, hazeState = backButtonHazeState))
-                            .padding(start = 10.dp, end = 16.dp),
+                            .padding(start = 10.dp, end = 14.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Row(
@@ -366,18 +452,29 @@ fun FrostedTopBar(
                             .align(Alignment.CenterStart)
                             .padding(start = startPad, end = 128.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Image(
                             painter = painterResource(R.drawable.ic_logo),
                             contentDescription = null,
                             modifier = Modifier
-                                .size(26.dp)
+                                .size(if (useNocturneArcTop) 28.dp else 26.dp)
                                 .clip(CircleShape),
                         )
                         Text(
                             text = leadingGreeting,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            style = if (useNocturneArcTop) {
+                                MaterialTheme.typography.headlineSmall.copy(
+                                    fontFamily = com.nocturne.music.ui.theme.BricolageGrotesque,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 23.sp,
+                                )
+                            } else {
+                                MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = com.nocturne.music.ui.theme.BricolageGrotesque,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            },
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -389,7 +486,11 @@ fun FrostedTopBar(
             // their large heading instead (LargePageTitle in :sharedUi).
             // The accessory takes everything from the leading gutter up to the
             // actions, which keep their own width at the trailing end.
-            val edge = if (useFloatingChrome) BAR_GUTTER else 4.dp
+            val edge = when {
+                useNocturneArcTop -> 20.dp
+                useFloatingChrome || isCompactNocturnePill -> BAR_GUTTER
+                else -> 4.dp
+            }
             Row(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -406,15 +507,18 @@ fun FrostedTopBar(
                     }
                     Spacer(Modifier.width(ACCESSORY_GAP))
                 }
-                if (useFloatingChrome) {
+                if (!useNocturneArcTop && (useFloatingChrome || isCompactNocturnePill || (nocturneArcUi && isNocturneUi && onBack != null))) {
                     ArtworkPageActions(hazeState = backButtonHazeState, content = actions)
                 } else {
                     actions()
                 }
             }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+        if (!isNocturneUi) {
+            HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+        }
         RefreshPuck(refreshing = refreshing, pullFraction = pullFraction)
+    }
     }
 }
 
@@ -556,40 +660,40 @@ private fun Modifier.artworkActionEdgePadding(): Modifier = layout { measurable,
     }
 }
 
-/** The navbar's exact material choice, reusable by every floating top control. */
+/** Regular frosted blur surface for top bar controls (no Liquid Glass). */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 private fun artworkPageSurface(
     shape: CornerBasedShape,
     hazeState: HazeState?,
 ): Modifier {
-    val container = MaterialTheme.colorScheme.surface
+    val uiStyle by AppSettings.uiStyle.collectAsStateWithLifecycle()
+    val isM3eUi = uiStyle == com.nocturne.music.data.settings.UiStyle.M3E
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
-    val squareConfig = rememberSquareGlassConfig()
+    val container = if (isM3eUi) {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.80f)
+    } else {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+    }
+    val borderColor = MaterialTheme.colorScheme.outline.copy(alpha = if (isM3eUi) 0.28f else 0.34f)
 
     return Modifier
         .clip(shape)
         .then(
             when {
-                useLiquidGlass && !reduceDynamicBlur -> Modifier.squareLiquidGlass(
-                    config = squareConfig,
-                    shape = shape,
-                    blurRadiusDp = squareConfig.blurRadius,
-                    highlightAlpha = 0.3f,
-                    backdropScale = 0.5f,
-                )
                 reduceDynamicBlur || hazeState == null -> Modifier.background(container)
+                useLiquidGlass && !isM3eUi -> Modifier.optimizedHazeEffect(
+                    state = hazeState,
+                    style = HazeMaterials.regular(container),
+                )
                 else -> Modifier.optimizedHazeEffect(
                     state = hazeState,
                     style = HazeMaterials.regular(container),
                 )
             },
         )
-        .then(
-            if (useLiquidGlass && !reduceDynamicBlur) Modifier
-            else Modifier.border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape),
-        )
+        .border(0.75.dp, borderColor, shape)
 }
 
 /**
@@ -633,32 +737,64 @@ fun TopBarAccountButton(
                 )
             },
     ) {
+        val uiStyle by AppSettings.uiStyle.collectAsStateWithLifecycle()
+        val isM3eUi = uiStyle == com.nocturne.music.data.settings.UiStyle.M3E
+        val m3eBadgeColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f)
         val photo = account?.thumbnailUrl
-        if (photo != null) {
-            AsyncImage(
-                model = photo,
-                contentDescription = stringResource(R.string.switch_account),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(AVATAR_SIZE)
-                    .clip(CircleShape)
-                    .thumbnailBorder(CircleShape),
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(AVATAR_SIZE)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .thumbnailBorder(CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.Person,
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(if (isM3eUi) 44.dp else AVATAR_SIZE)
+                .then(
+                    if (isM3eUi) {
+                        Modifier.drawBehind {
+                            val r = size.minDimension / 2f
+                            val cx = size.width / 2f
+                            val cy = size.height / 2f
+                            val path = androidx.compose.ui.graphics.Path()
+                            val lobes = 8
+                            val steps = 72
+                            for (i in 0..steps) {
+                                val theta = (i.toFloat() / steps) * (2f * kotlin.math.PI.toFloat())
+                                val rad = r * (0.88f + 0.12f * kotlin.math.cos(lobes * theta))
+                                val x = cx + rad * kotlin.math.cos(theta)
+                                val y = cy + rad * kotlin.math.sin(theta)
+                                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                            }
+                            path.close()
+                            drawPath(path = path, color = m3eBadgeColor)
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
+            if (photo != null) {
+                AsyncImage(
+                    model = photo,
                     contentDescription = stringResource(R.string.switch_account),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(if (isM3eUi) 32.dp else AVATAR_SIZE)
+                        .clip(CircleShape)
+                        .thumbnailBorder(CircleShape),
                 )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(if (isM3eUi) 32.dp else AVATAR_SIZE)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .thumbnailBorder(CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Rounded.Person,
+                        contentDescription = stringResource(R.string.switch_account),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
     }
@@ -766,3 +902,53 @@ private val PUCK_OVERSHOOT = 20.dp
  * glyph does, and at 24 it sat heavier in the bar than the wordmark opposite it.
  */
 private val AVATAR_SIZE = 28.dp
+
+/** Docked top bar: flat across the bottom middle, curving up toward both top edges. */
+internal class NocturneArcTopShape(
+    private val curveHeight: Dp,
+    private val curveWidth: Dp = 54.dp,
+) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density,
+    ): androidx.compose.ui.graphics.Outline {
+        val r = with(density) { curveHeight.toPx() }.coerceAtMost(size.height * 0.45f)
+        val cw = with(density) { curveWidth.toPx() }.coerceAtMost(size.width * 0.35f)
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(0f, 0f)
+            lineTo(size.width, 0f)
+            lineTo(size.width, size.height - r)
+            quadraticTo(size.width, size.height, size.width - cw, size.height)
+            lineTo(cw, size.height)
+            quadraticTo(0f, size.height, 0f, size.height - r)
+            close()
+        }
+        return androidx.compose.ui.graphics.Outline.Generic(path)
+    }
+}
+
+/** Docked bottom bar: flat across the middle, curving smoothly downward over a wider run near both edges. */
+internal class NocturneArcBottomShape(
+    private val curveHeight: Dp,
+    private val curveWidth: Dp = 54.dp,
+) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density,
+    ): androidx.compose.ui.graphics.Outline {
+        val r = with(density) { curveHeight.toPx() }.coerceAtMost(size.height * 0.45f)
+        val cw = with(density) { curveWidth.toPx() }.coerceAtMost(size.width * 0.35f)
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(0f, 0f)
+            quadraticTo(0f, r, cw, r)
+            lineTo(size.width - cw, r)
+            quadraticTo(size.width, r, size.width, 0f)
+            lineTo(size.width, size.height)
+            lineTo(0f, size.height)
+            close()
+        }
+        return androidx.compose.ui.graphics.Outline.Generic(path)
+    }
+}

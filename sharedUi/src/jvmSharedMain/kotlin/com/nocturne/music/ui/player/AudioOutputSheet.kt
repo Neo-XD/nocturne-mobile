@@ -225,7 +225,7 @@ private fun AudioPipelineRow(onClick: () -> Unit) {
  * point it *is* the output, and the rows above it are the way back.
  */
 @Composable
-private fun CastRow(cast: CastUi, onClick: () -> Unit) {
+internal fun CastRow(cast: CastUi, onClick: () -> Unit) {
     val haptics = rememberHaptics()
     val casting = cast.connectedName != null
     Row(
@@ -293,7 +293,7 @@ private fun CastRow(cast: CastUi, onClick: () -> Unit) {
 }
 
 @Composable
-private fun LinkedDeviceRow(device: LinkedDeviceUi, onClick: () -> Unit) {
+internal fun LinkedDeviceRow(device: LinkedDeviceUi, onClick: () -> Unit) {
     val haptics = rememberHaptics()
     val active = device.active
     Row(
@@ -373,7 +373,7 @@ private fun LinkedDeviceRow(device: LinkedDeviceUi, onClick: () -> Unit) {
  * is what it is.
  */
 @Composable
-private fun WatchRow(watch: WatchOutputUi, onClick: () -> Unit) {
+internal fun WatchRow(watch: WatchOutputUi, onClick: () -> Unit) {
     val haptics = rememberHaptics()
     val active = watch.active
     Row(
@@ -442,7 +442,7 @@ private fun WatchRow(watch: WatchOutputUi, onClick: () -> Unit) {
  * tapped.
  */
 @Composable
-private fun OutputRow(
+internal fun OutputRow(
     device: AudioOutputDevice,
     isActive: Boolean,
     accountName: String?,
@@ -525,7 +525,7 @@ private fun OutputRow(
  * the device list changes rather than in the same breath.
  */
 @Composable
-private fun VolumeRow(routeKey: Any) {
+internal fun VolumeRow(routeKey: Any) {
     val system = PlayerPlatform.host.volume
     val systemLevel by system.level.collectAsStateWithLifecycle()
     var level by remember(system) { mutableFloatStateOf(systemLevel) }

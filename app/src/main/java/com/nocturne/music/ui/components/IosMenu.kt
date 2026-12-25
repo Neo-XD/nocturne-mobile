@@ -128,15 +128,21 @@ private val LightMenu = IosMenuColors(
     pressed = Color.Black.copy(alpha = 0.07f),
 )
 
-/** The panel colours for the theme in force. */
+/** The panel colours derived from the active theme's color scheme. */
 @Composable
 fun iosMenuColors(): IosMenuColors {
     val plain by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
-    return when {
-        MaterialTheme.colorScheme.background.luminance() >= 0.5f -> LightMenu
-        plain -> PlainDarkMenu
-        else -> DarkMenu
-    }
+    val scheme = MaterialTheme.colorScheme
+    val isLight = scheme.background.luminance() >= 0.5f
+    return IosMenuColors(
+        dark = !isLight,
+        fill = scheme.surfaceContainerHigh,
+        rim = scheme.outline.copy(alpha = if (isLight) 0.14f else 0.22f),
+        label = if (isLight || plain) scheme.onSurface else scheme.onSurface.copy(alpha = 0.88f),
+        secondaryLabel = scheme.onSurfaceVariant.copy(alpha = if (isLight || plain) 0.78f else 0.70f),
+        separator = scheme.outlineVariant.copy(alpha = if (isLight) 0.35f else 0.28f),
+        pressed = scheme.primary.copy(alpha = if (isLight) 0.10f else 0.14f),
+    )
 }
 
 /** The panel's silhouette: a large, continuously curved corner. */

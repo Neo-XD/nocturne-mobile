@@ -99,8 +99,6 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nocturne.music.data.model.ROW_ART_PX
 import com.nocturne.music.data.model.Song
-import com.nocturne.music.data.model.isMatchPending
-import com.nocturne.music.data.model.isMatchMissing
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.CircularProgressIndicator
 import com.nocturne.music.data.model.artworkAt
@@ -505,10 +503,8 @@ private fun SongRowContent(
         targetValue = if ((isCurrent && !searchPlayingStyle) || selected) activeTint.copy(alpha = 0.14f) else Color.Transparent,
         label = "song row background",
     )
-    // A Spotify track still being matched to a YouTube Music song, or one that
-    // has no match: shown, but not something a tap or a menu can act on.
-    val matching = song.isMatchPending
-    val unavailable = song.isMatchMissing
+    val matching = false
+    val unavailable = false
     Row(
         modifier = modifier
             .fillMaxWidth()

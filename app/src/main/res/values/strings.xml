@@ -416,7 +416,9 @@
     <string name="ui_style" translatable="false">UI style</string>
     <string name="ui_style_default" translatable="false">Liquid Glass</string>
     <string name="ui_style_m3e" translatable="false">M3 Expressive</string>
+    <string name="ui_style_nocturne" translatable="false">Nocturne UI</string>
     <string name="ui_style_default_subtitle" translatable="false">Frosted glass chrome and monochrome surfaces</string>
+    <string name="ui_style_nocturne_subtitle" translatable="false">Design language to stay fluent with Nocturne Desktop</string>
     <string name="ui_style_liquid_glass_android11_note" translatable="false">Liquid Glass requires Android 12 or newer — this device uses regular frosted glass instead</string>
     <string name="listen_together_relay_nocturne" translatable="false">Nocturne</string>
     <string name="listen_together_relay_limusic" translatable="false">Limusic</string>
@@ -430,8 +432,10 @@
     <string name="home_style_default_subtitle" translatable="false">Classic Listen Now shelves and top picks</string>
     <string name="home_style_nocturne_music_subtitle" translatable="false">Greeting header, mood chips, quick shortcuts, and centered hero carousel</string>
     <string name="player_style" translatable="false">Player layout</string>
-    <string name="player_style_square" translatable="false">Nocturne</string>
-    <string name="player_style_classic" translatable="false">Classic</string>
+    <string name="player_style_square" translatable="false">Legacy Nocturne</string>
+    <string name="player_style_classic" translatable="false">Apple Music</string>
+    <string name="player_style_nocturne" translatable="false">Nocturne UI</string>
+    <string name="player_style_nocturne_subtitle" translatable="false">Desktop-inspired layout with 5dp art, Bricolage Grotesque lyrics, and restrained glass dock</string>
     <string name="player_style_square_subtitle" translatable="false">Nocturne player controls, top source bar, effects panel, and bottom pill</string>
     <string name="player_style_classic_subtitle" translatable="false">Classic full-bleed player controls</string>
     <string name="transparent_player_buttons" translatable="false">Transparent playback buttons</string>

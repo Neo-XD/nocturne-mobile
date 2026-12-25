@@ -41,7 +41,10 @@ enum class PlayerTheme {
 
 /** Visual layout style for the expanded player screen. */
 enum class PlayerStyle {
-    /** Nocturne player layout with glass controls, top source bar, and bottom panel pill. */
+    /** Nocturne UI player layout matching Desktop: 5dp corners, Bricolage Grotesque lyrics, restrained glass dock. */
+    NOCTURNE,
+
+    /** Legacy Nocturne player layout with glass controls, top source bar, and bottom panel pill. */
     SQUARE,
 
     /** Classic player layout. */
@@ -53,6 +56,9 @@ enum class PlayerStyle {
 
 /** Overall app design language. */
 enum class UiStyle {
+    /** Nocturne UI v1.0: #070707/#171717/#F8F8F8, 5dp radius, Bricolage Grotesque + Inter, floating panels. */
+    NOCTURNE,
+
     /** Default Liquid Glass / Apple-inspired chrome. */
     DEFAULT,
 

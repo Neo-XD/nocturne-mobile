@@ -302,6 +302,7 @@ object AppSettings {
     /** The CPU budget used by Beat This! and vocal analysis for Automix. */
     val automixPerformanceMode = MutableStateFlow(AutomixPerformanceMode.BALANCED)
     val skipSilence = MutableStateFlow(false)
+    val autoSkipAiTracks = MutableStateFlow(false)
 
     /** Requested PCM representation at the Android AudioTrack boundary. */
     val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)
@@ -641,7 +642,7 @@ object AppSettings {
     val playerTheme = MutableStateFlow(PlayerTheme.DEFAULT)
 
     /** Visual layout style for the expanded player screen (Nocturne by default). */
-    val playerStyle = MutableStateFlow(PlayerStyle.SQUARE)
+    val playerStyle = MutableStateFlow(PlayerStyle.NOCTURNE)
 
     /** Remove the circular translucent background behind player transport buttons. */
     val transparentPlayerButtons = MutableStateFlow(false)
@@ -655,8 +656,14 @@ object AppSettings {
     /** How much of the theme's background is laid over the app backdrop, 0 to 1. */
     val appBackdropDim = MutableStateFlow(DEFAULT_APP_BACKDROP_DIM)
 
-    /** Overall app UI style: Default (Liquid Glass) or Material 3 Expressive (M3E). */
-    val uiStyle = MutableStateFlow(UiStyle.DEFAULT)
+    /** Overall app UI style: Default (Liquid Glass), M3E, or Nocturne UI. */
+    val uiStyle = MutableStateFlow(UiStyle.NOCTURNE)
+
+    /** Global corner radius override in dp (default 5dp for Nocturne UI, adjustable 0..28dp). */
+    val cornerRadiusDp = MutableStateFlow(DEFAULT_CORNER_RADIUS_DP)
+
+    /** Experimental docked curved arc-design top/bottom bars for Nocturne UI. */
+    val nocturneArcUi = MutableStateFlow(false)
 
     /** Home screen layout style: Nocturne Music by default. */
     val homeStyle = MutableStateFlow(HomeStyle.NOCTURNE_MUSIC)
@@ -1011,7 +1018,7 @@ object AppSettings {
     fun init(context: Context, authStore: AuthStore) {
         prefs = context.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
         this.authStore = authStore
-        com.nocturne.music.data.spotify.LocalPlaylistStore.init(context)
+        // LocalPlaylistStore removed with Spotify mode cleanup.
         com.nocturne.music.data.OfflinePlaylists.init(
             context,
             likedTitle = context.getString(com.nocturne.music.R.string.auto_liked),
@@ -1062,6 +1069,7 @@ object AppSettings {
             )
         }.getOrDefault(AutomixPerformanceMode.BALANCED)
         skipSilence.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
+        autoSkipAiTracks.value = prefs.getBoolean(KEY_AUTO_SKIP_AI_TRACKS, false)
         outputPcmMode.value = runCatching {
             OutputPcmMode.valueOf(
                 prefs.getString(KEY_OUTPUT_PCM_MODE, OutputPcmMode.PCM_16.name)
@@ -1155,16 +1163,19 @@ object AppSettings {
             else -> PlayerTheme.DEFAULT
         }
         playerStyle.value = runCatching {
-            PlayerStyle.valueOf(prefs.getString(KEY_PLAYER_STYLE, null) ?: PlayerStyle.SQUARE.name)
-        }.getOrDefault(PlayerStyle.SQUARE)
+            PlayerStyle.valueOf(prefs.getString(KEY_PLAYER_STYLE, null) ?: PlayerStyle.NOCTURNE.name)
+        }.getOrDefault(PlayerStyle.NOCTURNE)
         transparentPlayerButtons.value = prefs.getBoolean(KEY_TRANSPARENT_PLAYER_BUTTONS, false)
         appBackdrop.value = prefs.getBoolean(KEY_APP_BACKDROP, true)
         appBackdropBlur.value = prefs.getFloat(KEY_APP_BACKDROP_BLUR, DEFAULT_APP_BACKDROP_BLUR)
             .coerceIn(APP_BACKDROP_BLUR_RANGE.start, APP_BACKDROP_BLUR_RANGE.endInclusive)
         appBackdropDim.value = prefs.getFloat(KEY_APP_BACKDROP_DIM, DEFAULT_APP_BACKDROP_DIM).coerceIn(0f, 1f)
         uiStyle.value = runCatching {
-            UiStyle.valueOf(prefs.getString(KEY_UI_STYLE, null) ?: UiStyle.DEFAULT.name)
-        }.getOrDefault(UiStyle.DEFAULT)
+            UiStyle.valueOf(prefs.getString(KEY_UI_STYLE, null) ?: UiStyle.NOCTURNE.name)
+        }.getOrDefault(UiStyle.NOCTURNE)
+        cornerRadiusDp.value = prefs.getFloat(KEY_CORNER_RADIUS_DP, DEFAULT_CORNER_RADIUS_DP)
+            .coerceIn(0f, 28f)
+        nocturneArcUi.value = prefs.getBoolean(KEY_NOCTURNE_ARC_UI, false)
         colorScheme.value = AppColorScheme.fromId(prefs.getString(KEY_COLOR_SCHEME, null))
             ?: AppColorScheme.MONOCHROME
         accentColorHex.value = if (prefs.contains(KEY_ACCENT_COLOR_HEX)) {
@@ -1433,6 +1444,11 @@ object AppSettings {
     fun setSkipSilence(value: Boolean) {
         skipSilence.value = value
         prefs.edit().putBoolean(KEY_SKIP_SILENCE, value).apply()
+    }
+
+    fun setAutoSkipAiTracks(value: Boolean) {
+        autoSkipAiTracks.value = value
+        prefs.edit().putBoolean(KEY_AUTO_SKIP_AI_TRACKS, value).apply()
     }
 
     fun setDolbyAtmos(value: Boolean) {
@@ -1949,6 +1965,17 @@ object AppSettings {
     fun setUiStyle(value: UiStyle) {
         uiStyle.value = value
         prefs.edit().putString(KEY_UI_STYLE, value.name).apply()
+    }
+
+    fun setCornerRadiusDp(value: Float) {
+        val clamped = value.coerceIn(0f, 28f)
+        cornerRadiusDp.value = clamped
+        prefs.edit().putFloat(KEY_CORNER_RADIUS_DP, clamped).apply()
+    }
+
+    fun setNocturneArcUi(value: Boolean) {
+        nocturneArcUi.value = value
+        prefs.edit().putBoolean(KEY_NOCTURNE_ARC_UI, value).apply()
     }
 
     fun setHomeStyle(value: HomeStyle) {
@@ -2568,6 +2595,7 @@ object AppSettings {
     private const val KEY_SMART_FADE = "smart_fade_enabled"
     private const val KEY_AUTOMIX_PERFORMANCE_MODE = "automix_performance_mode"
     private const val KEY_SKIP_SILENCE = "skip_silence"
+    private const val KEY_AUTO_SKIP_AI_TRACKS = "auto_skip_ai_tracks"
     private const val KEY_OUTPUT_PCM_MODE = "output_pcm_mode"
     private const val KEY_PREFER_USB_DAC = "prefer_usb_dac"
     private const val KEY_BIT_PERFECT_MODE = "bit_perfect_mode"
@@ -2648,6 +2676,9 @@ object AppSettings {
     val APP_BACKDROP_BLUR_RANGE = 0f..120f
     private const val KEY_PITCH = "playback_pitch"
     private const val KEY_UI_STYLE = "ui_style"
+    private const val KEY_CORNER_RADIUS_DP = "corner_radius_dp"
+    private const val KEY_NOCTURNE_ARC_UI = "nocturne_arc_ui"
+    const val DEFAULT_CORNER_RADIUS_DP = 20f
     private const val KEY_HOME_STYLE = "home_style"
     private const val KEY_LEGACY_MESH_GRADIENT = "legacy_mesh_gradient"
     private const val KEY_LAST_PLAYER_SCREEN = "last_player_screen"

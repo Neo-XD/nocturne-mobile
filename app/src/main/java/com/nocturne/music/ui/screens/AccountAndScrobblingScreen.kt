@@ -1,7 +1,6 @@
 ﻿package com.nocturne.music.ui.screens
 
 import com.nocturne.music.ui.icons.SfIcons
-import com.nocturne.music.auth.clearSpotifyWebSession
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.HorizontalDivider
 import com.nocturne.music.sharedui.resources.Res
@@ -132,14 +131,11 @@ fun AccountAndScrobblingScreen(
                 DestructiveRow(
                     label = stringResource(R.string.spotify_disconnect),
                     onClick = {
-                        clearSpotifyWebSession()
                         AppSettings.setSpotifySpdcToken("")
                     },
                 )
             }
         }
-
-        SpotifyWebApiGroup()
 
         SettingsGroup(
             header = stringResource(R.string.rich_presence),

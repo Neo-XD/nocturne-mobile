@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SwitchAccount
@@ -76,12 +77,16 @@ fun TopBarAccountMenuOverlay(
     onOpenDeviceLink: () -> Unit,
     onOpenListenTogether: () -> Unit,
     onOpenSettings: () -> Unit,
+    onSignOut: (() -> Unit)? = null,
     musicSource: String = "ytm",
     onSelectMusicSource: ((String) -> Unit)? = null,
 ) {
-    val glassActive = LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur
+    val uiStyle = com.nocturne.music.ui.theme.LocalUiStyle.current
+    val isNocturneUi = uiStyle == com.nocturne.music.data.settings.UiStyle.NOCTURNE
+    val userRadius = com.nocturne.music.ui.theme.LocalCornerRadiusDp.current.dp
+    val glassActive = !isNocturneUi && LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur
     val glassConfig = rememberSquareGlassConfig()
-    val shape = ContinuousRoundedRectangle(22.dp)
+    val shape = if (isNocturneUi) RoundedCornerShape(userRadius) else ContinuousRoundedRectangle(22.dp)
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { visible = true }
 
@@ -143,6 +148,10 @@ fun TopBarAccountMenuOverlay(
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
                                     shape = shape,
                                 )
+                        } else if (isNocturneUi) {
+                            Modifier
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f), shape)
+                                .border(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.85f), shape)
                         } else {
                             Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
                         },
@@ -267,6 +276,21 @@ fun TopBarAccountMenuOverlay(
                         onOpenSettings()
                     },
                 )
+                if (signedIn && onSignOut != null) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 6.dp, horizontal = 14.dp),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                    )
+                    AccountMenuRow(
+                        icon = Icons.AutoMirrored.Rounded.Logout,
+                        iconTint = Color(0xFFF87171),
+                        label = stringResource(R.string.sign_out),
+                        onClick = {
+                            onDismiss()
+                            onSignOut()
+                        },
+                    )
+                }
             }
         }
     }
