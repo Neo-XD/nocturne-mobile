@@ -785,6 +785,7 @@ fun NowPlayingScreen(
     accountName: String?,
     likeStatus: LikeStatus,
     onToggleLike: () -> Unit,
+    onAddToPlaylist: (() -> Unit)? = null,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
@@ -1044,13 +1045,11 @@ fun NowPlayingScreen(
     // backdrop decode runs after the track hand-off has settled; lyrics and
     // queue are then composed offscreen on separate beats rather than all three
     // competing with the song change. Opening a panel early bypasses its wait.
-    var playerPrewarmStage by remember(song.videoId) { mutableIntStateOf(0) }
+    var playerPrewarmStage by remember(song.videoId) { mutableIntStateOf(1) }
     LaunchedEffect(song.videoId) {
-        delay(600)
-        playerPrewarmStage = 1 // 128px backdrop decode + CPU blur
-        delay(650)
+        delay(220)
         playerPrewarmStage = 2 // lyrics layout
-        delay(650)
+        delay(320)
         playerPrewarmStage = 3 // queue layout and initial scroll
     }
     // Whether the lyrics or queue list is actively mid-scroll. The player's own
@@ -1422,9 +1421,8 @@ fun NowPlayingScreen(
     // still-art full-bleed preference. Other providers and static artwork keep
     // answering to that preference exactly as before.
     // A music video sits in the card's place at its own 16:9, never full bleed.
-    // Expanded full-bleed artwork is strictly limited to Apple Music (CLASSIC) theme;
-    // Nocturne UI and other styles keep compact artwork.
-    val heroMode = isClassicStyle && !videoMode && (
+    // Tap-to-expand full-bleed artwork works across all normal player themes.
+    val heroMode = !videoMode && (
         (spotifyCanvasOnPhone && fullBleedArt) ||
             (fullBleedArt && playerFillsWindow(windowWidth))
         )
@@ -2147,6 +2145,7 @@ fun NowPlayingScreen(
                     onOpenAlbum = onOpenAlbum,
                     onOpenArtist = onOpenArtist,
                     onToggleLike = onToggleLike,
+                    onAddToPlaylist = onAddToPlaylist,
                     onSeekTo = onSeek,
                     onToggleShuffle = onToggleShuffle,
                     onPrevious = onPrevious,

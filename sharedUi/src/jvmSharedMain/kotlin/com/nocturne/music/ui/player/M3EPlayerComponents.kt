@@ -1,6 +1,12 @@
 package com.nocturne.music.ui.player
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -20,6 +26,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -291,9 +298,34 @@ internal fun M3ETransportRow(
     val prevAnim = remember { Animatable(0f) }
     val nextAnim = remember { Animatable(0f) }
     val playCorner by animateDpAsState(
-        targetValue = if (isPlaying) 20.dp else 34.dp,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = 360f),
+        targetValue = if (isPlaying) 20.dp else 36.dp,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = 340f),
         label = "m3ePlayCorner",
+    )
+    val playWidth by animateDpAsState(
+        targetValue = if (isPlaying) 88.dp else 74.dp,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 340f),
+        label = "m3ePlayWidth",
+    )
+    val prevCorner by animateDpAsState(
+        targetValue = if (prevAnim.value > 0.05f && prevAnim.value < 0.95f) 16.dp else 28.dp,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 420f),
+        label = "m3ePrevCorner",
+    )
+    val nextCorner by animateDpAsState(
+        targetValue = if (nextAnim.value > 0.05f && nextAnim.value < 0.95f) 16.dp else 28.dp,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 420f),
+        label = "m3eNextCorner",
+    )
+    val shuffleSpin by animateFloatAsState(
+        targetValue = if (shuffleEnabled) 360f else 0f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 320f),
+        label = "m3eShuffleSpin",
+    )
+    val repeatSpin by animateFloatAsState(
+        targetValue = repeatMode * 360f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 320f),
+        label = "m3eRepeatSpin",
     )
     val tonalSurface = lerp(Color.White.copy(alpha = 0.16f), accentColor.copy(alpha = 0.28f), 0.45f)
     val playFill by animateColorAsState(
@@ -308,10 +340,11 @@ internal fun M3ETransportRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         M3ESmallToggle(
-            icon = Icons.Rounded.Shuffle,
+            icon = NocturneIcons.Shuffle,
             contentDescription = "Shuffle",
             active = shuffleEnabled,
             activeBg = accentColor.copy(alpha = 0.30f),
+            iconRotation = shuffleSpin,
             onClick = {
                 haptics.play(if (shuffleEnabled) Haptic.ToggleOff else Haptic.ToggleOn)
                 onToggleShuffle()
@@ -323,7 +356,7 @@ internal fun M3ETransportRow(
                 .width(72.dp)
                 .height(54.dp)
                 .pressShrink(enabled = previousEnabled, pressedScale = 0.90f)
-                .clip(CircleShape)
+                .clip(RoundedCornerShape(prevCorner))
                 .background(tonalSurface)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -351,7 +384,7 @@ internal fun M3ETransportRow(
 
         Box(
             modifier = Modifier
-                .width(76.dp)
+                .width(playWidth)
                 .height(64.dp)
                 .pressShrink(pressedScale = 0.91f)
                 .clip(RoundedCornerShape(playCorner))
@@ -372,14 +405,23 @@ internal fun M3ETransportRow(
                     modifier = Modifier.size(26.dp),
                 )
             } else {
-                Icon(
-                    painter = painterResource(
-                        if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
-                    ),
-                    contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-                    tint = Color.White,
-                    modifier = Modifier.size(30.dp),
-                )
+                AnimatedContent(
+                    targetState = isPlaying,
+                    transitionSpec = {
+                        (scaleIn(initialScale = 0.6f, animationSpec = spring(dampingRatio = 0.6f, stiffness = 420f)) + fadeIn(tween(120))) togetherWith
+                            (scaleOut(targetScale = 0.6f, animationSpec = tween(100)) + fadeOut(tween(100)))
+                    },
+                    label = "m3ePlayPauseIcon",
+                ) { playing ->
+                    Icon(
+                        painter = painterResource(
+                            if (playing) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
+                        ),
+                        contentDescription = stringResource(if (playing) Res.string.pause else Res.string.play),
+                        tint = Color.White,
+                        modifier = Modifier.size(30.dp),
+                    )
+                }
             }
         }
 
@@ -388,7 +430,7 @@ internal fun M3ETransportRow(
                 .width(72.dp)
                 .height(54.dp)
                 .pressShrink(enabled = nextEnabled, pressedScale = 0.90f)
-                .clip(CircleShape)
+                .clip(RoundedCornerShape(nextCorner))
                 .background(tonalSurface)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -415,10 +457,11 @@ internal fun M3ETransportRow(
         }
 
         M3ESmallToggle(
-            icon = if (repeatMode == 1) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+            icon = if (repeatMode == 1) Icons.Rounded.RepeatOne else NocturneIcons.Repeat,
             contentDescription = "Repeat",
             active = repeatMode != 0,
             activeBg = accentColor.copy(alpha = 0.30f),
+            iconRotation = repeatSpin,
             onClick = {
                 haptics.play(Haptic.ToggleOn)
                 onCycleRepeat()
@@ -502,14 +545,30 @@ private fun M3ESmallToggle(
     contentDescription: String,
     active: Boolean,
     activeBg: Color,
+    iconRotation: Float = 0f,
     onClick: () -> Unit,
 ) {
+    val bgColor by animateColorAsState(
+        targetValue = if (active) activeBg else Color.Transparent,
+        animationSpec = tween(220),
+        label = "m3eToggleBg",
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (active) 1.12f else 1f,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = 360f),
+        label = "m3eToggleScale",
+    )
+    val tintColor by animateColorAsState(
+        targetValue = Color.White.copy(alpha = if (active) 1f else 0.65f),
+        animationSpec = tween(200),
+        label = "m3eToggleTint",
+    )
     Box(
         modifier = Modifier
             .size(40.dp)
             .pressShrink(pressedScale = 0.88f)
             .clip(CircleShape)
-            .background(if (active) activeBg else Color.Transparent)
+            .background(bgColor)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -517,12 +576,27 @@ private fun M3ESmallToggle(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = Color.White.copy(alpha = if (active) 1f else 0.65f),
-            modifier = Modifier.size(20.dp),
-        )
+        AnimatedContent(
+            targetState = icon,
+            transitionSpec = {
+                (scaleIn(initialScale = 0.6f, animationSpec = spring(dampingRatio = 0.6f, stiffness = 420f)) + fadeIn(tween(110))) togetherWith
+                    (scaleOut(targetScale = 0.6f, animationSpec = tween(90)) + fadeOut(tween(90)))
+            },
+            label = "m3eToggleIcon",
+        ) { targetIcon ->
+            Icon(
+                imageVector = targetIcon,
+                contentDescription = contentDescription,
+                tint = tintColor,
+                modifier = Modifier
+                    .size(20.dp)
+                    .graphicsLayer {
+                        rotationZ = iconRotation
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    },
+            )
+        }
     }
 }
 
@@ -541,52 +615,87 @@ internal fun M3EBottomPanelPill(
     val pillBg = lerp(Color.White.copy(alpha = 0.14f), accentColor.copy(alpha = 0.22f), 0.35f)
     val activePillBg = accentColor.copy(alpha = 0.55f)
 
-    Row(
+    val entries = listOf(
+        Triple(SquareStage.COVER, Icons.Rounded.Album, "Cover"),
+        Triple(SquareStage.LYRICS, NocturneIcons.LyricsQuote, "Lyrics"),
+        Triple(SquareStage.QUEUE, NocturneIcons.Queue, "Queue"),
+        Triple(SquareStage.EFFECTS, Icons.Rounded.Tune, "Effects"),
+        Triple(SquareStage.INFO, Icons.Rounded.Info, "Info"),
+    )
+    val selectedIndex = entries.indexOfFirst { it.first == stage }.coerceAtLeast(0)
+    val slotProgress by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = spring(dampingRatio = 0.66f, stiffness = 360f),
+        label = "m3ePillSlide",
+    )
+
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth(0.90f)
-            .height(44.dp)
+            .height(46.dp)
             .clip(CircleShape)
             .background(pillBg)
             .padding(horizontal = 5.dp, vertical = 5.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        val entries = listOf(
-            Triple(SquareStage.COVER, Icons.Rounded.Album, "Cover"),
-            Triple(SquareStage.LYRICS, NocturneIcons.LyricsQuote, "Lyrics"),
-            Triple(SquareStage.QUEUE, NocturneIcons.Queue, "Queue"),
-            Triple(SquareStage.EFFECTS, Icons.Rounded.Tune, "Effects"),
-            Triple(SquareStage.INFO, Icons.Rounded.Info, "Info"),
+        val slotW = maxWidth / entries.size
+        // Continuous expressive sliding pill indicator.
+        Box(
+            modifier = Modifier
+                .graphicsLayer {
+                    translationX = slotProgress * slotW.toPx()
+                }
+                .width(slotW)
+                .fillMaxSize()
+                .clip(CircleShape)
+                .background(activePillBg),
         )
-        entries.forEach { (target, icon, label) ->
-            val selected = stage == target
-            val marked = target == SquareStage.EFFECTS && effectsActive
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxSize()
-                    .pressShrink(pressedScale = 0.91f)
-                    .clip(CircleShape)
-                    .background(if (selected) activePillBg else Color.Transparent)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) {
-                        haptics.play(Haptic.Select)
-                        onSelectStage(if (selected && target != SquareStage.COVER) SquareStage.COVER else target)
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = label,
-                    tint = when {
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            entries.forEach { (target, icon, label) ->
+                val selected = stage == target
+                val marked = target == SquareStage.EFFECTS && effectsActive
+                val iconScale by animateFloatAsState(
+                    targetValue = if (selected) 1.16f else 1f,
+                    animationSpec = spring(dampingRatio = 0.56f, stiffness = 380f),
+                    label = "m3eTabScale",
+                )
+                val iconTint by animateColorAsState(
+                    targetValue = when {
                         selected -> Color.White
                         marked -> Color.White.copy(alpha = 0.92f)
                         else -> Color.White.copy(alpha = 0.65f)
                     },
-                    modifier = Modifier.size(19.dp),
+                    animationSpec = tween(180),
+                    label = "m3eTabTint",
                 )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                        .pressShrink(pressedScale = 0.90f)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            haptics.play(Haptic.Select)
+                            onSelectStage(if (selected && target != SquareStage.COVER) SquareStage.COVER else target)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = iconTint,
+                        modifier = Modifier
+                            .size(19.dp)
+                            .graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                            },
+                    )
+                }
             }
         }
     }

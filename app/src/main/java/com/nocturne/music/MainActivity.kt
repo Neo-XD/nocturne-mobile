@@ -2737,6 +2737,14 @@ private fun BitChordApp(
                 // rather than on one of its spring's.
                 if (!AppSettings.reduceDynamicBlur.value && !playerLiveCanvas) playerBackdrop.capture()
             },
+            onAddToPlaylist = {
+                if (song.localUri != null && (song.videoId.startsWith("content://") || song.videoId.startsWith("file://"))) {
+                    offlinePlaylistTarget = song
+                } else {
+                    viewModel.loadPlaylists()
+                    playlistTarget = song
+                }
+            },
             // Pushed over whatever page is under the player, so back from it
             // returns there.
             onOpenAlbum = { id ->

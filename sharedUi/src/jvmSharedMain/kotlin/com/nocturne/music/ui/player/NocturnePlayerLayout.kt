@@ -1,7 +1,11 @@
 package com.nocturne.music.ui.player
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -29,6 +33,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -89,6 +104,7 @@ import com.nocturne.music.data.model.Song
 import com.nocturne.music.playback.PlaybackPosition
 import com.nocturne.music.ui.haptics.Haptic
 import com.nocturne.music.ui.haptics.rememberHaptics
+import com.nocturne.music.ui.icons.NocturneIcons
 import java.util.Locale
 
 internal enum class NocturnePlayerTab {
@@ -133,6 +149,7 @@ internal fun NocturnePlayerLayout(
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (browseId: String?, name: String) -> Unit,
     onToggleLike: () -> Unit,
+    onAddToPlaylist: (() -> Unit)? = null,
     onSeekTo: (Long) -> Unit,
     onToggleShuffle: () -> Unit,
     onPrevious: () -> Unit,
@@ -493,43 +510,73 @@ internal fun NocturnePlayerLayout(
             }
         }
 
+        val mainScrollState = rememberScrollState()
+        var lyricsControlsVisible by remember { mutableStateOf(true) }
+        LaunchedEffect(activeTab) {
+            if (activeTab == NocturnePlayerTab.LYRICS) {
+                lyricsControlsVisible = true
+            }
+        }
+        val lyricsScrollConnection = remember {
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    // Scrolling down into lyrics hides controls; scrolling up reveals them.
+                    if (available.y < -12f) lyricsControlsVisible = false
+                    else if (available.y > 12f) lyricsControlsVisible = true
+                    return Offset.Zero
+                }
+            }
+        }
+        val controlsHiddenForLyrics = activeTab == NocturnePlayerTab.LYRICS && !lyricsControlsVisible
+        val topBarScrolled = activeTab == NocturnePlayerTab.ART && mainScrollState.value > 24
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
-            // 1. Top Bar: down arrow, centered context label, overflow menu
+            // 1. Top Bar: X close on full left, Now Playing centered, 3-dot menu on right
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .background(
+                        if (topBarScrolled) Color(0xFF0E0916).copy(alpha = 0.62f)
+                        else Color.Transparent,
+                    )
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(corner)
-                        .background(surfaceColor.copy(alpha = 0.52f))
-                        .border(0.75.dp, Color.White.copy(alpha = 0.14f), corner)
-                        .clickable(onClick = onDismiss),
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(surfaceColor.copy(alpha = if (artExpandProgress > 0.1f) 0.48f else 0.28f))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                        .clickable {
+                            haptics.play(Haptic.Select)
+                            if (activeTab == NocturnePlayerTab.LYRICS) {
+                                onSelectTab(NocturnePlayerTab.ART)
+                            } else {
+                                onDismiss()
+                            }
+                        },
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        imageVector = Icons.Rounded.Close,
                         contentDescription = "Close player",
-                        tint = Color.White.copy(alpha = 0.92f),
+                        tint = Color.White.copy(alpha = 0.94f),
                         modifier = Modifier.size(20.dp),
                     )
                 }
                 Text(
-                    text = (contextLabel ?: song.albumName?.takeIf { it.isNotBlank() } ?: "NOW PLAYING")
-                        .uppercase(Locale.getDefault()),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        letterSpacing = 1.4.sp,
-                        fontWeight = FontWeight.SemiBold,
+                    text = "Now Playing",
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.2.sp,
                     ),
-                    color = Color.White.copy(alpha = 0.78f),
+                    color = Color.White.copy(alpha = 0.94f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
@@ -540,10 +587,10 @@ internal fun NocturnePlayerLayout(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(corner)
-                        .background(surfaceColor.copy(alpha = 0.52f))
-                        .border(0.75.dp, Color.White.copy(alpha = 0.14f), corner)
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(surfaceColor.copy(alpha = if (artExpandProgress > 0.1f) 0.48f else 0.28f))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.12f), CircleShape)
                         .clickable {
                             haptics.play(Haptic.Select)
                             onMoreClick()
@@ -552,7 +599,7 @@ internal fun NocturnePlayerLayout(
                     Icon(
                         imageVector = Icons.Rounded.MoreHoriz,
                         contentDescription = "More options",
-                        tint = Color.White.copy(alpha = 0.92f),
+                        tint = Color.White.copy(alpha = 0.94f),
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -610,7 +657,7 @@ internal fun NocturnePlayerLayout(
                     ) {
                         val liked = likeStatus == LikeStatus.LIKE
                         Icon(
-                            imageVector = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            imageVector = if (liked) NocturneIcons.HeartFilled else NocturneIcons.Heart,
                             contentDescription = "Like",
                             tint = if (liked) accentColor else Color.White.copy(alpha = 0.78f),
                             modifier = Modifier.size(21.dp),
@@ -632,23 +679,41 @@ internal fun NocturnePlayerLayout(
                 ) { tab ->
                     when (tab) {
                         NocturnePlayerTab.ART -> Column(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.Bottom,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(mainScrollState),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             if (artExpandProgress < 0.99f) {
                                 // Compact rounded square artwork smoothly yields to the semi-fullscreen layer.
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
-                                        .weight(1f)
                                         .fillMaxWidth()
-                                        .padding(top = 12.dp, bottom = 16.dp)
+                                        .padding(top = 6.dp, bottom = 6.dp)
                                         .graphicsLayer {
                                             val inv = 1f - artExpandProgress
                                             alpha = inv
                                             val s = 0.94f + 0.06f * inv
                                             scaleX = s
                                             scaleY = s
+                                        }
+                                        .pointerInput(hasNext, hasPrev) {
+                                            var dragTotal = 0f
+                                            detectHorizontalDragGestures(
+                                                onDragStart = { dragTotal = 0f },
+                                                onDragEnd = {
+                                                    if (dragTotal < -100f && hasNext) {
+                                                        haptics.play(Haptic.SkipNext)
+                                                        onNext()
+                                                    } else if (dragTotal > 100f) {
+                                                        haptics.play(Haptic.SkipPrevious)
+                                                        onPrevious()
+                                                    }
+                                                    dragTotal = 0f
+                                                },
+                                                onDragCancel = { dragTotal = 0f },
+                                            ) { _, delta -> dragTotal += delta }
                                         }
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
@@ -677,8 +742,25 @@ internal fun NocturnePlayerLayout(
                                 // Transparent tap area over the expanded art to collapse or enter driving mode.
                                 Box(
                                     modifier = Modifier
-                                        .weight(1f)
                                         .fillMaxWidth()
+                                        .height(310.dp)
+                                        .pointerInput(hasNext, hasPrev) {
+                                            var dragTotal = 0f
+                                            detectHorizontalDragGestures(
+                                                onDragStart = { dragTotal = 0f },
+                                                onDragEnd = {
+                                                    if (dragTotal < -100f && hasNext) {
+                                                        haptics.play(Haptic.SkipNext)
+                                                        onNext()
+                                                    } else if (dragTotal > 100f) {
+                                                        haptics.play(Haptic.SkipPrevious)
+                                                        onPrevious()
+                                                    }
+                                                    dragTotal = 0f
+                                                },
+                                                onDragCancel = { dragTotal = 0f },
+                                            ) { _, delta -> dragTotal += delta }
+                                        }
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null,
@@ -741,7 +823,7 @@ internal fun NocturnePlayerLayout(
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
-                                        .size(44.dp)
+                                        .size(40.dp)
                                         .clip(CircleShape)
                                         .clickable {
                                             haptics.play(Haptic.Select)
@@ -750,13 +832,61 @@ internal fun NocturnePlayerLayout(
                                 ) {
                                     val liked = likeStatus == LikeStatus.LIKE
                                     Icon(
-                                        imageVector = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                        imageVector = if (liked) NocturneIcons.HeartFilled else NocturneIcons.Heart,
                                         contentDescription = "Like",
                                         tint = if (liked) accentColor else Color.White.copy(alpha = 0.85f),
-                                        modifier = Modifier.size(26.dp),
+                                        modifier = Modifier.size(24.dp),
                                     )
                                 }
+                                if (onAddToPlaylist != null) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .clickable {
+                                                haptics.play(Haptic.Select)
+                                                onAddToPlaylist()
+                                            },
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Add,
+                                            contentDescription = "Add to playlist",
+                                            tint = Color.White.copy(alpha = 0.88f),
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                    }
+                                }
                             }
+                            Spacer(Modifier.height(4.dp))
+                            // Desktop Now Playing sidebar cards revealed when scrolling down.
+                            NocturneDesktopCardsStack(
+                                song = song,
+                                lyrics = lyrics,
+                                lyricsLoading = lyricsLoading,
+                                positionMs = positionMs,
+                                primaryArtist = credits.firstOrNull(),
+                                nextSong = queue.getOrNull(queueIndex + 1),
+                                onExpandLyrics = {
+                                    haptics.play(Haptic.Select)
+                                    onSelectTab(NocturnePlayerTab.LYRICS)
+                                },
+                                onViewArtist = {
+                                    val credit = credits.firstOrNull()
+                                    haptics.play(Haptic.Select)
+                                    onOpenArtist(credit?.browseId, credit?.name ?: song.artist)
+                                },
+                                onOpenQueue = {
+                                    haptics.play(Haptic.Select)
+                                    onSelectTab(NocturnePlayerTab.QUEUE)
+                                },
+                                onPlayNext = {
+                                    if (hasNext) {
+                                        haptics.play(Haptic.Select)
+                                        onQueueItemClick(queueIndex + 1)
+                                    }
+                                },
+                            )
                             Spacer(Modifier.height(14.dp))
                         }
                         NocturnePlayerTab.LYRICS -> if (lyrics.isNullOrEmpty() && !lyricsLoading) {
@@ -769,17 +899,57 @@ internal fun NocturnePlayerLayout(
                                 )
                             }
                         } else {
-                            // Full desktop/AM-style synced lyrics animations: word sweep, blur depth, smooth center focus.
-                            SyncedLyricsPanel(
-                                lines = lyrics.orEmpty(),
-                                trackKey = song.videoId,
-                                position = position,
-                                looking = lyricsLoading,
-                                isPlaying = isPlaying,
-                                onSeekToLine = onSeekTo,
-                                centerFocus = true,
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                            // Full desktop/AM-style synced lyrics animations with scroll-up to reveal controls.
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .nestedScroll(lyricsScrollConnection),
+                            ) {
+                                SyncedLyricsPanel(
+                                    lines = lyrics.orEmpty(),
+                                    trackKey = song.videoId,
+                                    position = position,
+                                    looking = lyricsLoading,
+                                    isPlaying = isPlaying,
+                                    onSeekToLine = onSeekTo,
+                                    centerFocus = true,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = !lyricsControlsVisible,
+                                    enter = androidx.compose.animation.fadeIn(tween(180)),
+                                    exit = androidx.compose.animation.fadeOut(tween(140)),
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .padding(bottom = 12.dp),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(Color(0xFF141020).copy(alpha = 0.76f))
+                                            .border(0.75.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                                            .clickable {
+                                                haptics.play(Haptic.Select)
+                                                lyricsControlsVisible = true
+                                            }
+                                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.KeyboardArrowUp,
+                                            contentDescription = null,
+                                            tint = Color.White.copy(alpha = 0.85f),
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Text(
+                                            text = "Scroll up for controls",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = Color.White.copy(alpha = 0.85f),
+                                        )
+                                    }
+                                }
+                            }
                         }
                         NocturnePlayerTab.QUEUE -> NocturneQueueBody(
                             queue = queue,
@@ -806,6 +976,11 @@ internal fun NocturnePlayerLayout(
             }
 
             // Keep all rows below the art moving together so gaps remain equal when expanded.
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !controlsHiddenForLyrics,
+                enter = androidx.compose.animation.expandVertically(tween(240)) + androidx.compose.animation.fadeIn(tween(200)),
+                exit = androidx.compose.animation.shrinkVertically(tween(220)) + androidx.compose.animation.fadeOut(tween(160)),
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -873,6 +1048,9 @@ internal fun NocturnePlayerLayout(
             }
 
             // 5. Larger transport controls lifted slightly up from the bottom bar
+            val transportScope = rememberCoroutineScope()
+            val prevAnim = remember { Animatable(0f) }
+            val nextAnim = remember { Animatable(0f) }
             Spacer(Modifier.height(2.dp))
             Row(
                 modifier = Modifier
@@ -895,7 +1073,7 @@ internal fun NocturnePlayerLayout(
                         },
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Shuffle,
+                        imageVector = NocturneIcons.Shuffle,
                         contentDescription = "Shuffle",
                         tint = if (shuffleEnabled) accentColor else Color.White.copy(alpha = 0.80f),
                         modifier = Modifier.size(27.dp),
@@ -909,15 +1087,21 @@ internal fun NocturnePlayerLayout(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) {
-                            haptics.play(Haptic.Select)
+                            haptics.play(Haptic.SkipPrevious)
+                            transportScope.launch {
+                                prevAnim.snapTo(0f)
+                                prevAnim.animateTo(1f, tween(320))
+                                prevAnim.snapTo(0f)
+                            }
                             onPrevious()
                         },
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipPrevious,
+                    NocturneSkipButtonIcon(
+                        icon = Icons.Rounded.SkipPrevious,
                         contentDescription = "Previous",
+                        progress = prevAnim.value,
+                        direction = -1f,
                         tint = Color.White.copy(alpha = if (hasPrev || positionMs > 3000L) 0.95f else 0.35f),
-                        modifier = Modifier.size(44.dp),
                     )
                 }
                 Box(
@@ -939,7 +1123,7 @@ internal fun NocturnePlayerLayout(
                         )
                     } else {
                         Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            imageVector = if (isPlaying) Icons.Rounded.Pause else NocturneIcons.Play,
                             contentDescription = if (isPlaying) "Pause" else "Play",
                             tint = Color(0xFF070707),
                             modifier = Modifier.size(40.dp),
@@ -954,15 +1138,21 @@ internal fun NocturnePlayerLayout(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) {
-                            haptics.play(Haptic.Select)
+                            haptics.play(Haptic.SkipNext)
+                            transportScope.launch {
+                                nextAnim.snapTo(0f)
+                                nextAnim.animateTo(1f, tween(320))
+                                nextAnim.snapTo(0f)
+                            }
                             onNext()
                         },
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipNext,
+                    NocturneSkipButtonIcon(
+                        icon = Icons.Rounded.SkipNext,
                         contentDescription = "Next",
+                        progress = nextAnim.value,
+                        direction = 1f,
                         tint = Color.White.copy(alpha = if (hasNext) 0.95f else 0.35f),
-                        modifier = Modifier.size(44.dp),
                     )
                 }
                 Box(
@@ -978,12 +1168,13 @@ internal fun NocturnePlayerLayout(
                         },
                 ) {
                     Icon(
-                        imageVector = if (repeatMode == 1) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                        imageVector = if (repeatMode == 1) Icons.Rounded.RepeatOne else NocturneIcons.Repeat,
                         contentDescription = "Repeat",
                         tint = if (repeatMode != 0) accentColor else Color.White.copy(alpha = 0.80f),
                         modifier = Modifier.size(27.dp),
                     )
                 }
+            }
             }
             }
 
@@ -1191,9 +1382,9 @@ internal fun NocturnePlayerBottomBar(
     val haptics = rememberHaptics()
     val items = listOf(
         Triple(NocturnePlayerTab.ART, Icons.Rounded.Album, "Art"),
-        Triple(NocturnePlayerTab.LYRICS, Icons.Rounded.Lyrics, "Lyrics"),
+        Triple(NocturnePlayerTab.LYRICS, NocturneIcons.LyricsQuote, "Lyrics"),
         Triple(NocturnePlayerTab.DEVICES, Icons.Rounded.Devices, "Devices"),
-        Triple(NocturnePlayerTab.QUEUE, Icons.AutoMirrored.Rounded.QueueMusic, "Queue"),
+        Triple(NocturnePlayerTab.QUEUE, NocturneIcons.Queue, "Queue"),
         Triple(NocturnePlayerTab.FX, Icons.Rounded.Tune, "FX"),
     )
     // M3E-style segmented icon bar: individual buttons separated by a hairline gap
@@ -1336,7 +1527,7 @@ private fun NocturneQueueBody(
     ) {
         item {
             Text(
-                text = "Up Next",
+                text = "Up Next · ${queue.size} tracks",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
@@ -1470,12 +1661,35 @@ private fun NocturneFxBody(
             .padding(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Text(
-            text = "Audio FX",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Audio FX",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+            )
+            val fxActive = speed != 1.0f || pitch != 1.0f || reverb > 0.005f || vocalReduction > 0.005f
+            if (fxActive) {
+                Text(
+                    text = "Reset",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = accentColor,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            onSpeedChange(1.0f)
+                            onPitchChange(1.0f)
+                            onReverbChange(0f)
+                            onVocalReductionChange(0f)
+                        }
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+        }
         NocturneFxSlider(
             label = "Speed",
             valueText = String.format(Locale.US, "%.2fx", speed),
@@ -1546,4 +1760,349 @@ private fun formatTimeMs(ms: Long): String {
     val min = totalSec / 60L
     val sec = totalSec % 60L
     return String.format(Locale.US, "%d:%02d", min, sec)
+}
+
+@Composable
+private fun NocturneSkipButtonIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    progress: Float,
+    direction: Float,
+    tint: Color,
+) {
+    if (progress <= 0.001f || progress >= 0.999f) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(44.dp),
+        )
+        return
+    }
+    val outShift = direction * 26f * progress
+    val outScale = 1f - 0.22f * progress
+    val outAlpha = (1f - progress * 1.15f).coerceIn(0f, 1f)
+    val inShift = direction * (-24f * (1f - progress))
+    val inScale = 0.78f + 0.22f * progress
+    val inAlpha = (progress * 1.25f).coerceIn(0f, 1f)
+    Box(contentAlignment = Alignment.Center) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint.copy(alpha = tint.alpha * outAlpha),
+            modifier = Modifier
+                .size(44.dp)
+                .graphicsLayer {
+                    translationX = outShift
+                    scaleX = outScale
+                    scaleY = outScale
+                },
+        )
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint.copy(alpha = tint.alpha * inAlpha),
+            modifier = Modifier
+                .size(44.dp)
+                .graphicsLayer {
+                    translationX = inShift
+                    scaleX = inScale
+                    scaleY = inScale
+                },
+        )
+    }
+}
+
+@Composable
+private fun NocturneDesktopCardsStack(
+    song: Song,
+    lyrics: List<LyricLine>?,
+    lyricsLoading: Boolean,
+    positionMs: Long,
+    primaryArtist: com.nocturne.music.data.model.ArtistCredit?,
+    nextSong: Song?,
+    onExpandLyrics: () -> Unit,
+    onViewArtist: () -> Unit,
+    onOpenQueue: () -> Unit,
+    onPlayNext: () -> Unit,
+) {
+    val cardShape = RoundedCornerShape(18.dp)
+    val cardBg = Color.White.copy(alpha = 0.065f)
+    val cardBorder = Color.White.copy(alpha = 0.12f)
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // 1. LYRICS preview card with Expand button
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(cardBg)
+                .border(0.75.dp, cardBorder, cardShape)
+                .clickable(onClick = onExpandLyrics)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = NocturneIcons.LyricsQuote,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.72f),
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = "LYRICS",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.9.sp,
+                        ),
+                        color = Color.White.copy(alpha = 0.72f),
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.14f))
+                        .clickable(onClick = onExpandLyrics)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = "Expand",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White,
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.OpenInFull,
+                        contentDescription = "Expand lyrics",
+                        tint = Color.White,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
+            }
+
+            if (lyricsLoading && lyrics.isNullOrEmpty()) {
+                Text(
+                    text = "Loading lyrics...",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.56f),
+                )
+            } else if (lyrics.isNullOrEmpty()) {
+                Text(
+                    text = "No lyrics available yet. Tap Expand to pick a source.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.56f),
+                )
+            } else {
+                val activeIdx = remember(lyrics, positionMs) {
+                    var idx = 0
+                    for (i in lyrics.indices) {
+                        if (lyrics[i].timeMs <= positionMs) idx = i else break
+                    }
+                    idx
+                }
+                val prevLine = lyrics.getOrNull(activeIdx - 1)?.text
+                val curLine = lyrics.getOrNull(activeIdx)?.text.orEmpty()
+                val nextLine = lyrics.getOrNull(activeIdx + 1)?.text
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (!prevLine.isNullOrBlank()) {
+                        Text(
+                            text = prevLine,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = Color.White.copy(alpha = 0.42f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(
+                        text = curLine,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 22.sp,
+                        ),
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!nextLine.isNullOrBlank()) {
+                        Text(
+                            text = nextLine,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = Color.White.copy(alpha = 0.62f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2. ABOUT THE ARTIST card
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(cardBg)
+                .border(0.75.dp, cardBorder, cardShape)
+                .clickable(onClick = onViewArtist)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "ABOUT THE ARTIST",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.9.sp,
+                    ),
+                    color = Color.White.copy(alpha = 0.72f),
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "View profile",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White,
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val artistLabel = primaryArtist?.name ?: song.artist
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.12f))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.18f), CircleShape),
+                ) {
+                    Text(
+                        text = artistLabel.take(1).uppercase(Locale.getDefault()),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = Color.White,
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = artistLabel,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = song.albumName?.takeIf { it.isNotBlank() } ?: "Tap to view artist profile",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.65f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+
+        // 3. NEXT IN QUEUE card
+        if (nextSong != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(cardBg)
+                    .border(0.75.dp, cardBorder, cardShape)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "NEXT IN QUEUE",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.9.sp,
+                        ),
+                        color = Color.White.copy(alpha = 0.72f),
+                    )
+                    Text(
+                        text = "Open queue",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable(onClick = onOpenQueue)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onPlayNext)
+                        .padding(vertical = 2.dp),
+                ) {
+                    AsyncImage(
+                        model = nextSong.thumbnailUrl,
+                        contentDescription = nextSong.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(0.75.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(10.dp)),
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = nextSong.title,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = nextSong.artist,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.65f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.55f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+    }
 }

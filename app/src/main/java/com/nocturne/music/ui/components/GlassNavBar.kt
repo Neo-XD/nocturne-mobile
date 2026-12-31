@@ -1170,7 +1170,7 @@ private fun M3EExpandingNavBar(
     LaunchedEffect(scrollConnection.isInline) {
         if (!scrollConnection.isInline) manualWake = false
     }
-    val minimized = scrollConnection.isInline && !manualWake
+    val minimized = song != null && scrollConnection.isInline && !manualWake
     val collapse by animateFloatAsState(
         targetValue = if (minimized) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.88f, stiffness = 380f),
@@ -1502,7 +1502,7 @@ private fun NocturneUiNavBar(
     LaunchedEffect(scrollConnection.isInline) {
         if (!scrollConnection.isInline) manualWake = false
     }
-    val minimized = !nocturneArcUi && scrollConnection.isInline && !manualWake
+    val minimized = !nocturneArcUi && song != null && scrollConnection.isInline && !manualWake
     // Continuous 0f (expanded) -> 1f (minimized) progress drives both the player flow-in and side shrink simultaneously.
     val collapse by animateFloatAsState(
         targetValue = if (minimized) 1f else 0f,
