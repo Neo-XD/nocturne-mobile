@@ -203,7 +203,7 @@ data class LyricLine(
         // A word animated letter by letter runs on past the ordinary fall — its
         // last letter only starts moving as the word ends. Stopping at the fall
         // would drop that letter back to the line mid-swell.
-        return positionMs < words.last().endMs + RISE_MS || isGrowing(positionMs)
+        return positionMs < words.last().endMs + FALL_MS || isGrowing(positionMs)
     }
 
     /**
@@ -224,7 +224,7 @@ data class LyricLine(
 
     /** See [animatesFromMs]. */
     val animatesUntilMs: Long by lazy(LazyThreadSafetyMode.NONE) {
-        val settled = words.lastOrNull()?.let { it.endMs + RISE_MS.toLong() } ?: endMs
+        val settled = words.lastOrNull()?.let { it.endMs + FALL_MS.toLong() } ?: endMs
         val grown = growingWords.maxOfOrNull { it.restsAtMs } ?: Long.MIN_VALUE
         maxOf(endMs, settled, grown)
     }
@@ -246,7 +246,7 @@ data class LyricLine(
         val word = words.getOrNull(index) ?: return 0f
         val riseMs = (word.endMs - word.startMs).toFloat().coerceIn(RISE_MIN_MS, RISE_MS)
         val rising = ((positionMs - word.startMs) / riseMs).coerceIn(0f, 1f)
-        val falling = (1f - (positionMs - word.endMs) / RISE_MS).coerceIn(0f, 1f)
+        val falling = (1f - (positionMs - word.endMs) / FALL_MS).coerceIn(0f, 1f)
         return liftHeight(word) * smooth(minOf(rising, falling))
     }
 
@@ -327,7 +327,7 @@ data class LyricLine(
      */
     fun wordFall(index: Int, positionMs: Long): Float {
         val word = words.getOrNull(index) ?: return 0f
-        val falling = (1f - (positionMs - word.endMs) / RISE_MS).coerceIn(0f, 1f)
+        val falling = (1f - (positionMs - word.endMs) / FALL_MS).coerceIn(0f, 1f)
         return liftHeight(word) * smooth(falling)
     }
 
@@ -504,6 +504,8 @@ class CharGrowth {
 
 /** How long a word takes to rise, and to settle back down once it is past. */
 private const val RISE_MS = 700f
+// Faster settle so already-sung words drop back to the baseline briskly.
+private const val FALL_MS = 380f
 
 /** The quickest a word ever rises: a 90 ms syllable snapping up reads as a twitch. */
 private const val RISE_MIN_MS = 250f

@@ -402,7 +402,7 @@ class DeviceLinkSession(
                 val p = payload as? RemotePayload ?: return
                 val action = p.action
                 when (action) {
-                    is RemoteAction.SyncHello, is RemoteAction.SyncTheme ->
+                    is RemoteAction.SyncHello, is RemoteAction.SyncTheme, is RemoteAction.SyncFolders ->
                         _events.emit(LinkEvent.Sync(p.from, action))
                     else ->
                         // TakeOver is only for non-players; all other controls are only for the active player.

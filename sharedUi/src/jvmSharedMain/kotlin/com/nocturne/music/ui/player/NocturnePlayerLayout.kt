@@ -102,6 +102,9 @@ import com.nocturne.music.data.lyrics.LyricsSource
 import com.nocturne.music.data.model.LikeStatus
 import com.nocturne.music.data.model.Song
 import com.nocturne.music.playback.PlaybackPosition
+import com.nocturne.music.ui.components.liveMenuFrost
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import com.nocturne.music.ui.haptics.Haptic
 import com.nocturne.music.ui.haptics.rememberHaptics
 import com.nocturne.music.ui.icons.NocturneIcons
@@ -171,6 +174,7 @@ internal fun NocturnePlayerLayout(
     onPlaybackPitchChange: (Float) -> Unit,
     onPlaybackReverbChange: (Float) -> Unit,
     onVocalReductionChange: (Float) -> Unit,
+    hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberHaptics()
@@ -230,6 +234,7 @@ internal fun NocturnePlayerLayout(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier)
                 .background(
                     Brush.verticalGradient(
                         0f to lerp(Color(0xFF141414), backdropColor, 0.42f),
@@ -687,9 +692,7 @@ internal fun NocturnePlayerLayout(
     }
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .navigationBarsPadding(),
+        modifier = Modifier.fillMaxSize(),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Compact song header shown only when viewing non-ART tabs (Lyrics / Queue / Devices / FX)
@@ -758,7 +761,8 @@ internal fun NocturnePlayerLayout(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier),
             ) {
                 Crossfade(
                     targetState = activeTab,
@@ -770,11 +774,14 @@ internal fun NocturnePlayerLayout(
                                 .fillMaxSize()
                                 .verticalScroll(mainScrollState),
                         ) {
-                            // Hero area holds BOTH compact square art and edge-to-edge expanded art so BOTH scroll away cleanly.
+                            // Hero area sizes naturally for compact square art so it never clips header or title.
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(if (artExpandProgress > 0.01f) (432.dp) else 410.dp),
+                                    .then(
+                                        if (artExpandProgress > 0.01f) Modifier.height(452.dp)
+                                        else Modifier,
+                                    ),
                             ) {
                                 if (artExpandProgress > 0.01f) {
                                     Box(
@@ -841,7 +848,7 @@ internal fun NocturnePlayerLayout(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .statusBarsPadding()
-                                            .padding(top = 64.dp, start = 22.dp, end = 22.dp, bottom = 10.dp)
+                                            .padding(top = 68.dp, start = 22.dp, end = 22.dp, bottom = 14.dp)
                                             .graphicsLayer {
                                                 val inv = 1f - artExpandProgress
                                                 alpha = inv
@@ -892,6 +899,7 @@ internal fun NocturnePlayerLayout(
                                 }
                             }
 
+                            Spacer(Modifier.height(6.dp))
                             // Metadata row (Heart + Add to playlist)
                             Row(
                                 modifier = Modifier
@@ -985,7 +993,7 @@ internal fun NocturnePlayerLayout(
                             // Scrollable Seekbar & Transport Controls
                             transportBlock()
 
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(18.dp))
                             // Desktop Now Playing sidebar cards revealed when scrolling down.
                             Box(Modifier.padding(horizontal = 16.dp)) {
                                 NocturneDesktopCardsStack(
@@ -1017,7 +1025,7 @@ internal fun NocturnePlayerLayout(
                                     },
                                 )
                             }
-                            Spacer(Modifier.height(18.dp))
+                            Spacer(Modifier.height(84.dp))
                         }
                         NocturnePlayerTab.LYRICS -> if (lyrics.isNullOrEmpty() && !lyricsLoading) {
                             Box(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
@@ -1117,17 +1125,24 @@ internal fun NocturnePlayerLayout(
                 enter = androidx.compose.animation.expandVertically(tween(240)) + androidx.compose.animation.fadeIn(tween(200)),
                 exit = androidx.compose.animation.shrinkVertically(tween(220)) + androidx.compose.animation.fadeOut(tween(160)),
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 56.dp)) {
                     transportBlock()
                 }
             }
-
-            // Pinned thinner bottom tab bar
-            NocturnePlayerBottomBar(
-                activeTab = activeTab,
-                onSelectTab = onSelectTab,
-            )
+            if (activeTab != NocturnePlayerTab.ART && controlsHiddenForLyrics) {
+                Spacer(Modifier.height(56.dp))
+            }
         }
+
+        // Floating transparent bottom tab bar overlapping content so cards/lyrics scroll visibly behind it.
+        NocturnePlayerBottomBar(
+            activeTab = activeTab,
+            onSelectTab = onSelectTab,
+            hazeState = hazeState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding(),
+        )
 
         // Full-bleed top header extending all the way to the top edge of the screen (including behind status bar)
         Box(
@@ -1424,24 +1439,24 @@ private fun ThinNocturneSeekbar(
 internal fun NocturnePlayerBottomBar(
     activeTab: NocturnePlayerTab,
     onSelectTab: (NocturnePlayerTab) -> Unit,
+    hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberHaptics()
+    val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val items = listOf(
         Triple(NocturnePlayerTab.ART, Icons.Rounded.Album, "Art"),
-        Triple(NocturnePlayerTab.LYRICS, NocturneIcons.LyricsQuote, "Lyrics"),
         Triple(NocturnePlayerTab.DEVICES, Icons.Rounded.Devices, "Devices"),
-        Triple(NocturnePlayerTab.QUEUE, NocturneIcons.Queue, "Queue"),
         Triple(NocturnePlayerTab.FX, Icons.Rounded.Tune, "FX"),
     )
-    // M3E-style segmented icon bar: individual buttons separated by a hairline gap
-    // with outer pill corners so the whole group reads as one cohesive bar.
+    // Transparent outer bar with per-tab blurred pills that follow the app's blur settings.
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .background(Color.Transparent)
             .padding(horizontal = 20.dp)
             .padding(top = 4.dp, bottom = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEachIndexed { index, (tab, icon, cd) ->
@@ -1449,24 +1464,32 @@ internal fun NocturnePlayerBottomBar(
             val isFirst = index == 0
             val isLast = index == items.lastIndex
             val segShape = RoundedCornerShape(
-                topStart = if (isFirst) 18.dp else 5.dp,
-                bottomStart = if (isFirst) 18.dp else 5.dp,
-                topEnd = if (isLast) 18.dp else 5.dp,
-                bottomEnd = if (isLast) 18.dp else 5.dp,
+                topStart = if (isFirst) 18.dp else 8.dp,
+                bottomStart = if (isFirst) 18.dp else 8.dp,
+                topEnd = if (isLast) 18.dp else 8.dp,
+                bottomEnd = if (isLast) 18.dp else 8.dp,
             )
+            val tint = if (selected) {
+                Color.White.copy(alpha = if (reduceDynamicBlur) 0.90f else 0.72f)
+            } else {
+                Color(0xFF12101A).copy(alpha = if (reduceDynamicBlur) 0.62f else 0.22f)
+            }
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .height(36.dp)
+                    .height(38.dp)
                     .clip(segShape)
-                    .background(
-                        if (selected) Color.White.copy(alpha = 0.92f)
-                        else Color.White.copy(alpha = 0.09f),
+                    .then(
+                        if (hazeState != null && !reduceDynamicBlur) {
+                            Modifier.liveMenuFrost(hazeState, tint)
+                        } else {
+                            Modifier.background(tint)
+                        },
                     )
                     .border(
                         width = 0.75.dp,
-                        color = if (selected) Color.White else Color.White.copy(alpha = 0.14f),
+                        color = if (selected) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.20f),
                         shape = segShape,
                     )
                     .clickable(
@@ -1481,7 +1504,7 @@ internal fun NocturnePlayerBottomBar(
                 Icon(
                     imageVector = icon,
                     contentDescription = cd,
-                    tint = if (selected) Color(0xFF070707) else Color.White.copy(alpha = 0.84f),
+                    tint = if (selected) Color(0xFF070707) else Color.White.copy(alpha = 0.88f),
                     modifier = Modifier.size(21.dp),
                 )
             }

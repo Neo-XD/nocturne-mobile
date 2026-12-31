@@ -664,6 +664,8 @@ object AppSettings {
 
     /** Experimental docked curved arc-design top/bottom bars for Nocturne UI. */
     val nocturneArcUi = MutableStateFlow(false)
+    val lyricsGlowScale = MutableStateFlow(1f)
+    val lyricsBounceScale = MutableStateFlow(1f)
 
     /** Home screen layout style: Nocturne Music by default. */
     val homeStyle = MutableStateFlow(HomeStyle.NOCTURNE_MUSIC)
@@ -1176,6 +1178,8 @@ object AppSettings {
         cornerRadiusDp.value = prefs.getFloat(KEY_CORNER_RADIUS_DP, DEFAULT_CORNER_RADIUS_DP)
             .coerceIn(0f, 28f)
         nocturneArcUi.value = prefs.getBoolean(KEY_NOCTURNE_ARC_UI, false)
+        lyricsGlowScale.value = prefs.getFloat(KEY_LYRICS_GLOW_SCALE, 1f).coerceIn(0f, 2f)
+        lyricsBounceScale.value = prefs.getFloat(KEY_LYRICS_BOUNCE_SCALE, 1f).coerceIn(0f, 2.5f)
         colorScheme.value = AppColorScheme.fromId(prefs.getString(KEY_COLOR_SCHEME, null))
             ?: AppColorScheme.MONOCHROME
         accentColorHex.value = if (prefs.contains(KEY_ACCENT_COLOR_HEX)) {
@@ -1978,6 +1982,18 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_NOCTURNE_ARC_UI, value).apply()
     }
 
+    fun setLyricsGlowScale(value: Float) {
+        val clamped = value.coerceIn(0f, 2f)
+        lyricsGlowScale.value = clamped
+        prefs.edit().putFloat(KEY_LYRICS_GLOW_SCALE, clamped).apply()
+    }
+
+    fun setLyricsBounceScale(value: Float) {
+        val clamped = value.coerceIn(0f, 2.5f)
+        lyricsBounceScale.value = clamped
+        prefs.edit().putFloat(KEY_LYRICS_BOUNCE_SCALE, clamped).apply()
+    }
+
     fun setHomeStyle(value: HomeStyle) {
         homeStyle.value = value
         prefs.edit().putString(KEY_HOME_STYLE, value.name).apply()
@@ -2678,6 +2694,8 @@ object AppSettings {
     private const val KEY_UI_STYLE = "ui_style"
     private const val KEY_CORNER_RADIUS_DP = "corner_radius_dp"
     private const val KEY_NOCTURNE_ARC_UI = "nocturne_arc_ui"
+    private const val KEY_LYRICS_GLOW_SCALE = "lyrics_glow_scale"
+    private const val KEY_LYRICS_BOUNCE_SCALE = "lyrics_bounce_scale"
     const val DEFAULT_CORNER_RADIUS_DP = 20f
     private const val KEY_HOME_STYLE = "home_style"
     private const val KEY_LEGACY_MESH_GRADIENT = "legacy_mesh_gradient"

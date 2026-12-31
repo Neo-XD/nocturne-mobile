@@ -179,6 +179,31 @@ object DeviceLink {
                 themePeers[from] = action.theme
                 if (action.reply) sendHello(from, reply = false)
                 if (action.theme) sendTheme(from)
+                if (action.folders) sendFolders(from)
+            }
+            is RemoteAction.SyncFolders -> {
+                com.nocturne.music.data.folders.PlaylistFolderStore.mergeSyncPayload(
+                    com.nocturne.music.data.folders.SyncFoldersPayload(
+                        v = action.v,
+                        atMs = action.atMs,
+                        folders = action.folders.map { f ->
+                            com.nocturne.music.data.folders.PlaylistFolder(
+                                id = f.id,
+                                name = f.name,
+                                parentId = f.parentId,
+                                playlistIds = f.playlistIds,
+                                createdAtMs = f.createdAtMs,
+                                updatedAtMs = f.updatedAtMs,
+                            )
+                        },
+                        deleted = action.deleted.map { d ->
+                            com.nocturne.music.data.folders.PlaylistFolderTombstone(
+                                id = d.id,
+                                atMs = d.atMs,
+                            )
+                        },
+                    ),
+                )
             }
             is RemoteAction.SyncTheme -> {
                 if (!AppSettings.matchLinkedTheme.value) return
@@ -215,6 +240,7 @@ object DeviceLink {
                 history = false,
                 searches = false,
                 theme = AppSettings.matchLinkedTheme.value,
+                folders = true,
                 playsSince = 0L,
             ),
             to = to,
@@ -252,6 +278,44 @@ object DeviceLink {
             return 0xFF000000L or rgb
         }
         return null
+    }
+
+    /** Pushes the local playlist folders snapshot to all connected linked peers. */
+    fun pushFolders() {
+        if (session.state.value.connection != LinkConnection.CONNECTED) return
+        val self = deviceId
+        for (peer in session.state.value.users) {
+            if (peer.userId != self && peer.isConnected) {
+                sendFolders(peer.userId)
+            }
+        }
+    }
+
+    private fun sendFolders(to: String) {
+        val snap = com.nocturne.music.data.folders.PlaylistFolderStore.exportSyncPayload()
+        session.remote(
+            RemoteAction.SyncFolders(
+                v = snap.v,
+                atMs = snap.atMs,
+                folders = snap.folders.map { f ->
+                    com.nocturne.music.data.listentogether.limusic.SyncedFolder(
+                        id = f.id,
+                        name = f.name,
+                        parentId = f.parentId,
+                        playlistIds = f.playlistIds,
+                        createdAtMs = f.createdAtMs,
+                        updatedAtMs = f.updatedAtMs,
+                    )
+                },
+                deleted = snap.deleted.map { d ->
+                    com.nocturne.music.data.listentogether.limusic.SyncedFolderTombstone(
+                        id = d.id,
+                        atMs = d.atMs,
+                    )
+                },
+            ),
+            to = to,
+        )
     }
 
     /** Pushes the local colour scheme and light/dark mode to linked peers that opted into theme sync. */

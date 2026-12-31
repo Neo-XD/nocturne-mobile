@@ -285,6 +285,7 @@ class MessageCodec {
                     put("history", a.history)
                     put("searches", a.searches)
                     put("theme", a.theme)
+                    put("folders", a.folders)
                     put("plays_since", a.playsSince)
                 }
                 is RemoteAction.SyncTheme -> {
@@ -293,6 +294,41 @@ class MessageCodec {
                     a.mode?.let { put("mode", it) }
                     a.accent?.let { put("accent", it) }
                     put("at_ms", a.atMs)
+                }
+                is RemoteAction.SyncFolders -> {
+                    put("kind", "sync_folders")
+                    put("v", a.v)
+                    put("at_ms", a.atMs)
+                    put(
+                        "folders",
+                        buildJsonArray {
+                            a.folders.forEach { f ->
+                                add(
+                                    buildJsonObject {
+                                        put("id", f.id)
+                                        put("name", f.name)
+                                        f.parentId?.let { put("parent_id", it) }
+                                        put("playlist_ids", buildJsonArray { f.playlistIds.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+                                        put("created_at_ms", f.createdAtMs)
+                                        put("updated_at_ms", f.updatedAtMs)
+                                    },
+                                )
+                            }
+                        },
+                    )
+                    put(
+                        "deleted",
+                        buildJsonArray {
+                            a.deleted.forEach { d ->
+                                add(
+                                    buildJsonObject {
+                                        put("id", d.id)
+                                        put("at_ms", d.atMs)
+                                    },
+                                )
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -395,6 +431,7 @@ class MessageCodec {
                     history = bool("history"),
                     searches = bool("searches"),
                     theme = bool("theme"),
+                    folders = bool("folders"),
                     playsSince = long("plays_since"),
                 )
             "sync_theme" ->
@@ -403,6 +440,31 @@ class MessageCodec {
                     mode = optStr("mode"),
                     accent = optStr("accent"),
                     atMs = long("at_ms"),
+                )
+            "sync_folders" ->
+                RemoteAction.SyncFolders(
+                    v = long("v").toInt().takeIf { it > 0 } ?: 1,
+                    atMs = long("at_ms"),
+                    folders = (this["folders"] as? JsonArray)?.mapNotNull { el ->
+                        val o = el as? JsonObject ?: return@mapNotNull null
+                        val id = o.optStr("id") ?: return@mapNotNull null
+                        SyncedFolder(
+                            id = id,
+                            name = o.optStr("name").orEmpty(),
+                            parentId = o.optStr("parent_id"),
+                            playlistIds = (o["playlist_ids"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty(),
+                            createdAtMs = o.long("created_at_ms"),
+                            updatedAtMs = o.long("updated_at_ms"),
+                        )
+                    }.orEmpty(),
+                    deleted = (this["deleted"] as? JsonArray)?.mapNotNull { el ->
+                        val o = el as? JsonObject ?: return@mapNotNull null
+                        val id = o.optStr("id") ?: return@mapNotNull null
+                        SyncedFolderTombstone(
+                            id = id,
+                            atMs = o.long("at_ms"),
+                        )
+                    }.orEmpty(),
                 )
             else -> null
         }

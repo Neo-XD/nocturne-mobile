@@ -146,8 +146,11 @@ object Downloads {
      * Guarded by [lock].
      */
     private val running = LinkedHashMap<String, Job?>()
+    @Volatile
+    private var appContext: Context? = null
 
     fun init(context: Context) {
+        appContext = context.applicationContext
         prefs = context.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
         _saved.value = runCatching {
             json.decodeFromString(serializer, prefs.getString(KEY_SAVED, null) ?: "{}")
@@ -161,9 +164,12 @@ object Downloads {
         reconcileWithPublicFolder(context)
     }
 
-    /** Re-adopts audio files already in Music/Nocturne so downloads survive reinstalls or cleared prefs. */
-    private fun reconcileWithPublicFolder(context: Context) {
+    /** Re-adopts completed audio files already in Music/BitChord or Music/Nocturne so downloads survive updates/reinstalls. */
+    fun reconcileWithPublicFolder(context: Context) {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return
+        if (!::prefs.isInitialized) {
+            prefs = context.applicationContext.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
+        }
         runCatching {
             val existingUris = _saved.value.values.toHashSet()
             val addedSaved = LinkedHashMap<String, String>()
@@ -175,9 +181,14 @@ object Downloads {
                 android.provider.MediaStore.Audio.Media.ALBUM,
                 android.provider.MediaStore.Audio.Media.DURATION,
                 android.provider.MediaStore.Audio.Media.DISPLAY_NAME,
+                android.provider.MediaStore.MediaColumns.IS_PENDING,
             )
-            val selection = "${android.provider.MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
-            val args = arrayOf("%${android.os.Environment.DIRECTORY_MUSIC}/${DownloadStore.FOLDER}%")
+            val musicDir = android.os.Environment.DIRECTORY_MUSIC
+            val selection =
+                "(${android.provider.MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? OR " +
+                    "${android.provider.MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?) AND " +
+                    "${android.provider.MediaStore.MediaColumns.IS_PENDING} = 0"
+            val args = arrayOf("%$musicDir/${DownloadStore.FOLDER}%", "%$musicDir/Nocturne%")
             context.contentResolver.query(
                 android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                 projection,
@@ -233,7 +244,10 @@ object Downloads {
                     .putString(KEY_SAVED, json.encodeToString(serializer, mergedSaved))
                     .putString(KEY_SAVED_METADATA, json.encodeToString(metadataSerializer, mergedMeta))
                     .apply()
+                Log.i(TAG, "reconcileWithPublicFolder re-adopted ${addedSaved.size} download(s)")
             }
+        }.onFailure { err ->
+            Log.w(TAG, "reconcileWithPublicFolder failed: ${err.message}")
         }
     }
 
@@ -510,7 +524,32 @@ object Downloads {
      * *not* established the file is missing has no business calling it.
      */
     fun forgetMissing(videoId: String) {
-        if (videoId !in _saved.value) return
+        val recorded = _saved.value[videoId] ?: return
+        val ctx = appContext
+        if (recorded.startsWith("content://") && ctx != null) {
+            // Keep content:// records if permission isn't granted or MediaStore cannot confirm removal.
+            val hasReadPermission =
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    androidx.core.content.ContextCompat.checkSelfPermission(
+                        ctx,
+                        android.Manifest.permission.READ_MEDIA_AUDIO,
+                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                } else {
+                    androidx.core.content.ContextCompat.checkSelfPermission(
+                        ctx,
+                        android.Manifest.permission.READ_EXTERNAL_STORAGE,
+                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                }
+            if (!hasReadPermission) {
+                Log.w(TAG, "$videoId could not be opened without audio permission; keeping record")
+                return
+            }
+            val stillExists = runCatching { DownloadStore.exists(ctx, recorded.toUri()) }.getOrDefault(true)
+            if (stillExists) {
+                Log.w(TAG, "$videoId failed to open but MediaStore entry still exists; keeping record")
+                return
+            }
+        }
         Log.d(TAG, "$videoId could not be opened; forgetting the download")
         forget(videoId)
     }

@@ -221,6 +221,7 @@ class DeviceLinkSync(
             RemoteAction.TakeOver,
             is RemoteAction.SyncHello,
             is RemoteAction.SyncTheme,
+            is RemoteAction.SyncFolders,
             -> Unit
         }
     }

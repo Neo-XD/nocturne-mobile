@@ -163,6 +163,7 @@ class NocturneApplication : Application(), SingletonImageLoader.Factory, Configu
             Downloads.init(appCtx)
             kotlinx.coroutines.withContext(Dispatchers.Main) {
                 PlaylistSync.init(appCtx)
+                com.nocturne.music.data.folders.PlaylistFolderStore.init(appCtx)
                 SmartDownloads.init(appCtx)
             }
         }

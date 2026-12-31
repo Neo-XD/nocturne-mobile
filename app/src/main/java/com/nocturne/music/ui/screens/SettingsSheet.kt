@@ -283,6 +283,8 @@ fun SettingsScreen(
     val uiStyle by AppSettings.uiStyle.collectAsStateWithLifecycle()
     val cornerRadiusDp by AppSettings.cornerRadiusDp.collectAsStateWithLifecycle()
     val nocturneArcUi by AppSettings.nocturneArcUi.collectAsStateWithLifecycle()
+    val lyricsGlowScale by AppSettings.lyricsGlowScale.collectAsStateWithLifecycle()
+    val lyricsBounceScale by AppSettings.lyricsBounceScale.collectAsStateWithLifecycle()
     val homeStyle by AppSettings.homeStyle.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
@@ -2116,6 +2118,56 @@ fun SettingsScreen(
                     },
                     onClick = { AppSettings.setNocturneArcUi(!nocturneArcUi) },
                 )
+            }
+            row("Lyrics glow", "glow", "bloom", "lyrics", "animation") {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Lyrics Glow",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "${(lyricsGlowScale * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Slider(
+                        value = lyricsGlowScale,
+                        onValueChange = AppSettings::setLyricsGlowScale,
+                        valueRange = 0f..2f,
+                    )
+                }
+            }
+            row("Lyrics bounce", "bounce", "lift", "lyrics", "animation") {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Lyrics Bounce",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "${(lyricsBounceScale * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Slider(
+                        value = lyricsBounceScale,
+                        onValueChange = AppSettings::setLyricsBounceScale,
+                        valueRange = 0f..2.5f,
+                    )
+                }
             }
             val playNextOnSwipeTitle = stringResource(R.string.play_next_on_swipe)
             row(playNextOnSwipeTitle, "swipe", "queue") {

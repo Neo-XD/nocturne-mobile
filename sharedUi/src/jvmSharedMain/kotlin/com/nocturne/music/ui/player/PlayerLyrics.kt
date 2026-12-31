@@ -227,6 +227,9 @@ private const val UNSUNG_ALPHA_STRIP = 0.55f
  * — so a line of quick syllables has no glow at all and a carried note lights
  * up letter by letter, which is where the light was always meant to come from.
  */
+val LocalLyricsGlowScale = androidx.compose.runtime.compositionLocalOf { 1f }
+val LocalLyricsBounceScale = androidx.compose.runtime.compositionLocalOf { 1f }
+
 private const val GLOW_ALPHA = 0.62f
 
 /**
@@ -306,7 +309,7 @@ private const val SUB_LYRIC_CLOSE_MS = 260
  * sung. Feathering it over roughly a character and a half is what turns the
  * cut back into a wavefront.
  */
-private val WIPE_FEATHER = 30.dp
+private val WIPE_FEATHER = 18.dp
 
 /**
  * How far the word being sung lifts off the line.
@@ -802,6 +805,9 @@ private fun SweptLyricLine(
     /** What the words are set in — see [PanelVoice] for which lines differ. */
     color: Color = Color.White,
 ) {
+    val bounceScale = LocalLyricsBounceScale.current
+    val glowScale = LocalLyricsGlowScale.current
+    val effectiveGlowRadius = glowRadius * glowScale.coerceIn(0.25f, 2.2f)
     var layout by remember(line) { mutableStateOf<TextLayoutResult?>(null) }
 
     // Filled in and read back a letter at a time inside the draw lambdas, and
@@ -877,7 +883,7 @@ private fun SweptLyricLine(
                             line = line,
                             positionMs = drawnAt(),
                             inset = glowRoom.toPx(),
-                            peak = WORD_RISE.toPx(),
+                            peak = WORD_RISE.toPx() * bounceScale,
                             growth = growth,
                         )
                     }
@@ -925,7 +931,7 @@ private fun SweptLyricLine(
                 overflow = overflow,
                 modifier = Modifier
                     .graphicsLayer { alpha = glowAlpha }
-                    .blur(glowRadius, BlurredEdgeTreatment.Unbounded)
+                    .blur(effectiveGlowRadius, BlurredEdgeTreatment.Unbounded)
                     .then(room)
                     // Each letter is masked to its own brightness with DstIn,
                     // which needs a layer of its own to erase into — against the
@@ -943,7 +949,7 @@ private fun SweptLyricLine(
                             line = line,
                             positionMs = drawnAt(),
                             inset = glowRoom.toPx(),
-                            peak = WORD_RISE.toPx(),
+                            peak = WORD_RISE.toPx() * bounceScale,
                             growth = growth,
                         )
                     },
@@ -2274,8 +2280,9 @@ internal fun LyricsPanel(
                 // Apple's bloom on the line being sung. Fades in and out with
                 // the line rather than switching, so a handover is one line's
                 // light going down as the next one's comes up.
+                val glowScale = LocalLyricsGlowScale.current
                 val glow by animateFloatAsState(
-                    targetValue = if (isActive && glowing) GLOW_ALPHA else 0f,
+                    targetValue = if (isActive && glowing) (GLOW_ALPHA * glowScale).coerceIn(0f, 1f) else 0f,
                     animationSpec = tween(durationMillis = 420),
                     label = "lyricGlow",
                 )

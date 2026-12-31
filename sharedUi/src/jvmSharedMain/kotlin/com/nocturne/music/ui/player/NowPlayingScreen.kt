@@ -2169,6 +2169,7 @@ fun NowPlayingScreen(
                     onPlaybackPitchChange = PlayerSettings::setPlaybackPitch,
                     onPlaybackReverbChange = PlayerSettings::setPlaybackReverb,
                     onVocalReductionChange = PlayerSettings::setVocalReduction,
+                    hazeState = playerHaze,
                 )
             }
         } else if (landscape) {

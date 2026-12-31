@@ -475,6 +475,7 @@ sealed interface RemoteAction {
         val history: Boolean = false,
         val searches: Boolean = false,
         val theme: Boolean = false,
+        val folders: Boolean = false,
         val playsSince: Long = 0L,
     ) : RemoteAction
 
@@ -485,4 +486,26 @@ sealed interface RemoteAction {
         val accent: String? = null,
         val atMs: Long = 0L,
     ) : RemoteAction
+
+    /** Playlist folder snapshot synced between linked devices (LWW by `updatedAtMs`). */
+    data class SyncFolders(
+        val v: Int = 1,
+        val atMs: Long = 0L,
+        val folders: List<SyncedFolder> = emptyList(),
+        val deleted: List<SyncedFolderTombstone> = emptyList(),
+    ) : RemoteAction
 }
+
+data class SyncedFolder(
+    val id: String,
+    val name: String,
+    val parentId: String? = null,
+    val playlistIds: List<String> = emptyList(),
+    val createdAtMs: Long = 0L,
+    val updatedAtMs: Long = 0L,
+)
+
+data class SyncedFolderTombstone(
+    val id: String,
+    val atMs: Long = 0L,
+)

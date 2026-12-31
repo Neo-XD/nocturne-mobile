@@ -430,6 +430,8 @@ class MainActivity : AppCompatActivity() {
             val cornerRadiusDp by AppSettings.cornerRadiusDp.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
+            val lyricsGlowScale by AppSettings.lyricsGlowScale.collectAsStateWithLifecycle()
+            val lyricsBounceScale by AppSettings.lyricsBounceScale.collectAsStateWithLifecycle()
             val iosOverscrollFactory = rememberIosOverscrollFactory()
             val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
             val composeView = LocalView.current
@@ -472,6 +474,8 @@ class MainActivity : AppCompatActivity() {
                     CompositionLocalProvider(
                         LocalOverscrollFactory provides null,
                         LocalLiquidGlassEnabled provides liquidGlassEnabled,
+                        com.nocturne.music.ui.player.LocalLyricsGlowScale provides lyricsGlowScale,
+                        com.nocturne.music.ui.player.LocalLyricsBounceScale provides lyricsBounceScale,
                         LocalAppBackdrop provides appBackdrop,
                         com.nocturne.music.ui.squareglass.LocalAppBackdrop provides squareBackdrop,
                         com.nocturne.music.ui.squareglass.LocalLightTheme provides !darkTheme,
@@ -2289,6 +2293,7 @@ private fun BitChordApp(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) {
+            com.nocturne.music.download.Downloads.reconcileWithPublicFolder(context)
             viewModel.reloadLocalDetail("local:all")
             viewModel.reloadLocalDetail("local:downloads")
             viewModel.loadLibrarySongs()
