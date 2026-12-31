@@ -1123,9 +1123,9 @@ internal fun NocturnePlayerLayout(
                 }
             }
 
-            // Pinned controls only for non-ART tabs (ART has its controls inside its scroll column).
+            // Pinned controls only on the LYRICS tab (DEVICES and FX stay clean and unobstructed).
             androidx.compose.animation.AnimatedVisibility(
-                visible = activeTab != NocturnePlayerTab.ART && !controlsHiddenForLyrics,
+                visible = activeTab == NocturnePlayerTab.LYRICS && !controlsHiddenForLyrics,
                 enter = androidx.compose.animation.expandVertically(tween(240)) + androidx.compose.animation.fadeIn(tween(200)),
                 exit = androidx.compose.animation.shrinkVertically(tween(220)) + androidx.compose.animation.fadeOut(tween(160)),
             ) {
@@ -1133,7 +1133,7 @@ internal fun NocturnePlayerLayout(
                     transportBlock()
                 }
             }
-            if (activeTab != NocturnePlayerTab.ART && controlsHiddenForLyrics) {
+            if (activeTab == NocturnePlayerTab.DEVICES || activeTab == NocturnePlayerTab.FX || activeTab == NocturnePlayerTab.QUEUE || (activeTab == NocturnePlayerTab.LYRICS && controlsHiddenForLyrics)) {
                 Spacer(Modifier.height(56.dp))
             }
         }
