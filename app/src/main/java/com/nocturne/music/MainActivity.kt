@@ -470,7 +470,7 @@ class MainActivity : AppCompatActivity() {
                     val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
                     val squareBackdrop = com.nocturne.music.ui.squareglass.backdrop.backdrops.rememberLayerBackdrop(onDraw = paintBackdrop)
                     CompositionLocalProvider(
-                        LocalOverscrollFactory provides iosOverscrollFactory,
+                        LocalOverscrollFactory provides null,
                         LocalLiquidGlassEnabled provides liquidGlassEnabled,
                         LocalAppBackdrop provides appBackdrop,
                         com.nocturne.music.ui.squareglass.LocalAppBackdrop provides squareBackdrop,
@@ -2743,6 +2743,28 @@ private fun BitChordApp(
                 } else {
                     viewModel.loadPlaylists()
                     playlistTarget = song
+                }
+            },
+            loadArtistInfo = { browseId, name ->
+                val resolvedId = browseId ?: YtMusicRepository.findArtistPageId(name).getOrNull()
+                if (resolvedId == null) {
+                    null
+                } else {
+                    val page = YtMusicRepository.artistPage(resolvedId).getOrNull()
+                    if (page == null) {
+                        null
+                    } else {
+                        val subtitle = listOfNotNull(
+                            page.monthlyListenerCount?.takeIf { it.isNotBlank() },
+                            page.subscriberCountText?.takeIf { it.isNotBlank() },
+                        ).joinToString(" · ").ifBlank { null }
+                        com.nocturne.music.ui.player.NocturneArtistInfo(
+                            name = page.name?.takeIf { it.isNotBlank() } ?: name,
+                            thumbnailUrl = page.thumbnailUrl,
+                            subtitle = subtitle,
+                            bio = page.description?.takeIf { it.isNotBlank() },
+                        )
+                    }
                 }
             },
             // Pushed over whatever page is under the player, so back from it

@@ -786,6 +786,7 @@ fun NowPlayingScreen(
     likeStatus: LikeStatus,
     onToggleLike: () -> Unit,
     onAddToPlaylist: (() -> Unit)? = null,
+    loadArtistInfo: (suspend (browseId: String?, name: String) -> NocturneArtistInfo?)? = null,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
@@ -2064,9 +2065,17 @@ fun NowPlayingScreen(
                 )
             }
             Box(Modifier.fillMaxSize()) {
+                val resolvedContext = remember(song.playbackSource, song.albumName, song.title, autoplayEnabled, queue.size) {
+                    when {
+                        !song.playbackSource.isNullOrBlank() -> song.playbackSource
+                        autoplayEnabled && queue.size > 1 -> "${song.title} + Mix"
+                        !song.albumName.isNullOrBlank() -> song.albumName
+                        else -> "Now Playing"
+                    }
+                }
                 NocturnePlayerLayout(
                     song = song,
-                    contextLabel = song.albumName,
+                    contextLabel = resolvedContext,
                     artUrl = remoteArt,
                     isPlaying = isPlaying,
                     isLoading = isLoading || audioVersionSwitching,
@@ -2146,6 +2155,7 @@ fun NowPlayingScreen(
                     onOpenArtist = onOpenArtist,
                     onToggleLike = onToggleLike,
                     onAddToPlaylist = onAddToPlaylist,
+                    loadArtistInfo = loadArtistInfo,
                     onSeekTo = onSeek,
                     onToggleShuffle = onToggleShuffle,
                     onPrevious = onPrevious,
