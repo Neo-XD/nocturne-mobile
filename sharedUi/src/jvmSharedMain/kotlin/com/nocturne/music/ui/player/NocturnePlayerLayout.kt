@@ -72,6 +72,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -502,7 +503,9 @@ internal fun NocturnePlayerLayout(
         }
     }
     val controlsHiddenForLyrics = activeTab == NocturnePlayerTab.LYRICS && !lyricsControlsVisible
-    val topBarScrolled = activeTab == NocturnePlayerTab.ART && mainScrollState.value > 24
+    val topBarScrolled by remember(activeTab) {
+        derivedStateOf { activeTab == NocturnePlayerTab.ART && mainScrollState.value > 24 }
+    }
 
     val transportBlock: @Composable () -> Unit = {
         Box(
@@ -531,7 +534,8 @@ internal fun NocturnePlayerLayout(
 
         var scrubbingValue by remember(song.videoId) { mutableStateOf<Float?>(null) }
         val safeDuration = durationMs.coerceAtLeast(1L)
-        val sliderVal = scrubbingValue ?: (positionMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
+        val livePosMs = position.positionMs
+        val sliderVal = scrubbingValue ?: (livePosMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -615,7 +619,7 @@ internal fun NocturnePlayerLayout(
                     contentDescription = "Previous",
                     progress = prevAnim.value,
                     direction = -1f,
-                    tint = Color.White.copy(alpha = if (hasPrev || positionMs > 3000L) 0.95f else 0.35f),
+                    tint = Color.White.copy(alpha = if (hasPrev || livePosMs > 3000L) 0.95f else 0.35f),
                 )
             }
             Box(
@@ -758,11 +762,11 @@ internal fun NocturnePlayerLayout(
             }
 
             // 2. Center Stage: Scrollable ART view (art + controls + cards) or Lyrics / Queue / Devices / FX
+            // Keep hazeSource strictly on the static backdrop so Haze never re-blurs the whole scroll layer every frame.
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth()
-                    .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier),
+                    .fillMaxWidth(),
             ) {
                 Crossfade(
                     targetState = activeTab,
@@ -1987,34 +1991,77 @@ private fun NocturneDesktopCardsStack(
                     )
                 }
             } else {
-                Box(
+                // Lightweight animated preview on the ART screen; full word-sweep + blur runs on the expanded Lyrics page.
+                val liveMs = position.positionMs
+                val activeIdx = remember(lyrics, liveMs) {
+                    var idx = 0
+                    for (i in lyrics.indices) {
+                        if (lyrics[i].timeMs <= liveMs) idx = i else break
+                    }
+                    idx
+                }
+                androidx.compose.animation.AnimatedContent(
+                    targetState = activeIdx,
+                    transitionSpec = {
+                        (androidx.compose.animation.fadeIn(tween(260)) +
+                            androidx.compose.animation.slideInVertically(tween(280)) { it / 4 }) togetherWith
+                            (androidx.compose.animation.fadeOut(tween(200)) +
+                                androidx.compose.animation.slideOutVertically(tween(220)) { -it / 4 })
+                    },
+                    label = "lyricsPreviewCard",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(176.dp)
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .drawWithContent {
-                            drawContent()
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    0f to Color.Transparent,
-                                    0.14f to Color.White,
-                                    0.82f to Color.White,
-                                    1f to Color.Transparent,
-                                ),
-                                blendMode = BlendMode.DstIn,
-                            )
-                        },
-                ) {
-                    SyncedLyricsPanel(
-                        lines = lyrics,
-                        trackKey = song.videoId,
-                        position = position,
-                        looking = false,
-                        isPlaying = isPlaying,
-                        onSeekToLine = { onExpandLyrics() },
-                        centerFocus = true,
+                        .height(146.dp),
+                ) { idx ->
+                    val prevLine = lyrics.getOrNull(idx - 1)?.text
+                    val curLine = lyrics.getOrNull(idx)?.text.orEmpty()
+                    val nextLine = lyrics.getOrNull(idx + 1)?.text
+                    val next2Line = lyrics.getOrNull(idx + 2)?.text
+                    Column(
+                        verticalArrangement = Arrangement.Center,
                         modifier = Modifier.fillMaxSize(),
-                    )
+                    ) {
+                        if (!prevLine.isNullOrBlank()) {
+                            Text(
+                                text = prevLine,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = Color.White.copy(alpha = 0.36f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                        }
+                        Text(
+                            text = curLine,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                lineHeight = 27.sp,
+                            ),
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (!nextLine.isNullOrBlank()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = nextLine,
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color.White.copy(alpha = 0.62f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (!next2Line.isNullOrBlank()) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = next2Line,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = Color.White.copy(alpha = 0.34f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
         }

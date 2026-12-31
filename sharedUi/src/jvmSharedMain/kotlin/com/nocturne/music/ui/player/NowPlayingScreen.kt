@@ -2080,7 +2080,7 @@ fun NowPlayingScreen(
                     isPlaying = isPlaying,
                     isLoading = isLoading || audioVersionSwitching,
                     position = position,
-                    positionMs = position.positionMs,
+                    positionMs = 0L,
                     durationMs = durationMs,
                     shuffleEnabled = shuffleEnabled,
                     repeatMode = repeatMode,
